@@ -20,7 +20,7 @@ Quando estes documentos discordarem do README, valem estas decisões.
 | 2026-12-09 | A moeda é USD, sem regra de nenhum país no código |
 | 2026-12-09 | Licença MIT |
 | 2026-12-09 | Entrega em 14/12/2026; funcionalidades congeladas no fim de 13/12. Circuit Breaker, faixas, perguntas e livro-razão ficam para depois |
-| 2026-12-08 | Trabalho direto na `main` por enquanto (sem `develop`) |
+| 2026-12-09 | GitFlow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), com código e commits em inglês |
 
 Ainda em aberto: onde o livro-razão fica (servidor ou aparelho), autenticação e limite de requisições da API, e a retenção de endereços de carteira.
 

@@ -519,7 +519,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 
 ## Contributing
 
-Work happens on `main` for now; feature branches and pull requests are welcome. Commit messages and pull requests in English, following [Conventional Commits](https://www.conventionalcommits.org). `npm run check` must pass (CI runs it). A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
+GitFlow: daily work branches from `develop` as `feature/<issue>-<short-description>` and returns through a pull request; `main` only receives `release/*` and `hotfix/*` branches. Code, comments, commit messages and pull requests are in English; commit messages follow [Conventional Commits](https://www.conventionalcommits.org). `npm run check` must pass (CI runs it). A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
 
 ## Built during the hackathon
 
