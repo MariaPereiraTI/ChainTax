@@ -5,12 +5,15 @@ Every number in your report shows where it came from, and the app tells you exac
 
 > **Status: in development for the [Long Tail Hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API × Superteam), Consumer Apps track.**
 > This README follows the technical design in [`docs/06-chaintax-documento-tecnico.md`](docs/06-chaintax-documento-tecnico.md). Anything marked **(planned)** or `TODO` does not exist yet. This README never describes a feature as working before it works.
+> Where the design document and this README disagree, the decisions in [`docs/README.md`](docs/README.md) win.
 
 Data provided by [CoinGecko](https://www.coingecko.com).
 
 ---
 
 ## What it does
+
+> **Today** the app shows a placeholder screen and the API only answers `GET /v1/health`. What follows is the target, not what works yet.
 
 Paste a public Solana address. ChainTax:
 
@@ -62,7 +65,9 @@ cp .env.example .env
 `.env.example`:
 
 ```dotenv
-# CoinGecko API key (Analyst/Pro). Read only by the price proxy, never sent to the browser.
+# Never prefix a secret with EXPO_PUBLIC_: those variables are bundled into the app.
+
+# CoinGecko API key (Analyst/Pro). Read only by the API, never sent to the app.
 COINGECKO_API_KEY=
 COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
 
@@ -74,8 +79,13 @@ SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
 CHAINTAX_DEMO_DEVNET=false
 SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
 
-# Price proxy used by the engine
-CHAINTAX_PRICE_PROXY_URL=http://localhost:8080
+# Address the API listens on. ":8080" accepts connections from the whole network,
+# which a phone needs during development. Use "127.0.0.1:8080" when it does not.
+# The API loads this file (.env) itself; variables already set in the shell win.
+CHAINTAX_API_ADDR=:8080
+
+# API used by the mobile app. Not a secret. On a phone, use the computer's IP, not localhost.
+EXPO_PUBLIC_CHAINTAX_API_URL=http://localhost:8080
 
 # ed25519 key that signs monthly snapshots for Circuit Breaker (optional, flow B).
 # The file must have mode 0600 or ChainTax refuses to start.
@@ -94,6 +104,8 @@ Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](do
 
 **(planned)** Paste a Solana address and wait for the timeline. Today the app only shows a placeholder screen.
 
+The API loads `.env` by itself (variables already set in your shell win).
+
 The same engine is available from the command line **(planned)**:
 
 ```bash
@@ -104,7 +116,7 @@ chaintax answer <id> <value>        # record an answer as sealed evidence
 chaintax report                     # report with ranges, coverage and open questions
 ```
 
-### 4. Check the numbers yourself
+### 4. Check the numbers yourself (planned)
 
 ```bash
 chaintax replay
@@ -120,7 +132,9 @@ npm run check    # lint, typecheck and tests (app and API)
 
 ---
 
-## How the CoinGecko API is used
+## How the CoinGecko API is used (planned)
+
+> Not built yet: no call to CoinGecko exists in the code.
 
 Without CoinGecko there are no numbers. Every USD value in the app comes from one of these calls, and the endpoint, parameters, query time and SHA-256 of the raw response body are stored next to the value.
 
@@ -142,9 +156,11 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
 
 **Attribution.** Every screen that shows CoinGecko data displays "Data provided by [CoinGecko](https://www.coingecko.com)" with a link, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
 
-**Key safety.** The key lives only in the price proxy and in your local `.env`. It is never committed and never sent to the browser. Prices are cached by `(asset, hour)`, which saves quota and identifies no one.
+**Key safety.** The key lives only in the API and in your local `.env`. It is never committed and never sent to the app. Prices are cached by `(asset, hour)`, which saves quota and identifies no one.
 
-## How Solana is used
+## How Solana is used (planned)
+
+> Not built yet: nothing reads the chain today.
 
 - **Wallet history.** ChainTax reads transactions for the address over RPC (`getSignaturesForAddress`, `getTransaction`). Address Lookup Tables are resolved so every account in a transaction is known.
 - **Events from balance changes.** Events are derived from what changed in the owner's balances (`preBalances`/`postBalances` and `preTokenBalances`/`postTokenBalances`), not from decoding each program. This covers protocols it has never seen:
@@ -164,7 +180,7 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
 
 ---
 
-## How to read a report
+## How to read a report (planned)
 
 ### Proof levels
 
@@ -192,26 +208,25 @@ Every value opens its chain: result → lot → operation → price → raw Coin
 
 The full specification, with requirements, traceability and threat model, is in [`docs/06-chaintax-documento-tecnico.md`](docs/06-chaintax-documento-tecnico.md). This section is the short version. **Everything below is the design; parts of it are not built yet.**
 
-> **Changed on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`), not a local WebAssembly library. Wallet addresses are therefore sent to the API. The text below, and the Security and privacy section, still describe the local-first design and need to be revised.
+> **Decided on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`). It is not a local WebAssembly library, so the wallet address the user pastes is sent to the API. Where the ledger is stored (server or device) is **not decided yet**. The design document still describes the local-first design in places; see [`docs/README.md`](docs/README.md).
 
 ### Architecture
 
-A deterministic core runs on the user's machine. Only three edges touch the network, and every result goes into an append-only ledger.
+A deterministic engine runs in the API. Only three edges touch the network, and every result goes into an append-only ledger.
 
 ```mermaid
 flowchart TB
   U[User and accountant<br/>questions and report] <--> I
-  I["Local interface<br/>CLI and web (WebAssembly)"] <-->|calls| M
+  I["Mobile app<br/>React Native (Expo)"] <-->|HTTPS| M
   X[Exchanges<br/>CSV exports] -->|CSV| M
   C[Circuit Breaker<br/>bundle and snapshot] <-->|"bundle / snapshot"| M
-  M["ChainTax engine<br/>deterministic<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Local ledger<br/>append-only, hashed"]
+  M["ChainTax API (Go)<br/>deterministic engine<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Ledger<br/>append-only, hashed<br/>(storage not decided)"]
   M -->|reads| R[Solana RPC<br/>history and balances]
-  M -->|price| P["Price proxy<br/>stateless server"]
-  P -->|queries| G[CoinGecko API]
+  M -->|price| G[CoinGecko API]
 ```
 
-- The engine is a single library. The CLI uses it directly; the web interface runs the same library compiled to WebAssembly.
-- The **price proxy** is the only server. It holds the CoinGecko key and answers "price of asset X at hour H". It never receives a wallet address or an exchange file.
+- The engine is a Go library behind the API. The mobile app is only a client: it holds no key and does no calculation. A command line over the same library is optional and later.
+- The **API** is the only server. It holds the CoinGecko key and the RPC URL, and it talks to the Solana RPC and CoinGecko. It receives the public wallet address the user pastes (and, later, exchange files).
 - The core uses no clock, no randomness, no network and **no floating point**: amounts and prices are exact decimal strings.
 - Every edge stores the raw response with its hash before interpreting it. Nothing in the ledger is edited; a correction is a new record pointing to the old one.
 
@@ -231,7 +246,7 @@ flowchart TB
 | C10 | Report | Ranges, "why this number", accountant package |
 | C11 | Wallets | Declared wallets and proof of ownership |
 | C12 | Circuit Breaker bridge | Verify bundles, issue snapshots, answer impact previews |
-| C13 | Price proxy | CoinGecko key, cache, rate limit |
+| C13 | Price service (inside the API) | CoinGecko key, cache, rate limit |
 | C14 | Read-only API (optional) | `position`, `cost_basis`, `impact_preview` |
 
 ### Data flow
@@ -322,7 +337,7 @@ chaintax replay:
 
 ### Interfaces
 
-#### Command line (planned)
+#### Command line (planned, optional)
 
 | Command | What it does |
 |---|---|
@@ -342,7 +357,10 @@ chaintax replay:
 
 Exit codes match Circuit Breaker's `cbctl verify`. Secrets come from environment variables, never from command-line arguments, and no output prints the RPC URL or a private key.
 
-#### Price proxy (planned)
+#### API (planned)
+
+Only `GET /v1/health` exists today. The wallet endpoints are not defined yet.
+
 
 | Method and path | Input | Response |
 |---|---|---|
@@ -435,6 +453,8 @@ One rule runs through both projects: **external data can only add caution, never
 
 ## Security and privacy
 
+> These are the intended controls. None of them is built yet, except that `.env` files are ignored by git.
+
 | Threat | Control |
 |---|---|
 | Forged or edited Circuit Breaker bundle | ChainTax's own verifier rejects it (hash, raw body, Memo, signer); the operation shows "bundle does not verify" and does not disappear |
@@ -445,9 +465,9 @@ One rule runs through both projects: **external data can only add caution, never
 | Manipulated pool | Minimum liquidity, median, `is_anomalous`; no acceptable pool means No price |
 | Fake token or address poisoning | Quarantine, outside every total |
 | Forged rule pack | Signature checked against a known public key; without a valid one the lens does not run |
-| Edited local ledger | Hash chain and replay catch it |
-| Address leak | Local engine and stateless proxy; no request carries a wallet address. Explorer links open only on click |
-| Secret in logs or errors | Secrets wrapped in a type that prints `[redacted]`; secret scanning in CI; HTTP clients refuse redirects and use fixed hosts |
+| Edited ledger | Hash chain and replay catch it |
+| Address exposure | The API receives public wallet addresses, so it must not log them, must not keep them beyond what the ledger needs, and needs TLS, rate limiting and authentication (none decided yet). Explorer links open only on click |
+| Secret in logs or errors | Secrets wrapped in a type that prints `[redacted]`; secret scanning in CI (planned); HTTP clients refuse redirects and use fixed hosts |
 | Generated text with an invented number | No language model in the number path; any future generated text passes a mechanical number checker |
 
 - The snapshot signing key is ed25519 in a file with mode 0600; ChainTax refuses to start if the permissions are looser. Only the public key goes to Circuit Breaker.
@@ -455,6 +475,8 @@ One rule runs through both projects: **external data can only add caution, never
 - **Known limit of offline verification.** A record and an anchor forged together by whoever holds the gateway key pass offline verification and fail online, when the verifier fetches the Memo transaction from the network. The report says whether each price was verified offline or online.
 
 ## Testing
+
+> Today there is one smoke test for the app and a few for the API, run by `npm run check` and by CI. The levels below are the plan.
 
 | Level | What it covers |
 |---|---|
@@ -484,6 +506,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 | 9 | External data can only add caution | Proposed |
 | 10 | Exact decimal arithmetic, no floating point | Proposed |
 | 11 | A language model is never a source of numbers | Proposed |
+| 12 | USD is the only currency; no country-specific rules in the code | Decided |
 
 ## Limitations
 
@@ -496,7 +519,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 
 ## Contributing
 
-Gitflow with `main`, `develop`, `feature/*` and `release/*`. Commit messages and pull requests in English. A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
+Work happens on `main` for now; feature branches and pull requests are welcome. Commit messages and pull requests in English, following [Conventional Commits](https://www.conventionalcommits.org). `npm run check` must pass (CI runs it). A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
 
 ## Built during the hackathon
 
@@ -510,4 +533,4 @@ All code in this repository was written from Dec 1, 2026 onward for the Long Tai
 
 ## License
 
-`TODO`
+MIT, see [`LICENSE`](LICENSE). The starter template's icons are covered by [`NOTICE`](NOTICE).

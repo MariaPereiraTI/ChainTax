@@ -4,6 +4,12 @@
 >
 > **Nome (2026-12-08):** o produto se chamava Fisco.Sol e passou a se chamar **ChainTax**. Este arquivo só trocou o nome; o resto do conteúdo continua como estava.
 
+> **Atualização de 2026-12-09. Estas decisões substituem o texto abaixo onde houver conflito** (lista completa em [README.md](README.md)):
+> - **Moeda: USD.** Leia BRL como USD em RF-07, RF-08, RNF-11, §8.1, §9.2 e §10 (`vs=brl`, `*_brl`). A conversão USD para BRL e a interface em pt-BR deixam de valer.
+> - **App mobile (React Native) com o motor em uma API em Go.** Não há motor local, WebAssembly nem interface web. ADR-06 e ADR-08 estão decididos.
+> - **Privacidade:** a API recebe o endereço público da carteira, então RNF-03 e a linha "Vazamento de endereço" da §12.1 não valem como escritas. Onde o livro fica (servidor ou aparelho) ainda não foi decidido.
+> - O texto fiscal brasileiro (DeCripto, DARF) é contexto de pesquisa, não regra do produto.
+
 2026-12-08 · Kazemiya
 
 Este documento especifica o ChainTax v2, um livro-razão verificável para carteiras Solana, e sua integração com o Solana Circuit Breaker; tudo aqui é proposta, nada foi implementado.

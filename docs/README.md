@@ -1,0 +1,34 @@
+# Documentos do ChainTax
+
+| Arquivo | O que é | Estado |
+|---|---|---|
+| [06-chaintax-documento-tecnico.md](06-chaintax-documento-tecnico.md) | Especificação técnica: requisitos, arquitetura, dados, algoritmos, ameaças | Rascunho 0.1, com um aviso no topo sobre o que mudou |
+| [05-chaintax-visao-expandida.md](05-chaintax-visao-expandida.md) | Visão do produto e integração com o Circuit Breaker | Teórico, anterior às decisões abaixo |
+| [04-chaintax-e-integracao.md](04-chaintax-e-integracao.md) | Primeira proposta v2, com plano de prazo | Parcialmente superado |
+| [rodar-no-celular.md](rodar-no-celular.md) | Como rodar o app no celular com o Expo Go | Atual |
+| [plano/CHECKIN-ZENINN.md](plano/CHECKIN-ZENINN.md) | Tarefas de Zeninn: app mobile e preços | Plano de 09/12/2026 |
+| [plano/CHECKIN-WALLACE.md](plano/CHECKIN-WALLACE.md) | Tarefas de Wallace: Solana, motor e infraestrutura | Plano de 09/12/2026 |
+
+## Decisões que prevalecem
+
+Quando estes documentos discordarem do README, valem estas decisões.
+
+| Data | Decisão |
+|---|---|
+| 2026-12-08 | O ChainTax é um app mobile em React Native (Expo), com Tailwind e TypeScript |
+| 2026-12-08 | O motor é uma API em Go (`api/`), não uma biblioteca local em WebAssembly |
+| 2026-12-09 | A moeda é USD, sem regra de nenhum país no código |
+| 2026-12-09 | Licença MIT |
+| 2026-12-09 | Entrega em 14/12/2026; funcionalidades congeladas no fim de 13/12. Circuit Breaker, faixas, perguntas e livro-razão ficam para depois |
+| 2026-12-08 | Trabalho direto na `main` por enquanto (sem `develop`) |
+
+Ainda em aberto: onde o livro-razão fica (servidor ou aparelho), autenticação e limite de requisições da API, e a retenção de endereços de carteira.
+
+## Arquivos citados que não estão neste repositório
+
+Os documentos 04 a 06 citam estes arquivos, que não foram versionados aqui:
+
+- `coingecko-endpoints-validados.md`: medições reais da CoinGecko (as marcas `[medido]` dependem dele)
+- `03-trilha-consumer-apps.md`
+- `Fisco_Sol_Proposta_Integrada_Agente_IA.pdf` (proposta original)
+- `ANCORA_VERIFY.md`, `AUDITORIA.md`, `GATEWAY.md` e `DECISOES.md`, do repositório do Circuit Breaker
