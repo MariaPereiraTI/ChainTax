@@ -41,3 +41,12 @@ example
 # generated native folders
 /ios
 /android
+
+# secrets (never commit the CoinGecko key)
+.env
+.env.*
+!.env.example
+
+# local ledger and snapshot signing keys
+*.ledger
+/data/
