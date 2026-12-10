@@ -98,7 +98,7 @@ func (s *Server) recover(next http.Handler) http.Handler {
 				"panic", fmt.Sprint(value),
 			)
 			w.Header().Set("Connection", "close")
-			writeError(w, http.StatusInternalServerError, codeInternalError, "internal server error")
+			writeError(w, http.StatusInternalServerError, codeInternal, "internal server error")
 		}()
 		next.ServeHTTP(w, r)
 	})
