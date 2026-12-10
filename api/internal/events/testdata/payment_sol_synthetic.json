@@ -1,0 +1,23 @@
+{
+  "slot": 1002,
+  "blockTime": 1765300100,
+  "transaction": {
+    "signatures": ["4hXNTmkdWNv8T5Z5J4bS1J7r2n1cQb9zKq3n8mW7aP6dR5eF4gH3jK2lM1nO0pQ9rS8tU7vW6xY5zA"],
+    "message": {
+      "accountKeys": [
+        {"pubkey": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "signer": true, "writable": true},
+        {"pubkey": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH", "signer": false, "writable": true}
+      ],
+      "instructions": []
+    }
+  },
+  "meta": {
+    "err": null,
+    "fee": 5000,
+    "preBalances": [1000000000, 2039280],
+    "postBalances": [899995000, 2039280],
+    "preTokenBalances": [],
+    "postTokenBalances": []
+  },
+  "version": "legacy"
+}
