@@ -59,12 +59,13 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### [ ] #003 — [DOCS] Contrato da API v1 *(owner Zeninn, revisão de Wallace)* 🟢
 `priority: critical` · `dia: 09/12` · **0,5 dia**
-- [ ] Endpoints da entrega: `GET /v1/wallets/{address}/events` (eventos com preço) e `GET /v1/health`
-- [ ] Paginação por cursor, com no máximo **20 transações por página**: o servidor corta a resposta em 30 s e o RPC público limita as chamadas
-- [ ] Campos JSON de evento e de claim de preço (`point_usd`, `lo_usd`, `hi_usd`, `distance`, `proof_level`, `raw_hash`, motivo do Sem preço)
-- [ ] Dinheiro e quantidade sempre como **texto decimal** (ex.: `"12.345000"`), nunca como número de ponto flutuante
-- [ ] Formato de erro: `400` endereço inválido, `429` com `Retry-After`, `502` falha do RPC. **Sem preço** não é erro: é um campo de cada evento, com o motivo
-- [ ] Arquivo `docs/api-v1.md` + tipos TypeScript correspondentes no app
+- [x] Endpoints da entrega: `GET /v1/wallets/{address}/events` (eventos com preço) e `GET /v1/health`
+- [x] Paginação por cursor, com no máximo **20 transações por página**: o servidor corta a resposta em 30 s e o RPC público limita as chamadas
+- [x] Campos JSON de evento e de claim de preço (`point_usd`, `lo_usd`, `hi_usd`, `distance`, `proof_level`, `raw_hash`, motivo do Sem preço)
+- [x] Dinheiro e quantidade sempre como **texto decimal** (ex.: `"12.345000"`), nunca como número de ponto flutuante
+- [x] Formato de erro: `400` endereço inválido, `429` com `Retry-After`, `502` falha do RPC. **Sem preço** não é erro: é um campo de cada evento, com o motivo
+- [x] Arquivo `docs/api-v1.md` + tipos TypeScript correspondentes no app
+- [ ] Revisão do Wallace no pull request
 - **Critério de aceite:** Wallace consegue implementar a #013 só olhando esse documento
 
 ### [ ] #030 — [FRONT] Estrutura do app
