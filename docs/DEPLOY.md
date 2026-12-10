@@ -19,7 +19,7 @@ Erros seguem `{"error":{"code":"...","message":"..."}}`. Códigos: `invalid_addr
 
 | Variável | Obrigatória | Padrão | Descrição |
 | --- | --- | --- | --- |
-| `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC. Segredo: nunca vai para log, resposta ou commit. |
+| `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC. Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
 | `PORT` | não | `8080` | Porta HTTP do contêiner. |
 | `CHAINTAX_DEMO_DEVNET` | não | `false` | Liga o modo demo/devnet quando o histórico precisar ser estável. |
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
