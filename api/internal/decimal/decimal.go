@@ -176,23 +176,24 @@ func (d Decimal) Sign() int {
 
 // String returns the plain decimal representation, without exponent.
 func (d Decimal) String() string {
-	u := d.value()
-	negative := u.Sign() < 0
-	if negative {
-		u.Abs(u)
+	return formatUnits(d.value(), d.scale)
+}
+
+// StringFixed returns the plain decimal representation with exactly scale
+// fraction digits, padding with zeros. It fails with ErrPrecisionLoss when the
+// value has more than scale fraction digits.
+func (d Decimal) StringFixed(scale int) (string, error) {
+	if scale < 0 {
+		return "", fmt.Errorf("%w: negative scale %d", ErrInvalidDecimal, scale)
 	}
-	digits := u.String()
-	if d.scale > 0 {
-		if len(digits) <= d.scale {
-			digits = strings.Repeat("0", d.scale-len(digits)+1) + digits
-		}
-		split := len(digits) - d.scale
-		digits = digits[:split] + "." + digits[split:]
+	if scale > MaxScale {
+		return "", fmt.Errorf("%w: scale %d exceeds %d", ErrScaleTooLarge, scale, MaxScale)
 	}
-	if negative {
-		return "-" + digits
+	units, err := d.ToUnits(scale)
+	if err != nil {
+		return "", err
 	}
-	return digits
+	return formatUnits(units, scale), nil
 }
 
 // MarshalJSON encodes the decimal as a JSON string.
@@ -245,6 +246,28 @@ func (d Decimal) scaledUnits(target int) *big.Int {
 		return u
 	}
 	return u.Mul(u, pow10(target-d.scale))
+}
+
+// formatUnits renders a signed unscaled value at the given scale without
+// trimming trailing zeros.
+func formatUnits(units *big.Int, scale int) string {
+	value := new(big.Int).Set(units)
+	negative := value.Sign() < 0
+	if negative {
+		value.Abs(value)
+	}
+	digits := value.String()
+	if scale > 0 {
+		if len(digits) <= scale {
+			digits = strings.Repeat("0", scale-len(digits)+1) + digits
+		}
+		split := len(digits) - scale
+		digits = digits[:split] + "." + digits[split:]
+	}
+	if negative {
+		return "-" + digits
+	}
+	return digits
 }
 
 func isDigits(s string) bool {
