@@ -140,7 +140,7 @@ Without CoinGecko there are no numbers. Every USD value in the app comes from on
 
 | Need | Endpoint family | How ChainTax uses it |
 |---|---|---|
-| Historical price of listed coins | `/coins/{id}/market_chart/range` with `vs_currency=usd` | Nearest hourly point to the trade, plus the neighbouring points to build the range |
+| Historical price of listed coins | `/coins/{id}/ohlc/range` with `vs_currency=usd` and `interval=hourly` | The open or close nearest to the trade is the point; the low and high of that hourly candle are the range |
 | Long-tail tokens with no coin listing | Onchain token price (network `solana`) | USD price straight from on-chain data, no currency conversion step |
 | Pool selection and candles | Onchain pools, OHLCV, trades | Pick a trustworthy pool by a fixed rule (see [Pool selection](#pool-selection)). Candle high/low becomes the price range. |
 | Second opinion on large trades | `/simple/token_price/solana` | Shown next to the on-chain price when they diverge beyond a configurable threshold |
@@ -149,6 +149,7 @@ Without CoinGecko there are no numbers. Every USD value in the app comes from on
 What we measured so far:
 
 - Historical coin prices come back as **one point per hour** for windows from 6 hours to 5 days, including a year back. CoinGecko does not give the price at the exact second of a trade, so ChainTax shows a range and the distance to the trade time instead of faking precision.
+- Over 335 hours of SOL (measured on 2026-12-09), the real hourly low or high fell outside the range built from the two neighbouring hourly points 99% of the time. This is why the range comes from the hourly candle.
 - The "top" pool returned for a token can be junk (implausible pairs with billions in reserve). This is why pool selection is a rule, not "take the first one".
 - SOL differed by about 1.0–1.2% between `/simple/token_price` and the on-chain price.
 
