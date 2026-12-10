@@ -1,8 +1,10 @@
 # Check-in — Issues atribuídas a Zeninn
 
+> **Revisado em 09/12/2026.** O motivo de cada mudança e as medições estão em [REVISAO-2026-12-09.md](REVISAO-2026-12-09.md). **A trilha e a plataforma ainda precisam de decisão.**
+
 **Fonte:** README, [`docs/06-chaintax-documento-tecnico.md`](../06-chaintax-documento-tecnico.md) e as decisões em [`docs/README.md`](../README.md) (app mobile, API em Go, USD). Plano criado em 09/12/2026.
 **Prazo:** entrega em **14/12/2026**. As funcionalidades congelam no fim de **13/12**; o dia 14 fica para README, vídeo e envio.
-**Divisão:** Zeninn fica com o **app mobile** e o **serviço de preços (CoinGecko)** da API. Wallace fica com a **leitura da Solana e a publicação da API** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). São cerca de 5 dias para cada um até a entrega.
+**Divisão:** Zeninn fica com o **app mobile** e o **serviço de preços (CoinGecko)** da API. Wallace fica com a **leitura da Solana e a publicação da API** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). Da noite de 09/12 até o envio cabem uns 5,5 dias para cada um, menos do que o plano pede (ver o resumo de carga).
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
@@ -10,8 +12,9 @@
 
 ## ⚠️ Urgente (hoje, 09/12)
 
-- [ ] **Pedir a chave gratuita da CoinGecko (plano Analyst).** O formulário fecha em 12/12, às 23:59 UTC, mas a #033 precisa da chave a partir de 10/12. Guarde a chave só no `.env` local e no host da API, nunca no repositório. Enquanto ela não chega, desenvolva com respostas gravadas.
+- [ ] **Confirmar a chave da CoinGecko (plano Analyst).** Antes de pedir uma nova, ver se o time já tem a chave do hackathon e se ela serve para a ChainTax (a regra é não pedir várias). O formulário fecha em 12/12, às 23:59 UTC, e a #033 precisa da chave em 11/12. Guarde a chave só no `.env` local e no host da API, nunca no repositório. Enquanto ela não chega, desenvolva com respostas gravadas.
 - [ ] **Escrever o contrato da API (#003)**: ele destrava o Wallace.
+- [ ] **Decidir a trilha e a plataforma.** O listing da Consumer Apps manda app Android nativo para a Seeker Mobile Apps. Perguntar aos organizadores se um app React Native conta como nativo; na dúvida, entregar a versão web (#041).
 
 ## Padrões obrigatórios
 
@@ -26,12 +29,12 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 | Dia | Zeninn | Depende de |
 |---|---|---|
-| 09/12 (ter) | #003 contrato da API · #000b conferir o CI | — |
-| 10/12 (qua) | #030 + #031 estrutura do app e tela de endereço (com dados falsos rotulados) | #003 |
-| 11/12 (qui) | #033 serviço de preço CoinGecko | chave da CoinGecko, #010 (Wallace) |
-| 12/12 (sex) | #035 preço nos eventos · #032 linha do tempo | #013 (Wallace) |
-| 13/12 (sáb) | Integração com a API publicada, testes no celular, correções. **Congelamento no fim do dia** | #018 (Wallace) |
-| 14/12 (dom) | #039 README, screenshots, vídeo e envio *(com Wallace)* | tudo acima |
+| 09/12 (qua) | #003 contrato da API · #000b conferir o CI · decisão de plataforma | — |
+| 10/12 (qui) | #030 + #031 estrutura do app e tela de endereço, já chamando a API publicada (sem preço) | #003, #013 em esqueleto (Wallace) |
+| 11/12 (sex) | #033 serviço de preço CoinGecko · #041 versão web, se for essa a decisão | chave da CoinGecko, #010 (Wallace) |
+| 12/12 (sáb) | #035 preço nos eventos · #032 linha do tempo | #013 (Wallace) |
+| 13/12 (dom) | #045 integração e teste como juiz *(com Wallace)*. **Congelamento no fim do dia** | #035, #018 (Wallace) |
+| 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com Wallace)* | tudo acima |
 
 ---
 
@@ -57,9 +60,10 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 ### [ ] #003 — [DOCS] Contrato da API v1 *(owner Zeninn, revisão de Wallace)* 🟢
 `priority: critical` · `dia: 09/12` · **0,5 dia**
 - [ ] Endpoints da entrega: `GET /v1/wallets/{address}/events` (eventos com preço) e `GET /v1/health`
+- [ ] Paginação por cursor, com no máximo **20 transações por página**: o servidor corta a resposta em 30 s e o RPC público limita as chamadas
 - [ ] Campos JSON de evento e de claim de preço (`point_usd`, `lo_usd`, `hi_usd`, `distance`, `proof_level`, `raw_hash`, motivo do Sem preço)
 - [ ] Dinheiro e quantidade sempre como **texto decimal** (ex.: `"12.345000"`), nunca como número de ponto flutuante
-- [ ] Formato de erro: `400` endereço inválido, `404 no_price` com motivo, `429` com `Retry-After`, `502` falha do RPC
+- [ ] Formato de erro: `400` endereço inválido, `429` com `Retry-After`, `502` falha do RPC. **Sem preço** não é erro: é um campo de cada evento, com o motivo
 - [ ] Arquivo `docs/api-v1.md` + tipos TypeScript correspondentes no app
 - **Critério de aceite:** Wallace consegue implementar a #013 só olhando esse documento
 
@@ -76,19 +80,19 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 `priority: critical` · `dia: 10/12` · dep: #030 · **0,5 dia**
 - [ ] Campo com colar e validação de endereço Solana (base58, 32 bytes), com mensagem de erro clara
 - [ ] Aviso de que o app só lê a carteira e nunca pede chave privada
-- [ ] Rótulo "execução na devnet, preços da mainnet" quando for o modo demo
 - **Critério de aceite:** endereço inválido nunca chega à API
 
 ### [ ] #033 — [BACKEND] Serviço de preço CoinGecko (Go)
 `priority: critical` · `dia: 11/12` · dep: chave da CoinGecko, #010 (Wallace) · **1 dia**
 - [ ] Cliente HTTP com host fixo e sem seguir redirecionamentos; a chave fica só em variável de ambiente e nunca aparece em log ou erro
-- [ ] `/coins/{id}/market_chart/range` com `vs_currency=usd`: ponto mais próximo da hora da operação e os vizinhos para a faixa
+- [ ] `/coins/{id}/ohlc/range` com `vs_currency=usd` e `interval=hourly` (no máximo 31 dias por chamada): a faixa é a mínima e a máxima do candle da hora da operação; o ponto é a abertura ou o fechamento, o que estiver mais perto. O horário do candle é o do fechamento
+- [ ] Operação na hora corrente (candle ainda não fechado) → **Sem preço** com esse motivo
 - [ ] Mapa mint → id da CoinGecko só para **SOL, USDC e USDT**; USDC e USDT **sem** assumir US$ 1,00
 - [ ] Guardar a resposta bruta com SHA-256 e o instante da consulta, e montar o claim com `proof_level = reference`
 - [ ] Cache em memória por `(ativo, hora)`
 - [ ] Ativo fora do mapa ou sem dado → **Sem preço** com o motivo, nunca o preço de hoje nem um valor inventado
 - [ ] Testes com respostas gravadas, sem rede
-- **Critério de aceite:** o mesmo ativo na mesma hora gera o mesmo claim, byte a byte
+- **Critério de aceite:** a mesma operação, com o candle já fechado, gera o mesmo claim, byte a byte, sem contar `queried_at`
 
 ### [ ] #035 — [BACKEND] Preço anexado aos eventos
 `priority: critical` · `dia: 12/12` · dep: #013 (Wallace), #033 · **0,5 dia**
@@ -105,12 +109,27 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 ### [ ] #039 — [DOCS] README final, screenshots, vídeo e envio *(owner Zeninn, apoio de Wallace)*
 `priority: critical` · `dia: 14/12` · dep: tudo acima · **0,5 a 1 dia**
 - [ ] Trocar cada `TODO` do README pelo estado real e marcar como planejado tudo o que ficou para depois
-- [ ] 2 a 4 screenshots, link do APK ou do Expo e vídeo de 3 minutos
-- [ ] Rótulo devnet/mainnet em toda tela da demo
+- [ ] 2 a 4 screenshots, link ao vivo (da plataforma decidida) e vídeo de 3 minutos acessível sem login
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
-**Se atrasar, cortar nesta ordem:** o rótulo de cobertura da #032, a faixa (mostrar só o ponto e a distância) e o modo escuro. **Não cortar:** o selo de prova, o Sem preço honesto e a atribuição à CoinGecko.
+### [ ] #041 — [FRONT] Versão web publicada *(só se a decisão for web)*
+`priority: critical` · `dia: 11/12` · dep: #030, #018 (Wallace) · **0,5 dia**
+- [ ] Gerar e publicar a versão web do app (ainda não testado com o Uniwind; revisar `web.output` no `app.json`)
+- [ ] CORS na API liberando só a origem da versão web
+- **Critério de aceite:** o link abre num navegador limpo e mostra a linha do tempo da carteira da demo
+
+### Só entram se o fluxo principal estiver rodando em 12/12 ao meio-dia
+
+### [ ] #033b — [BACKEND] Preço de token fora de SOL, USDC e USDT
+`priority: high` · dep: #033 · **0,5 dia**
+- [ ] `/onchain/networks/solana/tokens/{mint}/ohlcv/hour`, rotulado como referência de um único pool (a seleção de pools continua na #034)
+
+### [ ] #042 — [FRONT] "Por que este número?" (versão curta)
+`priority: high` · dep: #035 · **0,5 dia**
+- [ ] Ao tocar num valor: endpoint, horário do candle, distância, hash e resposta bruta (a #037 continua sendo a cadeia completa)
+
+**Se atrasar, cortar nesta ordem:** #042, #033b, o agrupamento por mês da #032 e o modo escuro. **Não cortar:** o selo de prova, a faixa do candle, o Sem preço honesto e a atribuição à CoinGecko.
 
 ---
 
@@ -148,7 +167,9 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | #003, #030, #031, #033, #035, #032, #039 | 0,5 + 0,5 + 0,5 + 1 + 0,5 + 1 + 1 = **5** |
+| Entrega 14/12 | #003, #030, #031, #033, #035, #032, #045, #039 | 0,5 + 0,5 + 0,5 + 1 + 0,5 + 1 + 1 + 1 = **6** |
+| Se a decisão for web | #041 | **+0,5** |
+| Só se sobrar tempo | #033b, #042 | 1 |
 | Depois da entrega | #034, #036, #037, #038, #040 | 2,5 + 2,5 + 2 + 2 + 1,5 = 10,5 |
 
-**Dependências de Wallace que travam Zeninn:** #010 (decimal) em 10/12 para a #033, #013 (eventos) até 11/12 para a #035 e a #032, e #018 (API publicada) até 12/12 para a integração de 13/12.
+**Dependências de Wallace que travam Zeninn:** #013 em esqueleto e #018 (API publicada) em 10/12 para a #030, #010 (decimal) em 10/12 para a #033, e #013 completa em 12/12 para a #035 e a #032.

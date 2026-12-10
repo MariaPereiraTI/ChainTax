@@ -8,6 +8,7 @@
 | [rodar-no-celular.md](rodar-no-celular.md) | Como rodar o app no celular com o Expo Go | Atual |
 | [plano/CHECKIN-ZENINN.md](plano/CHECKIN-ZENINN.md) | Tarefas de Zeninn: app mobile e preços | Plano de 09/12/2026 |
 | [plano/CHECKIN-WALLACE.md](plano/CHECKIN-WALLACE.md) | Tarefas de Wallace: Solana, motor e infraestrutura | Plano de 09/12/2026 |
+| [plano/REVISAO-2026-12-09.md](plano/REVISAO-2026-12-09.md) | Revisão do plano: o que mudou, por quê e o que foi medido | 09/12/2026 |
 
 ## Decisões que prevalecem
 
@@ -22,7 +23,7 @@ Quando estes documentos discordarem do README, valem estas decisões.
 | 2026-12-09 | Entrega em 14/12/2026; funcionalidades congeladas no fim de 13/12. Circuit Breaker, faixas, perguntas e livro-razão ficam para depois |
 | 2026-12-09 | GitFlow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), com código e commits em inglês |
 
-Ainda em aberto: onde o livro-razão fica (servidor ou aparelho), autenticação e limite de requisições da API, e a retenção de endereços de carteira.
+Ainda em aberto: a trilha e a plataforma da entrega (app ou web), onde o livro-razão fica (servidor ou aparelho), autenticação e limite de requisições da API, e a retenção de endereços de carteira.
 
 ## Arquivos citados que não estão neste repositório
 
