@@ -16,8 +16,12 @@ const (
 	DefaultWorkers = 4
 	// DefaultQueryTimeout must stay below the server WriteTimeout.
 	DefaultQueryTimeout = 20 * time.Second
-	// MaxTransactionsPerQuery caps one wallet query.
-	MaxTransactionsPerQuery = 50
+	// MaxTransactionsPerQuery is the v1 page cap. The public RPC rate-limits
+	// calls and the host cuts a response at 30 seconds.
+	MaxTransactionsPerQuery = 20
+	// maxSupportedTransactionVersion accepts version 0 and version 1
+	// transactions. With 0, version 1 transactions fail with -32015.
+	maxSupportedTransactionVersion = 1
 )
 
 var (
@@ -123,7 +127,7 @@ func (r *Reader) FetchTransaction(ctx context.Context, signature string) (Transa
 		signature,
 		getTransactionParams{
 			Encoding:                       "jsonParsed",
-			MaxSupportedTransactionVersion: 0,
+			MaxSupportedTransactionVersion: maxSupportedTransactionVersion,
 			Commitment:                     CommitmentConfirmed,
 		},
 	})
