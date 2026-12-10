@@ -41,7 +41,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 - Live app: `TODO`
 - 3-minute video: `TODO`
 
-The demo runs **execution on devnet and valuation with mainnet prices**. Every demo screen carries that label.
+The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet.
 
 ---
 
@@ -74,10 +74,6 @@ COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
 # Solana RPC used to read wallet history (read-only).
 # May contain a credential: it is never printed or written to the ledger.
 SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-
-# Demo mode: read wallet history from devnet, price with mainnet data
-CHAINTAX_DEMO_DEVNET=false
-SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
 
 # Address the API listens on. ":8080" accepts connections from the whole network,
 # which a phone needs during development. Use "127.0.0.1:8080" when it does not.
@@ -515,7 +511,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 - Public RPC nodes may not keep old history. The report states its real coverage.
 - Complex DeFi, NFTs, staking and lending are out of scope. They appear as "unclassified" and are excluded from totals.
 - Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. `TODO: supported exchanges`
-- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, CoinGecko calls per wallet, and reading wallet history on devnet.
+- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, and CoinGecko calls per wallet.
 - **Not tax, legal or financial advice.** ChainTax reports facts and ranges in USD. Any tax figure must come from a rule pack signed by a qualified professional.
 
 ## Contributing
