@@ -9,11 +9,13 @@ para falar com o RPC por HTTPS.
 | Rota | Método | Resposta |
 | --- | --- | --- |
 | `/healthz` | `GET` | `{"status":"ok"}` |
-| `/v1/wallets/{address}/events` | `GET` | eventos, não classificados e cobertura |
+| `/v1/wallets/{address}/events` | `GET` | transações classificadas, página e `next_cursor`; aceita `limit` (1 a 20) e `cursor` |
 
-Erros seguem `{"error":{"code":"...","message":"..."}}`. Códigos: `invalid_address`,
-`not_found`, `method_not_allowed`, `rate_limited`, `internal_error`,
-`upstream_unavailable`, `upstream_timeout`.
+Erros seguem `{"error":{"code":"...","message":"..."}}`. Códigos do contrato:
+`invalid_address`, `invalid_cursor`, `invalid_limit` (400), `rate_limited` (429),
+`upstream_unavailable` (502, inclusive quando o RPC estoura o tempo) e `internal`
+(500). Rota ou método desconhecido usa `not_found` e `method_not_allowed`; nenhum
+deles aparece numa consulta válida.
 
 ## Variáveis de ambiente
 
@@ -21,7 +23,6 @@ Erros seguem `{"error":{"code":"...","message":"..."}}`. Códigos: `invalid_addr
 | --- | --- | --- | --- |
 | `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC. Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
 | `PORT` | não | `8080` | Porta HTTP do contêiner. |
-| `CHAINTAX_DEMO_DEVNET` | não | `false` | Liga o modo demo/devnet quando o histórico precisar ser estável. |
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado (`X-Forwarded-For`, `X-Real-IP`) que o host documenta. Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
@@ -38,7 +39,6 @@ Na raiz do repositório:
 docker build -t chaintax-api:local .
 docker run --rm -p 8080:8080 \
   -e CHAINTAX_SOLANA_RPC_URL \
-  -e CHAINTAX_DEMO_DEVNET \
   -v chaintax-raw:/var/lib/chaintax/raw \
   chaintax-api:local
 ```
