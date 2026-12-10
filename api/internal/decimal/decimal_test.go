@@ -232,6 +232,44 @@ func TestToUnits(t *testing.T) {
 	}
 }
 
+func TestStringFixed(t *testing.T) {
+	cases := []struct {
+		units int64
+		scale int
+		fixed int
+		want  string
+	}{
+		{1500000000, 9, 9, "1.500000000"},
+		{0, 9, 9, "0.000000000"},
+		{-1, 9, 9, "-0.000000001"},
+		{123, 2, 4, "1.2300"},
+		{5, 0, 9, "5.000000000"},
+	}
+	for _, c := range cases {
+		value, err := FromUnits(big.NewInt(c.units), c.scale)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := value.StringFixed(c.fixed)
+		if err != nil {
+			t.Fatalf("%d@%d: %v", c.units, c.scale, err)
+		}
+		if got != c.want {
+			t.Fatalf("%d@%d fixed %d = %q, want %q", c.units, c.scale, c.fixed, got, c.want)
+		}
+	}
+
+	if _, err := mustParse(t, "1.234").StringFixed(2); !errors.Is(err, ErrPrecisionLoss) {
+		t.Fatalf("error = %v, want ErrPrecisionLoss", err)
+	}
+	if _, err := mustParse(t, "1").StringFixed(-1); !errors.Is(err, ErrInvalidDecimal) {
+		t.Fatalf("error = %v, want ErrInvalidDecimal", err)
+	}
+	if _, err := mustParse(t, "1").StringFixed(MaxScale + 1); !errors.Is(err, ErrScaleTooLarge) {
+		t.Fatalf("error = %v, want ErrScaleTooLarge", err)
+	}
+}
+
 func TestZeroValue(t *testing.T) {
 	var d Decimal
 	if !d.IsZero() || d.Sign() != 0 {
