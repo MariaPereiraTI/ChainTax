@@ -135,7 +135,7 @@ func TestFetchTransactionStoresRawAndParses(t *testing.T) {
 			t.Errorf("signature = %q", got)
 		}
 		config := decodeParams[getTransactionParams](t, request, 1)
-		if config.Encoding != "jsonParsed" || config.Commitment != CommitmentConfirmed || config.MaxSupportedTransactionVersion != 0 {
+		if config.Encoding != "jsonParsed" || config.Commitment != CommitmentConfirmed || config.MaxSupportedTransactionVersion != maxSupportedTransactionVersion {
 			t.Errorf("config = %+v", config)
 		}
 		writeRawResult(t, w, raw)

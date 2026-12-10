@@ -10,6 +10,9 @@ import (
 const (
 	// EnvRPCURL is the required Solana JSON-RPC endpoint variable.
 	EnvRPCURL = "CHAINTAX_SOLANA_RPC_URL"
+	// EnvRPCURLAlias is the shorter name used by the README and .env.example.
+	// It is read only when EnvRPCURL is empty.
+	EnvRPCURLAlias = "SOLANA_RPC_URL"
 	// EnvDemoDevnet selects demo/devnet behaviour when true.
 	EnvDemoDevnet = "CHAINTAX_DEMO_DEVNET"
 )
@@ -24,7 +27,10 @@ type Config struct {
 func ConfigFromEnv() (Config, error) {
 	rpcURL := strings.TrimSpace(os.Getenv(EnvRPCURL))
 	if rpcURL == "" {
-		return Config{}, fmt.Errorf("%s is required", EnvRPCURL)
+		rpcURL = strings.TrimSpace(os.Getenv(EnvRPCURLAlias))
+	}
+	if rpcURL == "" {
+		return Config{}, fmt.Errorf("%s or %s is required", EnvRPCURL, EnvRPCURLAlias)
 	}
 	demoDevnet, err := parseBool(strings.TrimSpace(os.Getenv(EnvDemoDevnet)))
 	if err != nil {
