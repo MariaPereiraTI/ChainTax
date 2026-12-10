@@ -11,40 +11,56 @@ import (
 	"chaintax/api/internal/solana"
 )
 
-// Engine derives net-flow events. It is safe for concurrent use when the
-// DustPolicy is.
-type Engine struct {
-	dust DustPolicy
+// Engine derives the v1 transaction shape. It holds no state and is safe for
+// concurrent use.
+type Engine struct{}
+
+// NewEngine returns an engine.
+func NewEngine() *Engine {
+	return &Engine{}
 }
 
-// NewEngine returns an engine; a nil dust policy disables quarantine.
-func NewEngine(dust DustPolicy) *Engine {
-	return &Engine{dust: dust}
-}
-
-// Derive classifies one transaction for owner. It never returns an error:
-// anything unsafe becomes an unclassified result with the original flows.
-func (e *Engine) Derive(signature string, tx *solana.TransactionResult, owner solana.Address) Result {
-	result := Result{Signature: signature}
-	if tx == nil || tx.Meta == nil {
-		result.Unclassified = []Unclassified{{Signature: signature, Reason: ReasonMissingData}}
-		return result
+// Derive classifies one fetched transaction for owner. included is false when
+// the transaction does not touch the owner, so the caller keeps it out of the
+// page. An error means the RPC data could not be rendered exactly.
+func (e *Engine) Derive(record solana.TransactionRecord, owner solana.Address) (Transaction, bool, error) {
+	tx := record.Transaction
+	result := Transaction{
+		Signature: record.Signature,
+		Slot:      record.Slot,
+		BlockTime: record.BlockTime,
+		RawHash:   record.RawSHA256,
+		Events:    []Event{},
 	}
-	if tx.BlockTime != nil {
+	if tx == nil {
+		return result, false, nil
+	}
+	if result.BlockTime == nil && tx.BlockTime != nil {
 		blockTime := time.Unix(*tx.BlockTime, 0).UTC()
 		result.BlockTime = &blockTime
 	}
-
 	meta := tx.Meta
-	ownerKey := owner.String()
-	raw := newFlowSet()
-	missingData := false
-	nilOwner := false
+	if meta == nil {
+		result.Kind = KindUnclassified
+		return result, true, nil
+	}
 
+	ownerKey := owner.String()
 	ownerIndex := indexOfAccount(tx.Transaction.Message.AccountKeys, ownerKey)
 	ownerInKeys := ownerIndex >= 0
 	ownerIsFeePayer := ownerIndex == 0
 
+	if ownerIsFeePayer && meta.Fee > 0 {
+		amount := new(big.Int).SetUint64(meta.Fee)
+		literal, err := formatAmount(amount, NativeDecimals)
+		if err != nil {
+			return Transaction{}, false, err
+		}
+		result.Fee = &Fee{Amount: literal, amount: amount}
+	}
+
+	raw := newFlowSet()
+	missingData := false
 	if ownerInKeys {
 		if ownerIndex >= len(meta.PreBalances) || ownerIndex >= len(meta.PostBalances) {
 			missingData = true
@@ -53,11 +69,10 @@ func (e *Engine) Derive(signature string, tx *solana.TransactionResult, owner so
 		}
 	}
 
-	tokenDeltas, tokenMissing, tokenNilOwner := tokenFlows(meta, ownerKey)
-	missingData = missingData || tokenMissing
-	nilOwner = tokenNilOwner
+	tokenDeltas, tokenMissing, nilOwner := tokenFlows(meta, ownerKey)
 	if tokenMissing {
 		// Partial token data would invent a one-sided flow.
+		missingData = true
 		tokenDeltas = nil
 	}
 	for mint, delta := range tokenDeltas {
@@ -67,92 +82,60 @@ func (e *Engine) Derive(signature string, tx *solana.TransactionResult, owner so
 		}
 		raw.add(tokenAsset(mint, delta.decimals), delta.amount)
 	}
-	result.TotalFlows = raw.sorted()
 
-	// A transaction that does not touch the owner at all is not an error.
+	// A transaction that does not touch the owner is not part of its history.
 	if !ownerInKeys && len(tokenDeltas) == 0 {
-		return result
-	}
-	if hasError(meta.Err) {
-		result.Unclassified = []Unclassified{{
-			Signature: signature,
-			Reason:    ReasonFailedTransaction,
-			Flows:     raw.sorted(),
-		}}
-		return result
-	}
-	if missingData {
-		result.Unclassified = []Unclassified{{
-			Signature: signature,
-			Reason:    ReasonMissingData,
-			Flows:     raw.sorted(),
-		}}
-		return result
-	}
-	if nilOwner && len(tokenDeltas) == 0 {
-		result.Unclassified = []Unclassified{{
-			Signature: signature,
-			Reason:    ReasonMissingOwner,
-			Flows:     raw.sorted(),
-		}}
-		return result
+		return result, false, nil
 	}
 
-	fee := new(big.Int)
-	if ownerIsFeePayer && meta.Fee > 0 {
-		fee.SetUint64(meta.Fee)
+	result.Succeeded = !hasError(meta.Err)
+	if !result.Succeeded {
+		// A failed transaction moves nothing; only its fee is charged.
+		result.Kind = KindFee
+		return result, true, nil
 	}
 
-	// Add the fee back so classification sees the economic flow only.
-	flow := raw.clone()
-	if fee.Sign() > 0 {
-		flow.add(nativeAsset(), fee)
+	// The fee is reported on its own, never as an event.
+	economic := raw.clone()
+	if result.Fee != nil {
+		economic.add(nativeAsset(), result.Fee.amount)
 	}
-	nonDust, dust := splitDust(e.dust, flow.sorted())
-	outs, ins := splitDirections(nonDust)
+	flows := economic.sorted()
 
-	var pending []pendingEvent
-	switch {
-	case len(outs) == 1 && len(ins) == 0:
-		pending = append(pending, pendingEvent{event: newEvent(signature, result.BlockTime, TypePaymentOut, outs[0])})
-	case len(outs) == 0 && len(ins) == 1:
-		pending = append(pending, pendingEvent{event: newEvent(signature, result.BlockTime, TypeInflow, ins[0])})
-	case len(outs) == 1 && len(ins) == 1:
-		pending = append(pending,
-			pendingEvent{event: newEvent(signature, result.BlockTime, TypeSwapOut, outs[0])},
-			pendingEvent{event: newEvent(signature, result.BlockTime, TypeSwapIn, ins[0])},
-		)
-	case len(outs) == 0 && len(ins) == 0:
-		// Only dust and/or fee remain.
-	default:
-		result.Unclassified = []Unclassified{{
-			Signature: signature,
-			Reason:    ReasonMultiAssetPattern,
-			Flows:     raw.sorted(),
-		}}
-		return result
-	}
-
-	for _, flow := range dust {
-		pending = append(pending, pendingEvent{
-			event:      newEvent(signature, result.BlockTime, quarantineType(flow), flow),
-			quarantine: true,
-		})
-	}
-	if fee.Sign() > 0 {
-		feeFlow := Flow{Asset: nativeAsset(), Amount: new(big.Int).Neg(fee)}
-		pending = append(pending, pendingEvent{event: newEvent(signature, result.BlockTime, TypeFee, feeFlow)})
-	}
-
-	assignEventIDs(signature, pending)
-	for _, item := range pending {
-		if item.quarantine {
-			result.Quarantined = append(result.Quarantined, item.event)
-		} else {
-			result.Events = append(result.Events, item.event)
+	if missingData || (nilOwner && len(tokenDeltas) == 0) {
+		result.Kind = KindUnclassified
+		events, err := buildEvents(result.Signature, flows, false)
+		if err != nil {
+			return Transaction{}, false, err
 		}
+		result.Events = events
+		return result, true, nil
 	}
-	return result
+
+	outs, ins := splitDirections(flows)
+	switch {
+	case len(outs) == 0 && len(ins) == 0:
+		if result.Fee != nil {
+			result.Kind = KindFee
+		} else {
+			result.Kind = KindUnclassified
+		}
+	case len(outs) == 1 && len(ins) == 0:
+		result.Kind = KindPayment
+	case len(outs) == 0 && len(ins) == 1:
+		result.Kind = KindReceipt
+	case len(outs) == 1 && len(ins) == 1 && outs[0].Asset.Key() != ins[0].Asset.Key():
+		result.Kind = KindSwap
+	default:
+		result.Kind = KindUnclassified
+	}
+
+	events, err := buildEvents(result.Signature, flows, result.Kind != KindUnclassified)
+	if err != nil {
+		return Transaction{}, false, err
+	}
+	result.Events = events
+	return result, true, nil
 }
 
 type tokenDelta struct {
@@ -230,101 +213,61 @@ func splitDirections(flows []Flow) (outs, ins []Flow) {
 	return outs, ins
 }
 
-func splitDust(policy DustPolicy, flows []Flow) (nonDust, dust []Flow) {
-	for _, flow := range flows {
-		if policy != nil && policy.IsDust(flow.Asset, flow.Amount) {
-			dust = append(dust, flow)
-			continue
+// buildEvents renders flows in a stable order. Out flows come first, so the
+// "{signature}:{index}" ids never depend on map iteration.
+func buildEvents(signature string, flows []Flow, inTotals bool) ([]Event, error) {
+	ordered := append([]Flow(nil), flows...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		left, right := ordered[i], ordered[j]
+		if directionRank(left) != directionRank(right) {
+			return directionRank(left) < directionRank(right)
 		}
-		nonDust = append(nonDust, flow)
-	}
-	return nonDust, dust
-}
-
-func quarantineType(flow Flow) string {
-	if flow.Amount.Sign() < 0 {
-		return TypePaymentOut
-	}
-	return TypeInflow
-}
-
-func newEvent(signature string, blockTime *time.Time, eventType string, flow Flow) Event {
-	magnitude := new(big.Int).Abs(flow.Amount)
-	amount := ""
-	if value, err := decimal.FromUnits(magnitude, flow.Asset.Decimals); err == nil {
-		amount = value.String()
-	}
-	return Event{
-		Signature: signature,
-		BlockTime: blockTime,
-		Type:      eventType,
-		Asset:     flow.Asset,
-		Amount:    amount,
-		Flow:      Flow{Asset: flow.Asset, Amount: new(big.Int).Set(flow.Amount)},
-	}
-}
-
-type pendingEvent struct {
-	event      Event
-	quarantine bool
-}
-
-func assignEventIDs(signature string, pending []pendingEvent) {
-	sort.SliceStable(pending, func(i, j int) bool {
-		left, right := pending[i], pending[j]
-		if left.event.Asset.Key() != right.event.Asset.Key() {
-			return left.event.Asset.Key() < right.event.Asset.Key()
-		}
-		if directionRank(left.event) != directionRank(right.event) {
-			return directionRank(left.event) < directionRank(right.event)
-		}
-		if typeRank(left.event.Type) != typeRank(right.event.Type) {
-			return typeRank(left.event.Type) < typeRank(right.event.Type)
-		}
-		if left.quarantine != right.quarantine {
-			return !left.quarantine
-		}
-		return left.event.Flow.Amount.Cmp(right.event.Flow.Amount) < 0
+		return left.Asset.Key() < right.Asset.Key()
 	})
-	for i := range pending {
-		pending[i].event.ID = eventID(signature, pending[i].event.Asset, directionOf(pending[i].event.Flow.Amount), i)
-	}
-}
 
-func eventID(signature string, asset Asset, direction string, index int) string {
-	payload := fmt.Sprintf("%s|%s|%s|%d", signature, asset.Key(), direction, index)
-	return solana.SHA256Hex([]byte(payload))
+	events := make([]Event, 0, len(ordered))
+	for index, flow := range ordered {
+		magnitude := new(big.Int).Abs(flow.Amount)
+		amount, err := formatAmount(magnitude, flow.Asset.Decimals)
+		if err != nil {
+			return nil, fmt.Errorf("event %s:%d: %w", signature, index, err)
+		}
+		events = append(events, Event{
+			ID:        fmt.Sprintf("%s:%d", signature, index),
+			Direction: directionOf(flow.Amount),
+			Asset:     flow.Asset,
+			Amount:    amount,
+			InTotals:  inTotals,
+			flow:      Flow{Asset: flow.Asset, Amount: new(big.Int).Set(flow.Amount)},
+		})
+	}
+	return events, nil
 }
 
 func directionOf(amount *big.Int) string {
 	if amount.Sign() < 0 {
-		return "out"
+		return DirectionOut
 	}
-	return "in"
+	return DirectionIn
 }
 
-func directionRank(event Event) int {
-	if event.Flow.Amount.Sign() < 0 {
+func directionRank(flow Flow) int {
+	if flow.Amount.Sign() < 0 {
 		return 0
 	}
 	return 1
 }
 
-func typeRank(eventType string) int {
-	switch eventType {
-	case TypeFee:
-		return 0
-	case TypePaymentOut:
-		return 1
-	case TypeSwapOut:
-		return 2
-	case TypeInflow:
-		return 3
-	case TypeSwapIn:
-		return 4
-	default:
-		return 5
+func formatAmount(units *big.Int, decimals int) (string, error) {
+	value, err := decimal.FromUnits(units, decimals)
+	if err != nil {
+		return "", fmt.Errorf("format amount: %w", err)
 	}
+	literal, err := value.StringFixed(decimals)
+	if err != nil {
+		return "", fmt.Errorf("format amount: %w", err)
+	}
+	return literal, nil
 }
 
 type flowSet struct {

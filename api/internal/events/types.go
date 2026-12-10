@@ -1,6 +1,6 @@
-// Package events derives net-flow events for one wallet from Solana
-// transactions. It never guesses: ambiguous transactions are left unclassified
-// and every asset flow stays accountable.
+// Package events derives the owner's net flows for one Solana transaction and
+// classifies it the way the v1 contract describes. It never guesses: a shape it
+// does not recognise is unclassified and stays out of the totals.
 package events
 
 import (
@@ -8,21 +8,19 @@ import (
 	"time"
 )
 
-// Event types.
+// Transaction kinds from the v1 contract.
 const (
-	TypeSwapOut    = "swap_out"
-	TypeSwapIn     = "swap_in"
-	TypePaymentOut = "payment_out"
-	TypeInflow     = "inflow"
-	TypeFee        = "fee"
+	KindSwap         = "swap"
+	KindPayment      = "payment"
+	KindReceipt      = "receipt"
+	KindFee          = "fee"
+	KindUnclassified = "unclassified"
 )
 
-// Unclassified reasons.
+// Directions of one event, from the owner's point of view.
 const (
-	ReasonFailedTransaction = "failed_transaction"
-	ReasonMultiAssetPattern = "multi_asset_pattern"
-	ReasonMissingOwner      = "missing_owner"
-	ReasonMissingData       = "missing_data"
+	DirectionIn  = "in"
+	DirectionOut = "out"
 )
 
 // Asset kinds.
@@ -50,20 +48,24 @@ var knownSymbols = map[string]string{
 	USDTMint:       "USDT",
 }
 
-// Asset identifies the currency of a flow.
+// Asset identifies the currency of a flow. Mint and Symbol are null in JSON
+// when they do not apply.
 type Asset struct {
-	Kind     string `json:"kind"`
-	Mint     string `json:"mint,omitempty"`
-	Symbol   string `json:"symbol,omitempty"`
-	Decimals int    `json:"decimals"`
+	Kind     string  `json:"kind"`
+	Mint     *string `json:"mint"`
+	Symbol   *string `json:"symbol"`
+	Decimals int     `json:"decimals"`
 }
 
-// Key returns a stable key used for grouping and event ids.
+// Key returns a stable key used for grouping and conservation checks.
 func (a Asset) Key() string {
 	if a.Kind == KindNative {
 		return NativeSymbol
 	}
-	return a.Mint
+	if a.Mint == nil {
+		return ""
+	}
+	return *a.Mint
 }
 
 // Flow is a signed amount in the asset's smallest unit.
@@ -72,45 +74,43 @@ type Flow struct {
 	Amount *big.Int
 }
 
-// Event is one classified movement of an asset for the wallet.
+// Event is one movement of an asset for the wallet.
 type Event struct {
-	ID        string     `json:"id"`
-	Signature string     `json:"signature"`
-	BlockTime *time.Time `json:"block_time,omitempty"`
-	Type      string     `json:"type"`
-	Asset     Asset      `json:"asset"`
-	Amount    string     `json:"amount"`
-	Flow      Flow       `json:"-"`
+	ID        string `json:"id"`
+	Direction string `json:"direction"`
+	Asset     Asset  `json:"asset"`
+	Amount    string `json:"amount"`
+	InTotals  bool   `json:"in_totals"`
+	flow      Flow
 }
 
-// Unclassified records a transaction that could not be classified safely.
-// Flows are kept for the conservation check but are not part of the public
-// contract.
-type Unclassified struct {
-	Signature string `json:"signature"`
-	Reason    string `json:"reason"`
-	Flows     []Flow `json:"-"`
+// Fee is the network fee the owner paid, in SOL.
+type Fee struct {
+	Amount string
+	amount *big.Int
 }
 
-// Result is the outcome of deriving events for one transaction.
-type Result struct {
-	Signature    string
-	BlockTime    *time.Time
-	Events       []Event
-	Unclassified []Unclassified
-	Quarantined  []Event
-	TotalFlows   []Flow
+// Transaction is one classified transaction about to leave the API.
+type Transaction struct {
+	Signature string
+	Slot      uint64
+	BlockTime *time.Time
+	Succeeded bool
+	Kind      string
+	Events    []Event
+	Fee       *Fee
+	RawHash   string
 }
 
 func nativeAsset() Asset {
-	return Asset{Kind: KindNative, Symbol: NativeSymbol, Decimals: NativeDecimals}
+	symbol := NativeSymbol
+	return Asset{Kind: KindNative, Symbol: &symbol, Decimals: NativeDecimals}
 }
 
 func tokenAsset(mint string, decimals int) Asset {
-	return Asset{
-		Kind:     KindToken,
-		Mint:     mint,
-		Symbol:   knownSymbols[mint],
-		Decimals: decimals,
+	asset := Asset{Kind: KindToken, Mint: &mint, Decimals: decimals}
+	if symbol, ok := knownSymbols[mint]; ok {
+		asset.Symbol = &symbol
 	}
+	return asset
 }

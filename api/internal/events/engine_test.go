@@ -5,10 +5,10 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
+	"chaintax/api/internal/decimal"
 	"chaintax/api/internal/solana"
 )
 
@@ -36,200 +36,179 @@ func loadTransaction(t *testing.T, name string) *solana.TransactionResult {
 	return &tx
 }
 
-func amountByKey(t *testing.T, flows []Flow, key string) *big.Int {
+func deriveFixture(t *testing.T, name string) (Transaction, bool) {
 	t.Helper()
-	for _, flow := range flows {
-		if flow.Asset.Key() == key {
-			return flow.Amount
-		}
+	tx := loadTransaction(t, name)
+	record := solana.TransactionRecord{
+		Signature:   "SIG",
+		Slot:        tx.Slot,
+		RawSHA256:   "hash",
+		Transaction: tx,
 	}
-	return nil
+	if tx.BlockTime != nil {
+		blockTime := time.Unix(*tx.BlockTime, 0).UTC()
+		record.BlockTime = &blockTime
+	}
+	result, included, err := NewEngine().Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatalf("derive %s: %v", name, err)
+	}
+	return result, included
 }
 
-func eventOfType(t *testing.T, result Result, eventType string) Event {
+func eventsOfDirection(t *testing.T, events []Event, direction string) []Event {
 	t.Helper()
-	for _, event := range result.Events {
-		if event.Type == eventType {
-			return event
+	var found []Event
+	for _, event := range events {
+		if event.Direction == direction {
+			found = append(found, event)
 		}
 	}
-	t.Fatalf("event %q not found in %+v", eventType, result.Events)
-	return Event{}
+	return found
 }
 
-func assertConservation(t *testing.T, result Result) {
-	t.Helper()
-	sums := make(map[string]*big.Int)
-	add := func(flow Flow) {
-		key := flow.Asset.Key()
-		if sums[key] == nil {
-			sums[key] = new(big.Int)
-		}
-		sums[key].Add(sums[key], flow.Amount)
+func TestSwap(t *testing.T) {
+	result, included := deriveFixture(t, "swap_usdc_to_sol_synthetic.json")
+	if !included || result.Kind != KindSwap {
+		t.Fatalf("kind = %q, included = %v", result.Kind, included)
 	}
-	for _, event := range result.Events {
-		add(event.Flow)
-	}
-	for _, event := range result.Quarantined {
-		add(event.Flow)
-	}
-	for _, unclassified := range result.Unclassified {
-		for _, flow := range unclassified.Flows {
-			add(flow)
-		}
-	}
-	totals := make(map[string]*big.Int)
-	for _, flow := range result.TotalFlows {
-		totals[flow.Asset.Key()] = flow.Amount
-	}
-	if len(sums) != len(totals) {
-		t.Fatalf("conservation keys = %v, total keys = %v", sums, totals)
-	}
-	for key, total := range totals {
-		sum, ok := sums[key]
-		if !ok || sum.Cmp(total) != 0 {
-			t.Fatalf("conservation for %s: sum %v, total %v", key, sum, total)
-		}
-	}
-}
-
-func TestSwapUSDCToSOL(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "swap_usdc_to_sol_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
-	if len(result.Events) != 3 {
-		t.Fatalf("events = %d, want 3", len(result.Events))
-	}
-
-	out := eventOfType(t, result, TypeSwapOut)
-	if out.Asset.Mint != USDCMint || out.Asset.Symbol != "USDC" || out.Amount != "10.000000" {
-		t.Fatalf("swap_out = %+v", out)
-	}
-	in := eventOfType(t, result, TypeSwapIn)
-	if in.Asset.Kind != KindNative || in.Asset.Symbol != NativeSymbol || in.Amount != "0.500000000" {
-		t.Fatalf("swap_in = %+v", in)
-	}
-	fee := eventOfType(t, result, TypeFee)
-	if fee.Asset.Kind != KindNative || fee.Amount != "0.000005000" {
-		t.Fatalf("fee = %+v", fee)
+	if !result.Succeeded {
+		t.Fatal("swap should be succeeded")
 	}
 	if result.BlockTime == nil || !result.BlockTime.Equal(time.Unix(1765300000, 0).UTC()) {
 		t.Fatalf("block time = %v", result.BlockTime)
 	}
-
-	if got := amountByKey(t, result.TotalFlows, NativeSymbol); got == nil || got.Cmp(big.NewInt(499995000)) != 0 {
-		t.Fatalf("SOL total = %v, want 499995000", got)
-	}
-	if got := amountByKey(t, result.TotalFlows, USDCMint); got == nil || got.Cmp(big.NewInt(-10000000)) != 0 {
-		t.Fatalf("USDC total = %v, want -10000000", got)
-	}
-}
-
-func TestPaymentOut(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "payment_sol_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
 	if len(result.Events) != 2 {
-		t.Fatalf("events = %d, want 2", len(result.Events))
+		t.Fatalf("events = %+v, want 2", result.Events)
 	}
-	payment := eventOfType(t, result, TypePaymentOut)
-	if payment.Amount != "0.100000000" {
-		t.Fatalf("payment = %+v", payment)
+
+	outs := eventsOfDirection(t, result.Events, DirectionOut)
+	if len(outs) != 1 || outs[0].Asset.Mint == nil || *outs[0].Asset.Mint != USDCMint {
+		t.Fatalf("out = %+v", outs)
 	}
-	fee := eventOfType(t, result, TypeFee)
-	if fee.Amount != "0.000005000" {
-		t.Fatalf("fee = %+v", fee)
+	if outs[0].Amount != "10.000000" || !outs[0].InTotals {
+		t.Fatalf("out = %+v", outs[0])
+	}
+	ins := eventsOfDirection(t, result.Events, DirectionIn)
+	if len(ins) != 1 || ins[0].Asset.Kind != KindNative || ins[0].Amount != "0.500000000" {
+		t.Fatalf("in = %+v", ins)
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
 	}
 }
 
-func TestInflowTokenWithoutOwnerInAccountKeys(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "inflow_token_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
+func TestPayment(t *testing.T) {
+	result, _ := deriveFixture(t, "payment_sol_synthetic.json")
+	if result.Kind != KindPayment {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 1 || result.Events[0].Direction != DirectionOut || result.Events[0].Amount != "0.100000000" {
+		t.Fatalf("events = %+v", result.Events)
+	}
+}
+
+func TestReceiptFromTokenWithoutOwnerInAccountKeys(t *testing.T) {
+	result, _ := deriveFixture(t, "inflow_token_synthetic.json")
+	if result.Kind != KindReceipt {
+		t.Fatalf("kind = %q", result.Kind)
+	}
 	if len(result.Events) != 1 {
-		t.Fatalf("events = %d, want 1", len(result.Events))
+		t.Fatalf("events = %+v", result.Events)
 	}
 	event := result.Events[0]
-	if event.Type != TypeInflow || event.Asset.Mint != USDCMint || event.Amount != "10.000000" {
-		t.Fatalf("inflow = %+v", event)
+	if event.Direction != DirectionIn || event.Asset.Mint == nil || *event.Asset.Mint != USDCMint {
+		t.Fatalf("event = %+v", event)
 	}
-	if got := amountByKey(t, result.TotalFlows, USDCMint); got == nil || got.Cmp(big.NewInt(10000000)) != 0 {
-		t.Fatalf("total = %v", got)
+	if event.Asset.Symbol == nil || *event.Asset.Symbol != "USDC" || event.Amount != "10.000000" {
+		t.Fatalf("event = %+v", event)
+	}
+	if result.Fee != nil {
+		t.Fatalf("owner did not pay the fee: %+v", result.Fee)
 	}
 }
 
 func TestFeeOnly(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "fee_only_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
-	if len(result.Events) != 1 || result.Events[0].Type != TypeFee {
+	result, _ := deriveFixture(t, "fee_only_synthetic.json")
+	if result.Kind != KindFee {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 0 {
 		t.Fatalf("events = %+v", result.Events)
 	}
-	if result.Events[0].Amount != "0.000005000" {
-		t.Fatalf("fee = %s", result.Events[0].Amount)
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
 	}
 }
 
-func TestFailedTransactionIsUnclassified(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "failed_swap_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
-	if len(result.Events) != 0 || len(result.Quarantined) != 0 {
-		t.Fatalf("failed tx produced events: %+v", result)
+func TestFailedTransactionIsFee(t *testing.T) {
+	result, _ := deriveFixture(t, "failed_swap_synthetic.json")
+	if result.Succeeded {
+		t.Fatal("failed transaction reported succeeded")
 	}
-	if len(result.Unclassified) != 1 || result.Unclassified[0].Reason != ReasonFailedTransaction {
-		t.Fatalf("unclassified = %+v", result.Unclassified)
+	if result.Kind != KindFee || len(result.Events) != 0 {
+		t.Fatalf("result = %+v", result)
 	}
-}
-
-func TestMultiAssetPattern(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "multi_asset_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
-	if len(result.Events) != 0 {
-		t.Fatalf("multi asset produced events: %+v", result.Events)
-	}
-	if len(result.Unclassified) != 1 || result.Unclassified[0].Reason != ReasonMultiAssetPattern {
-		t.Fatalf("unclassified = %+v", result.Unclassified)
-	}
-	if len(result.TotalFlows) != 3 {
-		t.Fatalf("flows = %d, want 3", len(result.TotalFlows))
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
 	}
 }
 
-func TestDustQuarantine(t *testing.T) {
-	tx := loadTransaction(t, "dust_inflow_synthetic.json")
-	policy := ThresholdPolicy{Default: big.NewInt(10)}
-	result := NewEngine(policy).Derive("SIG", tx, ownerAddress(t))
-	assertConservation(t, result)
-	if len(result.Events) != 0 {
-		t.Fatalf("dust produced events: %+v", result.Events)
+func TestMultiAssetIsUnclassified(t *testing.T) {
+	result, _ := deriveFixture(t, "multi_asset_synthetic.json")
+	if result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q", result.Kind)
 	}
-	if len(result.Quarantined) != 1 {
-		t.Fatalf("quarantined = %d, want 1", len(result.Quarantined))
+	if len(result.Events) != 3 {
+		t.Fatalf("events = %+v, want 3", result.Events)
 	}
-	if result.Quarantined[0].Type != TypeInflow || result.Quarantined[0].Amount != "1" {
-		t.Fatalf("quarantined = %+v", result.Quarantined[0])
-	}
-
-	withoutPolicy := NewEngine(nil).Derive("SIG", tx, ownerAddress(t))
-	if len(withoutPolicy.Quarantined) != 0 || len(withoutPolicy.Events) != 1 {
-		t.Fatalf("without policy = %+v", withoutPolicy)
+	for _, event := range result.Events {
+		if event.InTotals {
+			t.Fatalf("unclassified event entered the totals: %+v", event)
+		}
 	}
 }
 
 func TestMissingDataIsUnclassified(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "missing_data_synthetic.json"), ownerAddress(t))
-	assertConservation(t, result)
+	result, _ := deriveFixture(t, "missing_data_synthetic.json")
+	if result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q", result.Kind)
+	}
 	if len(result.Events) != 0 {
-		t.Fatalf("missing data produced events: %+v", result.Events)
+		t.Fatalf("events = %+v", result.Events)
 	}
-	if len(result.Unclassified) != 1 || result.Unclassified[0].Reason != ReasonMissingData {
-		t.Fatalf("unclassified = %+v", result.Unclassified)
-	}
-	if len(result.TotalFlows) != 1 || result.TotalFlows[0].Asset.Key() != NativeSymbol {
-		t.Fatalf("flows = %+v", result.TotalFlows)
+	if result.Fee == nil {
+		t.Fatal("fee should still be reported")
 	}
 }
 
-func TestUnrelatedTransactionIsEmpty(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "unrelated_synthetic.json"), ownerAddress(t))
-	if len(result.Events) != 0 || len(result.Unclassified) != 0 || len(result.Quarantined) != 0 || len(result.TotalFlows) != 0 {
-		t.Fatalf("unrelated tx result = %+v", result)
+func TestDustIsCountedNotHidden(t *testing.T) {
+	result, _ := deriveFixture(t, "dust_inflow_synthetic.json")
+	if result.Kind != KindReceipt {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 1 || result.Events[0].Amount != "1" || result.Events[0].Asset.Decimals != 0 {
+		t.Fatalf("events = %+v", result.Events)
+	}
+	if !result.Events[0].InTotals {
+		t.Fatal("a receipt must enter the totals")
+	}
+}
+
+func TestUnrelatedTransactionIsSkipped(t *testing.T) {
+	result, included := deriveFixture(t, "unrelated_synthetic.json")
+	if included {
+		t.Fatalf("unrelated transaction was included: %+v", result)
+	}
+}
+
+func TestUnavailableTransactionIsSkipped(t *testing.T) {
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG"}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if included {
+		t.Fatalf("unavailable transaction was included: %+v", result)
 	}
 }
 
@@ -252,55 +231,55 @@ func TestMissingOwnerIsUnclassified(t *testing.T) {
 			}},
 		},
 	}
-	result := NewEngine(nil).Derive("SIG", tx, owner)
-	if len(result.Unclassified) != 1 || result.Unclassified[0].Reason != ReasonMissingOwner {
-		t.Fatalf("unclassified = %+v", result.Unclassified)
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG", Transaction: tx}, owner)
+	if err != nil {
+		t.Fatal(err)
 	}
-	assertConservation(t, result)
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("result = %+v, included = %v", result, included)
+	}
 }
 
 func TestNilMetaIsUnclassified(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", &solana.TransactionResult{Slot: 1}, ownerAddress(t))
-	if len(result.Unclassified) != 1 || result.Unclassified[0].Reason != ReasonMissingData {
-		t.Fatalf("unclassified = %+v", result.Unclassified)
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{
+		Signature:   "SIG",
+		Transaction: &solana.TransactionResult{Slot: 1},
+	}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("result = %+v, included = %v", result, included)
 	}
 }
 
-func TestEventIDsAreUniqueAndDeterministic(t *testing.T) {
-	engine := NewEngine(nil)
+func TestEventIDsAreStable(t *testing.T) {
+	engine := NewEngine()
 	tx := loadTransaction(t, "swap_usdc_to_sol_synthetic.json")
-	first := engine.Derive("SIG", tx, ownerAddress(t))
-	second := engine.Derive("SIG", tx, ownerAddress(t))
-
-	seen := make(map[string]bool)
-	for _, events := range [][]Event{first.Events, first.Quarantined} {
-		for _, event := range events {
-			if len(event.ID) != 64 {
-				t.Fatalf("id %q is not 64 hex chars", event.ID)
-			}
-			if strings.Trim(event.ID, "0123456789abcdef") != "" {
-				t.Fatalf("id %q is not lowercase hex", event.ID)
-			}
-			if seen[event.ID] {
-				t.Fatalf("duplicate id %q", event.ID)
-			}
-			seen[event.ID] = true
-		}
+	record := solana.TransactionRecord{Signature: "SIG", Transaction: tx}
+	first, _, err := engine.Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	want := solana.SHA256Hex([]byte("SIG|" + USDCMint + "|out|0"))
-	if got := eventOfType(t, first, TypeSwapOut).ID; got != want {
-		t.Fatalf("swap_out id = %s, want %s", got, want)
+	second, _, err := engine.Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for i, event := range first.Events {
-		if event.ID != second.Events[i].ID {
-			t.Fatalf("event %d not deterministic", i)
+	if len(first.Events) != 2 {
+		t.Fatalf("events = %+v", first.Events)
+	}
+	if first.Events[0].ID != "SIG:0" || first.Events[1].ID != "SIG:1" {
+		t.Fatalf("ids = %q, %q", first.Events[0].ID, first.Events[1].ID)
+	}
+	for i := range first.Events {
+		if first.Events[i].ID != second.Events[i].ID {
+			t.Fatalf("event %d is not deterministic", i)
 		}
 	}
 }
 
 func TestEventJSONContract(t *testing.T) {
-	result := NewEngine(nil).Derive("SIG", loadTransaction(t, "swap_usdc_to_sol_synthetic.json"), ownerAddress(t))
+	result, _ := deriveFixture(t, "swap_usdc_to_sol_synthetic.json")
 	encoded, err := json.Marshal(result.Events[0])
 	if err != nil {
 		t.Fatal(err)
@@ -309,52 +288,152 @@ func TestEventJSONContract(t *testing.T) {
 	if err := json.Unmarshal(encoded, &fields); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"id", "signature", "block_time", "type", "asset", "amount"} {
+	for _, key := range []string{"id", "direction", "asset", "amount", "in_totals"} {
 		if _, ok := fields[key]; !ok {
 			t.Fatalf("event JSON missing %q: %s", key, encoded)
 		}
 	}
-	if _, ok := fields["Flow"]; ok {
-		t.Fatalf("event JSON leaked internal flow: %s", encoded)
+	if _, ok := fields["flow"]; ok {
+		t.Fatalf("event JSON leaked the internal flow: %s", encoded)
 	}
 
-	unclassified := NewEngine(nil).Derive("SIG", loadTransaction(t, "failed_swap_synthetic.json"), ownerAddress(t))
-	encoded, err = json.Marshal(unclassified.Unclassified[0])
+	native, _ := deriveFixture(t, "payment_sol_synthetic.json")
+	encoded, err = json.Marshal(native.Events[0].Asset)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(encoded, &fields); err != nil {
+	if !json.Valid(encoded) || string(encoded) == "" {
+		t.Fatalf("asset JSON = %s", encoded)
+	}
+	var assetFields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &assetFields); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := fields["flows"]; ok {
-		t.Fatalf("unclassified JSON leaked internal flows: %s", encoded)
-	}
-	if string(fields["reason"]) != `"failed_transaction"` {
-		t.Fatalf("reason = %s", fields["reason"])
+	if got := string(assetFields["mint"]); got != "null" {
+		t.Fatalf("native mint = %s, want null", got)
 	}
 }
 
-func TestThresholdPolicy(t *testing.T) {
-	policy := ThresholdPolicy{
-		PerAsset: map[string]*big.Int{NativeSymbol: big.NewInt(1000)},
-		Default:  big.NewInt(10),
+// TestConservation checks, for every fixture, that the events plus the fee equal
+// the owner's balance change in each asset.
+func TestConservation(t *testing.T) {
+	fixtures := []string{
+		"swap_usdc_to_sol_synthetic.json",
+		"payment_sol_synthetic.json",
+		"inflow_token_synthetic.json",
+		"fee_only_synthetic.json",
+		"failed_swap_synthetic.json",
+		"multi_asset_synthetic.json",
+		"dust_inflow_synthetic.json",
 	}
-	if !policy.IsDust(Asset{Kind: KindNative}, big.NewInt(1000)) {
-		t.Fatal("native at limit should be dust")
+	// missing_data_synthetic.json is excluded on purpose: its invalid token
+	// amount cannot be conserved, which is why it stays unclassified.
+	for _, name := range fixtures {
+		t.Run(name, func(t *testing.T) {
+			result, included := deriveFixture(t, name)
+			if !included {
+				t.Fatal("fixture should touch the owner")
+			}
+			want := rawDeltas(t, loadTransaction(t, name))
+			got := eventDeltas(t, result)
+			for key, value := range want {
+				if value.Sign() == 0 {
+					continue
+				}
+				if got[key] == nil || got[key].Cmp(value) != 0 {
+					t.Fatalf("conservation for %s: events %v, balance change %v", key, got[key], value)
+				}
+			}
+			for key, value := range got {
+				if value.Sign() == 0 {
+					continue
+				}
+				if want[key] == nil {
+					t.Fatalf("event for %s without a balance change", key)
+				}
+			}
+		})
 	}
-	if policy.IsDust(Asset{Kind: KindNative}, big.NewInt(1001)) {
-		t.Fatal("native above limit should not be dust")
+}
+
+func rawDeltas(t *testing.T, tx *solana.TransactionResult) map[string]*big.Int {
+	t.Helper()
+	meta := tx.Meta
+	deltas := make(map[string]*big.Int)
+	add := func(key string, amount *big.Int) {
+		if deltas[key] == nil {
+			deltas[key] = new(big.Int)
+		}
+		deltas[key].Add(deltas[key], amount)
 	}
-	if !policy.IsDust(Asset{Kind: KindToken, Mint: "unknown"}, big.NewInt(10)) {
-		t.Fatal("unknown at default should be dust")
+
+	ownerKey := fixtureOwner
+	for i, key := range tx.Transaction.Message.AccountKeys {
+		if key.Pubkey != ownerKey || i >= len(meta.PreBalances) || i >= len(meta.PostBalances) {
+			continue
+		}
+		add(NativeSymbol, new(big.Int).Sub(
+			new(big.Int).SetUint64(meta.PostBalances[i]),
+			new(big.Int).SetUint64(meta.PreBalances[i]),
+		))
 	}
-	if policy.IsDust(Asset{Kind: KindToken, Mint: "unknown"}, big.NewInt(11)) {
-		t.Fatal("unknown above default should not be dust")
+	for _, balance := range meta.PreTokenBalances {
+		if balance.Owner == nil || *balance.Owner != ownerKey {
+			continue
+		}
+		amount, ok := new(big.Int).SetString(balance.UiTokenAmount.Amount, 10)
+		if !ok {
+			continue
+		}
+		add(balance.Mint, amount.Neg(amount))
 	}
-	if (ThresholdPolicy{}).IsDust(Asset{Kind: KindToken, Mint: "unknown"}, big.NewInt(1)) {
-		t.Fatal("nil default should disable dust")
+	for _, balance := range meta.PostTokenBalances {
+		if balance.Owner == nil || *balance.Owner != ownerKey {
+			continue
+		}
+		amount, ok := new(big.Int).SetString(balance.UiTokenAmount.Amount, 10)
+		if !ok {
+			continue
+		}
+		add(balance.Mint, amount)
 	}
-	if policy.IsDust(Asset{Kind: KindNative}, nil) || policy.IsDust(Asset{Kind: KindNative}, big.NewInt(0)) {
-		t.Fatal("zero or nil should not be dust")
+	return deltas
+}
+
+func eventDeltas(t *testing.T, result Transaction) map[string]*big.Int {
+	t.Helper()
+	deltas := make(map[string]*big.Int)
+	add := func(key string, amount *big.Int) {
+		if deltas[key] == nil {
+			deltas[key] = new(big.Int)
+		}
+		deltas[key].Add(deltas[key], amount)
 	}
+
+	for _, event := range result.Events {
+		value, err := decimal.Parse(event.Amount)
+		if err != nil {
+			t.Fatalf("event amount %q: %v", event.Amount, err)
+		}
+		units, err := value.ToUnits(event.Asset.Decimals)
+		if err != nil {
+			t.Fatalf("event amount %q: %v", event.Amount, err)
+		}
+		if event.Direction == DirectionOut {
+			units.Neg(units)
+		}
+		add(event.Asset.Key(), units)
+	}
+	if result.Fee != nil {
+		value, err := decimal.Parse(result.Fee.Amount)
+		if err != nil {
+			t.Fatalf("fee amount %q: %v", result.Fee.Amount, err)
+		}
+		units, err := value.ToUnits(NativeDecimals)
+		if err != nil {
+			t.Fatalf("fee amount %q: %v", result.Fee.Amount, err)
+		}
+		add(NativeSymbol, units.Neg(units))
+	}
+	return deltas
 }
