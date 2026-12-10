@@ -360,7 +360,7 @@ Exit codes match Circuit Breaker's `cbctl verify`. Secrets come from environment
 
 #### API (planned)
 
-Only `GET /v1/health` exists today. The wallet endpoints are not defined yet.
+Only `GET /v1/health` exists today. The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md).
 
 
 | Method and path | Input | Response |

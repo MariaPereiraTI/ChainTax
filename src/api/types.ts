@@ -1,0 +1,157 @@
+/**
+ * Types for the ChainTax API v1.
+ * Source of truth: docs/api-v1.md. Keep both files in sync.
+ */
+
+/** Decimal number encoded as a string, e.g. "142.10". Never parse it into a JS number for math. */
+export type DecimalString = string;
+
+/** RFC 3339 UTC timestamp with a `Z` suffix, e.g. "2026-11-03T14:22:05Z". */
+export type IsoUtcTime = string;
+
+export type Network = 'mainnet-beta';
+
+export type TransactionKind = 'swap' | 'payment' | 'receipt' | 'fee' | 'unclassified';
+
+export type Direction = 'in' | 'out';
+
+export type ProofLevel = 'reference' | 'no_price';
+
+export type NoPriceReason =
+  | 'unsupported_asset'
+  | 'candle_not_closed'
+  | 'missing_block_time'
+  | 'no_data'
+  | 'source_unavailable';
+
+export type ApiErrorCode =
+  | 'invalid_address'
+  | 'invalid_cursor'
+  | 'invalid_limit'
+  | 'rate_limited'
+  | 'upstream_unavailable'
+  | 'internal';
+
+export interface HealthResponse {
+  status: 'ok';
+}
+
+export interface Asset {
+  kind: 'native' | 'token';
+  /** Token mint address; null for native SOL. */
+  mint: string | null;
+  /** Known only for supported assets; null otherwise. */
+  symbol: string | null;
+  decimals: number;
+}
+
+export interface UsdValue {
+  point: DecimalString;
+  lo: DecimalString;
+  hi: DecimalString;
+}
+
+export interface PriceSource {
+  provider: 'coingecko';
+  endpoint: string;
+  params: Record<string, string>;
+}
+
+export interface Candle {
+  open_time: IsoUtcTime;
+  close_time: IsoUtcTime;
+}
+
+export interface ReferencePriceClaim {
+  proof_level: 'reference';
+  point_usd: DecimalString;
+  lo_usd: DecimalString;
+  hi_usd: DecimalString;
+  value_usd: UsdValue;
+  reason: null;
+  source: PriceSource;
+  candle: Candle;
+  distance_seconds: number;
+  granularity: '1h';
+  queried_at: IsoUtcTime;
+  raw_hash: string;
+}
+
+export interface NoPriceClaim {
+  proof_level: 'no_price';
+  point_usd: null;
+  lo_usd: null;
+  hi_usd: null;
+  value_usd: null;
+  reason: NoPriceReason;
+  source: null;
+  candle: null;
+  distance_seconds: null;
+  granularity: null;
+  queried_at: null;
+  raw_hash: null;
+}
+
+export type PriceClaim = ReferencePriceClaim | NoPriceClaim;
+
+export interface WalletEvent {
+  /** "{signature}:{index}", stable across calls. */
+  id: string;
+  direction: Direction;
+  asset: Asset;
+  /** Positive quantity with exactly `asset.decimals` fraction digits. */
+  amount: DecimalString;
+  /** False for unclassified transactions. No-price events never enter USD totals either. */
+  in_totals: boolean;
+  price: PriceClaim;
+}
+
+export interface Fee {
+  paid_by_owner: true;
+  /** Fee in SOL, 9 fraction digits. */
+  amount: DecimalString;
+  price: PriceClaim;
+}
+
+export interface WalletTransaction {
+  signature: string;
+  slot: number;
+  block_time: IsoUtcTime | null;
+  succeeded: boolean;
+  kind: TransactionKind;
+  /** Owner's net movements, network fee excluded. Empty for kind "fee". */
+  events: WalletEvent[];
+  fee: Fee | null;
+  /** SHA-256 (hex) of the raw getTransaction response body. */
+  raw_hash: string;
+}
+
+export interface PageInfo {
+  from: IsoUtcTime | null;
+  to: IsoUtcTime | null;
+  history_complete: boolean;
+}
+
+export interface WalletEventsResponse {
+  address: string;
+  network: Network;
+  /** Newest first. */
+  transactions: WalletTransaction[];
+  page: PageInfo;
+  next_cursor: string | null;
+}
+
+export interface WalletEventsQuery {
+  cursor?: string;
+  /** 1 to MAX_PAGE_SIZE. */
+  limit?: number;
+}
+
+export const MAX_PAGE_SIZE = 20;
+
+export interface ApiErrorBody {
+  error: {
+    code: ApiErrorCode;
+    message: string;
+  };
+}
