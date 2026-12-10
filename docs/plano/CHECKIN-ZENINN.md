@@ -70,17 +70,18 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### [ ] #030 — [FRONT] Estrutura do app
 `priority: critical` · `dia: 10/12` · dep: #003 · **0,5 dia**
-- [ ] Rotas com Expo Router: entrada do endereço → linha do tempo
-- [ ] Cores dos selos (Referência / Sem preço) e modo escuro com Tailwind
-- [ ] Cliente HTTP usando `EXPO_PUBLIC_CHAINTAX_API_URL`, com tempo limite e estados de carregando, erro e vazio
-- [ ] Rodapé "Data provided by CoinGecko" com link em toda tela que mostra preço
+- [x] Rotas com Expo Router: entrada do endereço → linha do tempo
+- [x] Cores dos selos (Referência / Sem preço) e modo escuro com Tailwind
+- [x] Cliente HTTP usando `EXPO_PUBLIC_CHAINTAX_API_URL`, com tempo limite e estados de carregando, erro e vazio
+- [x] Rodapé "Data provided by CoinGecko" com link em toda tela que mostra preço
 - [ ] **Validar no celular pelo Expo Go** que o Tailwind funciona (ainda não testado)
+- Dados de exemplo: `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA=true` no `.env` mostra dados sintéticos, com uma faixa "Sample data" na tela, até a API do Wallace estar no ar
 - **Critério de aceite:** o app abre no celular e navega com dados falsos rotulados como falsos
 
 ### [ ] #031 — [FRONT] Tela de entrada do endereço
 `priority: critical` · `dia: 10/12` · dep: #030 · **0,5 dia**
-- [ ] Campo com colar e validação de endereço Solana (base58, 32 bytes), com mensagem de erro clara
-- [ ] Aviso de que o app só lê a carteira e nunca pede chave privada
+- [x] Campo com colar e validação de endereço Solana (base58, 32 bytes), com mensagem de erro clara
+- [x] Aviso de que o app só lê a carteira e nunca pede chave privada
 - **Critério de aceite:** endereço inválido nunca chega à API
 
 ### [ ] #033 — [BACKEND] Serviço de preço CoinGecko (Go)
