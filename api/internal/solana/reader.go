@@ -158,9 +158,18 @@ func (r *Reader) FetchTransaction(ctx context.Context, signature string) (Transa
 	return record, nil
 }
 
-// Query lists at most limit signatures, fetches them with four workers and
-// reports coverage. Decode failures are counted and do not abort the query.
-func (r *Reader) Query(ctx context.Context, address Address, limit int) (QueryResult, error) {
+// QueryOptions narrows one wallet page. Before is the signature the page
+// starts after, newest first; empty means the newest transaction.
+type QueryOptions struct {
+	Limit  int
+	Before string
+}
+
+// Query lists at most opts.Limit signatures after opts.Before, fetches them
+// with four workers and reports coverage. Decode failures are counted and do
+// not abort the query.
+func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) (QueryResult, error) {
+	limit := opts.Limit
 	if limit <= 0 || limit > MaxTransactionsPerQuery {
 		limit = MaxTransactionsPerQuery
 	}
@@ -168,7 +177,7 @@ func (r *Reader) Query(ctx context.Context, address Address, limit int) (QueryRe
 	ctx, cancel := context.WithTimeout(ctx, r.queryTimeout)
 	defer cancel()
 
-	infos, err := r.ListSignatures(ctx, address, ListOptions{Limit: limit + 1})
+	infos, err := r.ListSignatures(ctx, address, ListOptions{Limit: limit + 1, Before: opts.Before})
 	if err != nil {
 		return QueryResult{}, err
 	}

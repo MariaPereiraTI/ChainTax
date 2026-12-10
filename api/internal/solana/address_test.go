@@ -62,6 +62,27 @@ func TestAddressInvalid(t *testing.T) {
 	}
 }
 
+func TestParseSignature(t *testing.T) {
+	const signature = "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW"
+	decoded, err := decodeBase58(signature)
+	if err != nil || len(decoded) != SignatureSize {
+		t.Fatalf("fixture decodes to %d bytes (%v), want %d", len(decoded), err, SignatureSize)
+	}
+	got, err := ParseSignature(signature)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != signature {
+		t.Fatalf("ParseSignature = %q, want the input", got)
+	}
+
+	for _, literal := range []string{"", "0OIl", "not base58!", strings.Repeat("1", 10), strings.Repeat("2", MaxSignatureLength+1)} {
+		if _, err := ParseSignature(literal); !errors.Is(err, ErrInvalidSignature) {
+			t.Fatalf("ParseSignature(%q) error = %v, want ErrInvalidSignature", literal, err)
+		}
+	}
+}
+
 func TestAddressRandomRoundTrip(t *testing.T) {
 	rng := rand.New(rand.NewPCG(7, 11))
 	for i := 0; i < 100; i++ {
