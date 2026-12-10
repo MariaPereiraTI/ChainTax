@@ -228,7 +228,7 @@ func TestQueryCoverageOrderingAndNullBlockTime(t *testing.T) {
 		}
 	})
 
-	result, err := reader.Query(context.Background(), testAddress(t), 5)
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestQueryTruncates(t *testing.T) {
 		}
 	})
 
-	result, err := reader.Query(context.Background(), testAddress(t), 2)
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -333,7 +333,7 @@ func TestQueryDeduplicatesSignatures(t *testing.T) {
 		}
 	})
 
-	result, err := reader.Query(context.Background(), testAddress(t), 4)
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -351,7 +351,7 @@ func TestQueryEmpty(t *testing.T) {
 	reader := newTestReader(t, func(w http.ResponseWriter, r *http.Request) {
 		writeRawResult(t, w, "[]")
 	})
-	result, err := reader.Query(context.Background(), testAddress(t), 10)
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,7 +372,7 @@ func TestQueryClampsLimit(t *testing.T) {
 		}
 		writeRawResult(t, w, "[]")
 	})
-	if _, err := reader.Query(context.Background(), testAddress(t), 1000); err != nil {
+	if _, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 1000}); err != nil {
 		t.Fatal(err)
 	}
 	if got := int(requested.Load()); got != MaxTransactionsPerQuery+1 {
@@ -386,7 +386,7 @@ func TestQueryHonorsCancellation(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := reader.Query(ctx, testAddress(t), 1); !errors.Is(err, context.Canceled) {
+	if _, err := reader.Query(ctx, testAddress(t), QueryOptions{Limit: 1}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("error = %v, want context.Canceled", err)
 	}
 }
@@ -407,12 +407,32 @@ func TestQueryDoesNotLeakURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = reader.Query(context.Background(), testAddress(t), 1)
+	_, err = reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 1})
 	if err == nil {
 		t.Fatal("expected error")
 	}
 	if strings.Contains(err.Error(), serverURL) {
 		t.Fatalf("error leaks URL: %v", err)
+	}
+}
+
+func TestQueryStartsBeforeCursor(t *testing.T) {
+	reader := newTestReader(t, func(w http.ResponseWriter, r *http.Request) {
+		request := decodeRequest(t, r)
+		if request.Method == "getSignaturesForAddress" {
+			params := decodeParams[signaturesParams](t, request, 1)
+			if params.Before != "cursor" {
+				t.Errorf("before = %q, want cursor", params.Before)
+			}
+		}
+		writeRawResult(t, w, "[]")
+	})
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 20, Before: "cursor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Transactions) != 0 || result.Coverage.Truncated {
+		t.Fatalf("result = %+v", result)
 	}
 }
 

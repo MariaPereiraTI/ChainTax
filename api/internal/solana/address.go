@@ -11,13 +11,22 @@ import (
 // AddressSize is the length in bytes of a Solana address.
 const AddressSize = 32
 
+// SignatureSize is the length in bytes of a Solana transaction signature.
+const SignatureSize = 64
+
 // MaxAddressLength bounds the base58 input before decoding.
 const MaxAddressLength = 64
+
+// MaxSignatureLength bounds the base58 input before decoding.
+const MaxSignatureLength = 128
 
 const base58Alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
 
 // ErrInvalidAddress reports a malformed or wrong-length address.
 var ErrInvalidAddress = errors.New("invalid address")
+
+// ErrInvalidSignature reports a malformed or wrong-length signature.
+var ErrInvalidSignature = errors.New("invalid signature")
 
 // Address is a 32-byte Solana public key.
 type Address [AddressSize]byte
@@ -40,6 +49,25 @@ func ParseAddress(s string) (Address, error) {
 	}
 	copy(addr[:], decoded)
 	return addr, nil
+}
+
+// ParseSignature validates a base58 transaction signature and returns it as
+// given. Signatures are 64 bytes, which is what `before` accepts.
+func ParseSignature(s string) (string, error) {
+	if s == "" {
+		return "", fmt.Errorf("%w: empty", ErrInvalidSignature)
+	}
+	if len(s) > MaxSignatureLength {
+		return "", fmt.Errorf("%w: too long", ErrInvalidSignature)
+	}
+	decoded, err := decodeBase58(s)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrInvalidSignature, err)
+	}
+	if len(decoded) != SignatureSize {
+		return "", fmt.Errorf("%w: got %d bytes, want %d", ErrInvalidSignature, len(decoded), SignatureSize)
+	}
+	return s, nil
 }
 
 // String returns the base58 representation of the address.
