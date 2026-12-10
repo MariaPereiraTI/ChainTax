@@ -1,8 +1,10 @@
 # Check-in — Issues atribuídas a Wallace
 
+> **Revisado em 09/12/2026.** O motivo de cada mudança e as medições estão em [REVISAO-2026-12-09.md](REVISAO-2026-12-09.md). **A trilha e a plataforma ainda precisam de decisão.**
+
 **Fonte:** README, [`docs/06-chaintax-documento-tecnico.md`](../06-chaintax-documento-tecnico.md) e as decisões em [`docs/README.md`](../README.md) (app mobile, API em Go, USD). Plano criado em 09/12/2026.
 **Prazo:** entrega em **14/12/2026**. As funcionalidades congelam no fim de **13/12**; o dia 14 fica para README, vídeo e envio.
-**Divisão:** Wallace fica com a **leitura da Solana, os eventos e a publicação da API**. Zeninn fica com o **app mobile** e o **serviço de preços** ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)). São cerca de 5 dias para cada um até a entrega.
+**Divisão:** Wallace fica com a **leitura da Solana, os eventos e a publicação da API**. Zeninn fica com o **app mobile** e o **serviço de preços** ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)). Da noite de 09/12 até o envio cabem uns 5,5 dias para cada um, menos do que o plano pede (ver o resumo de carga).
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
@@ -50,12 +52,12 @@
 
 | Dia | Wallace | Depende de |
 |---|---|---|
-| 09/12 (ter) | Preparar o ambiente · revisar o contrato da API (#003) · **teste rápido: o RPC devolve o histórico de uma carteira da devnet?** | — |
-| 10/12 (qua) | #010 decimal exato (manhã) · #011 leitura da Solana | #003 |
-| 11/12 (qui) | #011 (fim) · #012 eventos | — |
-| 12/12 (sex) | #012 (fim) · #013 endpoint · #018 publicar a API | #003 |
-| 13/12 (sáb) | Integração com o app, carteira da demo de ponta a ponta, correções. **Congelamento no fim do dia** | #035 (Zeninn) |
-| 14/12 (dom) | Apoio na #039 (README e vídeo) e envio | tudo acima |
+| 09/12 (qua) | Preparar o ambiente · revisar o contrato da API (#003) · #044 carteira da demo | — |
+| 10/12 (qui) | #010 decimal exato · #018 publicar o esqueleto da API · #013 em esqueleto (eventos sem preço) · #011 início | #003 |
+| 11/12 (sex) | #011 (fim) · #012 eventos | — |
+| 12/12 (sáb) | #012 (fim) · #013 completa · #018 limite de requisições | #003 |
+| 13/12 (dom) | #045 integração e teste como juiz · #043 levar para a `main`. **Congelamento no fim do dia** | #035 (Zeninn) |
+| 14/12 (seg) | Apoio na #039 (README e vídeo) e envio | tudo acima |
 
 ---
 
@@ -70,19 +72,18 @@
 
 ### [ ] #011 — [BACKEND] Leitura da Solana por RPC
 `priority: critical` · `dias: 10–11/12` · dep: #010 · **1,5 dia**
-- [ ] `getSignaturesForAddress` com paginação e `getTransaction` com `maxSupportedTransactionVersion: 0` e `encoding: jsonParsed`. Com `jsonParsed`, as contas das Address Lookup Tables já vêm na lista, então não é preciso resolver as tabelas à parte
+- [ ] `getSignaturesForAddress` com paginação e `getTransaction` com `maxSupportedTransactionVersion: 1` (com `0`, as transações de versão 1 voltam como erro) e `encoding: jsonParsed`. Com `jsonParsed`, as contas das Address Lookup Tables já vêm na lista, então não é preciso resolver as tabelas à parte
 - [ ] Guardar cada resposta bruta com SHA-256; a URL do RPC nunca vai para log
-- [ ] Limite de transações por consulta na demo, tempo limite e novas tentativas com espera
+- [ ] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
 - [ ] Informar o período realmente coberto
-- [ ] Ler da devnet quando `CHAINTAX_DEMO_DEVNET=true`
 - [ ] Testes com respostas gravadas, sem rede
-- **Critério de aceite:** a carteira da demo é lida inteira, e importar duas vezes não duplica nada
+- **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 
 ### [ ] #012 — [BACKEND] Eventos a partir do fluxo líquido
 `priority: critical` · `dias: 11–12/12` · dep: #011 · **1,5 dia**
 - [ ] Diferença pré/pós de SOL (`preBalances`/`postBalances`) e de tokens (`preTokenBalances`/`postTokenBalances`) só do dono
 - [ ] Classificar na entrega: **troca, pagamento/saída, entrada e taxa**. O resto fica "não classificado" e fora dos totais
-- [ ] Token desconhecido de valor irrisório vai para a quarentena
+- [ ] Token sem preço fica fora dos totais (a quarentena de dust espera um limiar definido)
 - [ ] Fixtures rotuladas como reais ou sintéticas para cada tipo
 - [ ] Teste: a soma dos eventos de cada ativo é igual à variação do saldo
 - **Critério de aceite:** uma troca gera exatamente um evento de saída e um de entrada
@@ -97,11 +98,29 @@
 `priority: critical` · `dia: 12/12` · dep: #013 · **1 dia**
 - [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
 - [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
-- [ ] Limite simples de requisições, para a chave da CoinGecko não se esgotar na demo
+- [ ] Limite simples de requisições, para a chave da CoinGecko não se esgotar: é obrigatório
+- [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio
+- [ ] Conferir se o log de acesso do host grava o endereço da carteira, que vai no caminho da URL
 - [ ] Documentar como subir e atualizar
 - **Critério de aceite:** o app no celular, fora da rede de casa, consulta a API publicada
 
-**Se atrasar, cortar nesta ordem:** o modo devnet (usar uma carteira pública da mainnet, só leitura), o limite de requisições (deixar a API fora do ar depois da demo) e a quarentena de dust. **Não cortar:** o hash das respostas brutas e o "não classificado" fora dos totais.
+### [ ] #044 — [QA] Carteira da demo
+`priority: critical` · `dia: 09/12` · **0,25 dia**
+- [ ] Escolher uma carteira da mainnet, de preferência do time, só para leitura, com trocas entre SOL e USDC e pelo menos um token fora da lista
+- **Critério de aceite:** o endereço está registrado no repositório e todos testam com ele
+
+### [ ] #043 — [DEVOPS] Entrega na `main`
+`priority: critical` · `dia: 13/12` · dep: #045 · **0,5 dia**
+- [ ] `release/<versão>` a partir da `develop`, mesclada na `main` (a branch que o avaliador vê) e na `develop`
+- [ ] Procurar chaves no repositório e no histórico antes de enviar
+- **Critério de aceite:** a `main` tem o código entregue, a licença e o CI verde
+
+### [ ] #045 — [QA] Integração e teste como juiz *(com Zeninn)*
+`priority: critical` · `dia: 13/12` · dep: #018, #035 (Zeninn) · **1 dia**
+- [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
+- **Critério de aceite:** funciona só com o que o README manda fazer
+
+**Se atrasar, cortar nesta ordem:** a segunda página em diante, a classificação de pagamento/saída e taxa (viram "não classificado") e o apoio na #039. **Não cortar:** o limite de requisições, a API no ar até o resultado, o hash das respostas brutas e o "não classificado" fora dos totais.
 
 ---
 
@@ -149,7 +168,9 @@
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação + #010, #011, #012, #013, #018 + integração | 0,5 + 0,5 + 1,5 + 1,5 + 0,5 + 1 = **5,5** |
+| Entrega 14/12 | preparação, #010, #011, #012, #013, #018, #044, #045, #043 | 0,5 + 0,5 + 1,5 + 1,5 + 0,5 + 1 + 0,25 + 1 + 0,5 = **7,25** |
 | Depois da entrega | #002, #012b, #014, #015, #016, #017, #019, #020 | 0,5 + 1,5 + 2 + 1,5 + 2,5 + 2,5 + 1,5 + 3 = 15 |
 
 **Dependências de Zeninn que travam Wallace:** o contrato da API (#003) em 09/12 para a #013, e o preço nos eventos (#035) em 12/12 para a integração de 13/12.
+
+**A conta não fecha:** são 7,25 dias·dev para cerca de 5,5 disponíveis. É preciso cortar mais, ou confirmar que o ritmo real é maior que o estimado.
