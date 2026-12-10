@@ -1,0 +1,238 @@
+# ChainTax API v1 — contract
+
+This document is the agreement between the mobile app and the ChainTax API (`api/`, Go). The API returns exactly what is described here, and the app relies on nothing else. The TypeScript types for the app are in [`src/api/types.ts`](../src/api/types.ts) and must stay in sync with this file.
+
+Status: **draft for the December 14 delivery** (issue #003). Nothing here is implemented yet except `GET /v1/health`.
+
+## General rules
+
+| Rule | Detail |
+|---|---|
+| Base URL | Configured in the app as `EXPO_PUBLIC_CHAINTAX_API_URL` (for example `https://api.example.com`). Every path starts with `/v1`. |
+| Format | JSON, UTF-8, `Content-Type: application/json`. |
+| Network | Solana **mainnet-beta** only. There is no devnet mode. |
+| Times | RFC 3339 in UTC with a `Z` suffix and second precision, for example `2026-11-03T14:22:05Z`. The app converts to local time for display. |
+| Decimals | Every amount, price and USD value is a **string** matching `^-?[0-9]+(\.[0-9]+)?$`: no exponent, no thousands separator, never a JSON number. The API never uses floating point for these values. |
+| Unknown fields | The app ignores fields it does not know. New optional fields can be added to v1; removing or changing a field requires `/v2`. |
+| Privacy | The wallet address travels in the URL path. The API never writes the full address to its logs. |
+| Read-only | No endpoint signs, sends or asks for anything that can move funds. |
+
+## `GET /v1/health`
+
+Already implemented.
+
+```json
+{ "status": "ok" }
+```
+
+## `GET /v1/wallets/{address}/events`
+
+Returns the wallet's transactions, newest first, one page at a time, each with the events derived from the owner's net balance change and a USD price claim for every event.
+
+### Request
+
+| Parameter | Where | Required | Description |
+|---|---|---|---|
+| `address` | path | yes | Solana address, base58, decoding to 32 bytes. |
+| `cursor` | query | no | Opaque value from the previous page's `next_cursor`. Omit for the first page. |
+| `limit` | query | no | Transactions per page, from 1 to **20**. Default 20. The cap exists because the public RPC rate-limits calls and the host cuts a response at 30 seconds. |
+
+### Response `200`
+
+```json
+{
+  "address": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU",
+  "network": "mainnet-beta",
+  "transactions": [
+    {
+      "signature": "5Kx3...",
+      "slot": 287654321,
+      "block_time": "2026-11-03T14:22:05Z",
+      "succeeded": true,
+      "kind": "swap",
+      "events": [
+        {
+          "id": "5Kx3...:0",
+          "direction": "out",
+          "asset": { "kind": "native", "mint": null, "symbol": "SOL", "decimals": 9 },
+          "amount": "1.500000000",
+          "in_totals": true,
+          "price": {
+            "proof_level": "reference",
+            "point_usd": "142.10",
+            "lo_usd": "141.80",
+            "hi_usd": "142.90",
+            "value_usd": { "point": "213.150000", "lo": "212.700000", "hi": "214.350000" },
+            "reason": null,
+            "source": {
+              "provider": "coingecko",
+              "endpoint": "/coins/solana/ohlc/range",
+              "params": { "vs_currency": "usd", "interval": "hourly", "from": "1793714400", "to": "1793718000" }
+            },
+            "candle": { "open_time": "2026-11-03T14:00:00Z", "close_time": "2026-11-03T15:00:00Z" },
+            "distance_seconds": 1325,
+            "granularity": "1h",
+            "queried_at": "2026-12-10T18:04:11Z",
+            "raw_hash": "9f2c...e1"
+          }
+        },
+        {
+          "id": "5Kx3...:1",
+          "direction": "in",
+          "asset": { "kind": "token", "mint": "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263", "symbol": null, "decimals": 5 },
+          "amount": "9000000.00000",
+          "in_totals": true,
+          "price": {
+            "proof_level": "no_price",
+            "point_usd": null,
+            "lo_usd": null,
+            "hi_usd": null,
+            "value_usd": null,
+            "reason": "unsupported_asset",
+            "source": null,
+            "candle": null,
+            "distance_seconds": null,
+            "granularity": null,
+            "queried_at": null,
+            "raw_hash": null
+          }
+        }
+      ],
+      "fee": {
+        "paid_by_owner": true,
+        "amount": "0.000005000",
+        "price": { "proof_level": "reference", "...": "same shape as above" }
+      },
+      "raw_hash": "c41a...07"
+    }
+  ],
+  "page": {
+    "from": "2026-11-03T14:22:05Z",
+    "to": "2026-12-09T20:01:44Z",
+    "history_complete": false
+  },
+  "next_cursor": "4Hq9..."
+}
+```
+
+Values above are illustrative.
+
+### Transaction
+
+| Field | Type | Description |
+|---|---|---|
+| `signature` | string | Transaction signature. Unique key of the transaction. |
+| `slot` | integer | Slot of the block. |
+| `block_time` | time or `null` | Block time. `null` when the RPC does not return it; then every price in the transaction is `no_price` with reason `missing_block_time`. |
+| `succeeded` | boolean | `false` for a failed transaction. A failed transaction still charges its fee, so it appears with `kind: "fee"` and no events. |
+| `kind` | `swap` \| `payment` \| `receipt` \| `fee` \| `unclassified` | Classification of the owner's net flow (see below). |
+| `events` | Event[] | The owner's net movements, excluding the network fee. Empty for `kind: "fee"`. |
+| `fee` | Fee or `null` | The network fee in SOL. `null` when the owner did not pay it. |
+| `raw_hash` | string | SHA-256 (lowercase hex) of the raw `getTransaction` response body the events were derived from. |
+
+**Classification for the delivery.** Any other shape is `unclassified`.
+
+| `kind` | Owner's net flow, fee excluded |
+|---|---|
+| `swap` | One asset out and one different asset in |
+| `payment` | One asset out, nothing in |
+| `receipt` | One asset in, nothing out |
+| `fee` | Nothing in or out except the network fee |
+| `unclassified` | Anything else (several assets, liquidity, staking, wrap/unwrap of SOL...) |
+
+**Conservation.** For every asset, the sum of the owner's events plus the fee equals the owner's balance change in the transaction. The API tests this property.
+
+### Event
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | `"{signature}:{index}"`. Stable across calls. |
+| `direction` | `in` \| `out` | Direction from the owner's point of view. |
+| `asset` | Asset | See below. |
+| `amount` | decimal string | **Positive** quantity, with exactly `asset.decimals` fraction digits. The sign is in `direction`. |
+| `in_totals` | boolean | `false` when the transaction is `unclassified`. An event with `in_totals: false`, or with `proof_level: "no_price"`, never enters a USD total. The app does not recompute this rule. |
+| `price` | PriceClaim | Always present. Missing price is `proof_level: "no_price"`, never an error. |
+
+### Asset
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | `native` \| `token` | `native` is SOL itself. Wrapped SOL is a `token` with its mint. |
+| `mint` | string or `null` | Token mint address. `null` for native SOL. |
+| `symbol` | string or `null` | Known only for supported assets (SOL, USDC, USDT in the delivery). The app shows a shortened mint when `null`. |
+| `decimals` | integer | Token decimals (9 for SOL). |
+
+### Fee
+
+| Field | Type | Description |
+|---|---|---|
+| `paid_by_owner` | boolean | Always `true` when the object is present. |
+| `amount` | decimal string | Fee in SOL, 9 fraction digits. |
+| `price` | PriceClaim | Price of SOL at the transaction time. |
+
+### PriceClaim
+
+| Field | Type | Description |
+|---|---|---|
+| `proof_level` | `reference` \| `no_price` | `proven` is reserved for the Circuit Breaker integration and never appears in v1. |
+| `point_usd` | decimal string or `null` | Unit price: the open or the close of the hourly candle, whichever is nearer to `block_time`. |
+| `lo_usd`, `hi_usd` | decimal string or `null` | Unit price range: the low and the high of that hourly candle. |
+| `value_usd` | object or `null` | `amount × price`: `point` rounded half-to-even, `lo` rounded down and `hi` rounded up, all to 6 fraction digits. Rounding outward keeps the real value inside the range. |
+| `reason` | string or `null` | Set only for `no_price`. See the reasons below. |
+| `source` | object or `null` | `provider`, `endpoint` and `params` of the call that produced the price. Never contains the API key. |
+| `candle` | object or `null` | `open_time` and `close_time` of the candle used. |
+| `distance_seconds` | integer or `null` | Seconds between `block_time` and the time of `point_usd`. |
+| `granularity` | string or `null` | `"1h"` in v1. |
+| `queried_at` | time or `null` | When the API called CoinGecko. It is the only field that changes between two identical calls. |
+| `raw_hash` | string or `null` | SHA-256 (lowercase hex) of the raw CoinGecko response body. |
+
+**`no_price` reasons.** The app shows a readable text for each code.
+
+| `reason` | Meaning | Changes later? |
+|---|---|---|
+| `unsupported_asset` | The asset is not one of the supported assets. | No (until support is added) |
+| `candle_not_closed` | The transaction is in the current hour, whose candle is not closed yet. | Yes, after the hour closes |
+| `missing_block_time` | The RPC returned no block time. | No |
+| `no_data` | CoinGecko returned no candle for that hour. | No |
+| `source_unavailable` | CoinGecko failed or its quota ran out. | Yes, retry later |
+
+A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00.
+
+### Page
+
+| Field | Type | Description |
+|---|---|---|
+| `page.from`, `page.to` | time or `null` | Oldest and newest `block_time` in this page. `null` when the page is empty. |
+| `page.history_complete` | boolean | `true` when there is no older transaction to read. |
+| `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
+
+An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
+
+**Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
+
+## Errors
+
+Every error returns this body, with a stable `code` the app can switch on. `message` is for developers and is never shown to the user as-is.
+
+```json
+{ "error": { "code": "invalid_address", "message": "address is not a valid base58 Solana public key" } }
+```
+
+| HTTP | `code` | When |
+|---|---|---|
+| 400 | `invalid_address` | The address is not base58 or does not decode to 32 bytes. |
+| 400 | `invalid_cursor` | The cursor is malformed or does not belong to this address. |
+| 400 | `invalid_limit` | `limit` is not an integer from 1 to 20. |
+| 429 | `rate_limited` | Too many requests from this client. The `Retry-After` header gives the seconds to wait. |
+| 502 | `upstream_unavailable` | The Solana RPC failed or timed out after retries. Retry later. |
+| 500 | `internal` | Unexpected failure. The response never includes stack traces, keys or the RPC URL. |
+
+A missing price is not an error: it is a `no_price` claim inside a `200` response.
+
+## CORS
+
+Only if the delivery includes the web version (#041): the API allows the web version's origin and nothing else. The mobile app does not need CORS.
+
+## Out of v1
+
+Planned for later versions, not part of this contract: result ranges, questions and answers, "why this number" chain, accountant package, long-tail token prices from on-chain pools, and the Circuit Breaker `proven` level.

@@ -5,6 +5,7 @@
 | [06-chaintax-documento-tecnico.md](06-chaintax-documento-tecnico.md) | Especificação técnica: requisitos, arquitetura, dados, algoritmos, ameaças | Rascunho 0.1, com um aviso no topo sobre o que mudou |
 | [05-chaintax-visao-expandida.md](05-chaintax-visao-expandida.md) | Visão do produto e integração com o Circuit Breaker | Teórico, anterior às decisões abaixo |
 | [04-chaintax-e-integracao.md](04-chaintax-e-integracao.md) | Primeira proposta v2, com plano de prazo | Parcialmente superado |
+| [api-v1.md](api-v1.md) | Contrato da API v1 entre o app e a API (em inglês) | Rascunho para a entrega de 14/12 |
 | [rodar-no-celular.md](rodar-no-celular.md) | Como rodar o app no celular com o Expo Go | Atual |
 | [plano/CHECKIN-ZENINN.md](plano/CHECKIN-ZENINN.md) | Tarefas de Zeninn: app mobile e preços | Plano de 09/12/2026 |
 | [plano/CHECKIN-WALLACE.md](plano/CHECKIN-WALLACE.md) | Tarefas de Wallace: Solana, motor e infraestrutura | Plano de 09/12/2026 |
