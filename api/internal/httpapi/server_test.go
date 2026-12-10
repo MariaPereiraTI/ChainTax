@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +24,8 @@ import (
 const (
 	testOwner     = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
 	testRecipient = "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH"
+	// testSignature is a real 64-byte base58 signature used for cursors.
+	testSignature = "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW"
 )
 
 type fakeReader struct {
@@ -36,14 +40,14 @@ type fakeReader struct {
 	observed error
 	calls    int
 	address  solana.Address
-	limit    int
+	options  solana.QueryOptions
 }
 
-func (f *fakeReader) Query(ctx context.Context, address solana.Address, limit int) (solana.QueryResult, error) {
+func (f *fakeReader) Query(ctx context.Context, address solana.Address, opts solana.QueryOptions) (solana.QueryResult, error) {
 	f.mu.Lock()
 	f.calls++
 	f.address = address
-	f.limit = limit
+	f.options = opts
 	f.mu.Unlock()
 
 	if f.panicValue != nil {
@@ -60,17 +64,17 @@ func (f *fakeReader) Query(ctx context.Context, address solana.Address, limit in
 	return f.result, f.err
 }
 
-func (f *fakeReader) snapshot() (calls int, address solana.Address, limit int, observed error) {
+func (f *fakeReader) snapshot() (calls int, address solana.Address, options solana.QueryOptions, observed error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.calls, f.address, f.limit, f.observed
+	return f.calls, f.address, f.options, f.observed
 }
 
 func newTestServer(t *testing.T, reader Reader, customize ...func(*Config)) http.Handler {
 	t.Helper()
 	config := Config{
 		Reader:             reader,
-		Engine:             events.NewEngine(nil),
+		Engine:             events.NewEngine(),
 		Logger:             slog.New(slog.NewTextHandler(io.Discard, nil)),
 		RateLimitPerMinute: 0,
 	}
@@ -93,6 +97,7 @@ func paymentQuery(t *testing.T, owner string) solana.QueryResult {
 			Signature: "sig-payment",
 			Slot:      42,
 			BlockTime: &blockTime,
+			RawSHA256: "hash-payment",
 			Transaction: &solana.TransactionResult{
 				Slot:      42,
 				BlockTime: int64Pointer(1765300000),
@@ -143,33 +148,57 @@ func get(t *testing.T, handler http.Handler, target string) *httptest.ResponseRe
 	return recorder
 }
 
+type assetPayload struct {
+	Kind     string  `json:"kind"`
+	Mint     *string `json:"mint"`
+	Symbol   *string `json:"symbol"`
+	Decimals int     `json:"decimals"`
+}
+
+type pricePayload struct {
+	ProofLevel string  `json:"proof_level"`
+	PointUSD   *string `json:"point_usd"`
+	Reason     *string `json:"reason"`
+}
+
 type eventPayload struct {
 	ID        string       `json:"id"`
-	Signature string       `json:"signature"`
-	BlockTime *time.Time   `json:"block_time"`
-	Type      string       `json:"type"`
+	Direction string       `json:"direction"`
 	Asset     assetPayload `json:"asset"`
 	Amount    string       `json:"amount"`
+	InTotals  bool         `json:"in_totals"`
+	Price     pricePayload `json:"price"`
 }
 
-type assetPayload struct {
-	Kind     string `json:"kind"`
-	Mint     string `json:"mint"`
-	Symbol   string `json:"symbol"`
-	Decimals int    `json:"decimals"`
+type feePayload struct {
+	PaidByOwner bool         `json:"paid_by_owner"`
+	Amount      string       `json:"amount"`
+	Price       pricePayload `json:"price"`
 }
 
-type unclassifiedPayload struct {
-	Signature string `json:"signature"`
-	Reason    string `json:"reason"`
+type transactionPayload struct {
+	Signature string         `json:"signature"`
+	Slot      uint64         `json:"slot"`
+	BlockTime *time.Time     `json:"block_time"`
+	Succeeded bool           `json:"succeeded"`
+	Kind      string         `json:"kind"`
+	Events    []eventPayload `json:"events"`
+	Fee       *feePayload    `json:"fee"`
+	RawHash   string         `json:"raw_hash"`
+}
+
+type pagePayload struct {
+	From            *time.Time `json:"from"`
+	To              *time.Time `json:"to"`
+	HistoryComplete bool       `json:"history_complete"`
 }
 
 type responsePayload struct {
-	Wallet       string                `json:"wallet"`
-	Coverage     solana.Coverage       `json:"coverage"`
-	Events       []eventPayload        `json:"events"`
-	Unclassified []unclassifiedPayload `json:"unclassified"`
-	Quarantined  []eventPayload        `json:"quarantined"`
+	Address      string               `json:"address"`
+	Network      string               `json:"network"`
+	Transactions []transactionPayload `json:"transactions"`
+	Page         pagePayload          `json:"page"`
+	NextCursor   *string              `json:"next_cursor"`
 }
 
 func decodeResponse(t *testing.T, recorder *httptest.ResponseRecorder) responsePayload {
@@ -226,7 +255,7 @@ func TestHealthRejectsOtherMethods(t *testing.T) {
 	}
 }
 
-func TestWalletEvents(t *testing.T) {
+func TestWalletEventsPayment(t *testing.T) {
 	reader := &fakeReader{result: paymentQuery(t, testOwner)}
 	handler := newTestServer(t, reader)
 	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
@@ -235,51 +264,64 @@ func TestWalletEvents(t *testing.T) {
 		t.Fatalf("status = %d, body %s", recorder.Code, recorder.Body.String())
 	}
 	payload := decodeResponse(t, recorder)
-	if payload.Wallet != testOwner {
-		t.Fatalf("wallet = %q, want %q", payload.Wallet, testOwner)
+	if payload.Address != testOwner {
+		t.Fatalf("address = %q, want %q", payload.Address, testOwner)
 	}
-	if payload.Coverage.FetchedCount != 1 {
-		t.Fatalf("fetched_count = %d, want 1", payload.Coverage.FetchedCount)
+	if payload.Network != "mainnet-beta" {
+		t.Fatalf("network = %q", payload.Network)
 	}
-	if len(payload.Events) != 2 {
-		t.Fatalf("events = %+v, want 2", payload.Events)
+	if len(payload.Transactions) != 1 {
+		t.Fatalf("transactions = %+v, want 1", payload.Transactions)
+	}
+	tx := payload.Transactions[0]
+	if tx.Signature != "sig-payment" || tx.Kind != events.KindPayment || !tx.Succeeded {
+		t.Fatalf("transaction = %+v", tx)
+	}
+	if tx.RawHash != "hash-payment" {
+		t.Fatalf("raw hash = %q", tx.RawHash)
+	}
+	if tx.BlockTime == nil || !tx.BlockTime.Equal(time.Unix(1765300000, 0).UTC()) {
+		t.Fatalf("block time = %v", tx.BlockTime)
+	}
+	if len(tx.Events) != 1 {
+		t.Fatalf("events = %+v", tx.Events)
+	}
+	event := tx.Events[0]
+	if event.ID != "sig-payment:0" || event.Direction != events.DirectionOut {
+		t.Fatalf("event = %+v", event)
+	}
+	if event.Amount != "0.100000000" || !event.InTotals {
+		t.Fatalf("event = %+v", event)
+	}
+	if event.Asset.Kind != events.KindNative || event.Asset.Symbol == nil || *event.Asset.Symbol != "SOL" {
+		t.Fatalf("asset = %+v", event.Asset)
+	}
+	if event.Asset.Mint != nil {
+		t.Fatalf("native mint = %v, want null", event.Asset.Mint)
+	}
+	if tx.Fee == nil || tx.Fee.Amount != "0.000005000" || !tx.Fee.PaidByOwner {
+		t.Fatalf("fee = %+v", tx.Fee)
+	}
+	if !payload.Page.HistoryComplete {
+		t.Fatal("the reader reported no older transaction, so the history is complete")
+	}
+	if payload.Page.From == nil || payload.Page.To == nil {
+		t.Fatalf("page = %+v", payload.Page)
+	}
+	if payload.NextCursor != nil {
+		t.Fatalf("next_cursor = %v, want null", *payload.NextCursor)
 	}
 
-	byType := make(map[string]eventPayload, len(payload.Events))
-	for _, event := range payload.Events {
-		byType[event.Type] = event
-		if len(event.ID) != 64 {
-			t.Fatalf("event id = %q", event.ID)
-		}
-		if event.Signature != "sig-payment" {
-			t.Fatalf("signature = %q", event.Signature)
-		}
-	}
-	payment, ok := byType[events.TypePaymentOut]
-	if !ok {
-		t.Fatalf("missing payment_out in %+v", payload.Events)
-	}
-	if payment.Amount != "0.100000000" || payment.Asset.Kind != events.KindNative || payment.Asset.Symbol != "SOL" {
-		t.Fatalf("payment_out = %+v", payment)
-	}
-	fee, ok := byType[events.TypeFee]
-	if !ok {
-		t.Fatalf("missing fee in %+v", payload.Events)
-	}
-	if fee.Amount != "0.000005000" {
-		t.Fatalf("fee = %+v", fee)
-	}
-
-	_, address, limit, _ := reader.snapshot()
+	_, address, options, _ := reader.snapshot()
 	if address.String() != testOwner {
 		t.Fatalf("reader address = %q", address.String())
 	}
-	if limit != solana.MaxTransactionsPerQuery {
-		t.Fatalf("reader limit = %d", limit)
+	if options.Limit != defaultPageLimit || options.Before != "" {
+		t.Fatalf("reader options = %+v", options)
 	}
 }
 
-func TestWalletEventsEmptyCollectionsAreArrays(t *testing.T) {
+func TestEmptyPage(t *testing.T) {
 	handler := newTestServer(t, &fakeReader{result: emptyQuery(t, testOwner)})
 	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
 
@@ -290,10 +332,123 @@ func TestWalletEventsEmptyCollectionsAreArrays(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &raw); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"events", "unclassified", "quarantined"} {
-		if got := strings.TrimSpace(string(raw[key])); got != "[]" {
-			t.Fatalf("%s = %s, want []", key, got)
-		}
+	if got := strings.TrimSpace(string(raw["transactions"])); got != "[]" {
+		t.Fatalf("transactions = %s, want []", got)
+	}
+	if got := strings.TrimSpace(string(raw["next_cursor"])); got != "null" {
+		t.Fatalf("next_cursor = %s, want null", got)
+	}
+	payload := decodeResponse(t, recorder)
+	if !payload.Page.HistoryComplete || payload.Page.From != nil || payload.Page.To != nil {
+		t.Fatalf("page = %+v", payload.Page)
+	}
+}
+
+func TestLimitValidation(t *testing.T) {
+	for _, value := range []string{"0", "21", "-1", "abc", "1.5", " "} {
+		t.Run(value, func(t *testing.T) {
+			reader := &fakeReader{result: emptyQuery(t, testOwner)}
+			handler := newTestServer(t, reader)
+			recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events?limit="+url.QueryEscape(value))
+
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", recorder.Code)
+			}
+			if code, _ := decodeError(t, recorder); code != codeInvalidLimit {
+				t.Fatalf("code = %q", code)
+			}
+			if calls, _, _, _ := reader.snapshot(); calls != 0 {
+				t.Fatalf("reader called %d times", calls)
+			}
+		})
+	}
+
+	reader := &fakeReader{result: emptyQuery(t, testOwner)}
+	handler := newTestServer(t, reader)
+	if recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events?limit=5"); recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d", recorder.Code)
+	}
+	if _, _, options, _ := reader.snapshot(); options.Limit != 5 {
+		t.Fatalf("limit = %d, want 5", options.Limit)
+	}
+}
+
+func TestNextCursorRoundTrip(t *testing.T) {
+	blockTime := time.Unix(1765300000, 0).UTC()
+	result := paymentQuery(t, testOwner)
+	result.Coverage.Truncated = true
+	result.Transactions[0].Signature = testSignature
+	result.Transactions[0].BlockTime = &blockTime
+	result.Transactions[0].Transaction.Transaction.Signatures = []string{testSignature}
+
+	reader := &fakeReader{result: result}
+	handler := newTestServer(t, reader)
+	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", recorder.Code, recorder.Body.String())
+	}
+	payload := decodeResponse(t, recorder)
+	if payload.Page.HistoryComplete {
+		t.Fatal("truncated page claimed a complete history")
+	}
+	if payload.NextCursor == nil {
+		t.Fatal("missing next_cursor on a truncated page")
+	}
+
+	second := get(t, handler, "/v1/wallets/"+testOwner+"/events?cursor="+url.QueryEscape(*payload.NextCursor))
+	if second.Code != http.StatusOK {
+		t.Fatalf("second status = %d, body %s", second.Code, second.Body.String())
+	}
+	_, _, options, _ := reader.snapshot()
+	if options.Before != testSignature {
+		t.Fatalf("before = %q, want %q", options.Before, testSignature)
+	}
+}
+
+func TestCursorValidation(t *testing.T) {
+	handler := newTestServer(t, &fakeReader{result: emptyQuery(t, testOwner)})
+	foreign := base64.RawURLEncoding.EncodeToString([]byte(testRecipient + ":" + testSignature))
+
+	for _, cursor := range []string{"not-base64!", foreign, "Zm9v"} {
+		t.Run(cursor, func(t *testing.T) {
+			recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events?cursor="+url.QueryEscape(cursor))
+			if recorder.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", recorder.Code)
+			}
+			if code, _ := decodeError(t, recorder); code != codeInvalidCursor {
+				t.Fatalf("code = %q", code)
+			}
+		})
+	}
+}
+
+func TestPriceIsAlwaysPresent(t *testing.T) {
+	handler := newTestServer(t, &fakeReader{result: paymentQuery(t, testOwner)})
+	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
+	payload := decodeResponse(t, recorder)
+	tx := payload.Transactions[0]
+	if tx.Events[0].Price.ProofLevel != proofLevelNoPrice {
+		t.Fatalf("price = %+v", tx.Events[0].Price)
+	}
+	if tx.Events[0].Price.Reason == nil || *tx.Events[0].Price.Reason != reasonSourceUnavailable {
+		t.Fatalf("reason = %v", tx.Events[0].Price.Reason)
+	}
+	if tx.Fee == nil || tx.Fee.Price.ProofLevel != proofLevelNoPrice {
+		t.Fatalf("fee price = %+v", tx.Fee)
+	}
+}
+
+func TestPriceWithoutBlockTimeSaysWhy(t *testing.T) {
+	result := paymentQuery(t, testOwner)
+	result.Transactions[0].BlockTime = nil
+	result.Transactions[0].Transaction.BlockTime = nil
+	handler := newTestServer(t, &fakeReader{result: result})
+	payload := decodeResponse(t, get(t, handler, "/v1/wallets/"+testOwner+"/events"))
+	if got := *payload.Transactions[0].Events[0].Price.Reason; got != reasonMissingBlockTime {
+		t.Fatalf("reason = %q, want %q", got, reasonMissingBlockTime)
+	}
+	if payload.Page.From != nil || payload.Page.To != nil {
+		t.Fatalf("page = %+v, want null bounds", payload.Page)
 	}
 }
 
@@ -355,15 +510,15 @@ func TestUpstreamUnavailable(t *testing.T) {
 	}
 }
 
-func TestUpstreamTimeout(t *testing.T) {
+func TestUpstreamTimeoutIsBadGateway(t *testing.T) {
 	reader := &fakeReader{err: fmt.Errorf("query: %w", context.DeadlineExceeded)}
 	handler := newTestServer(t, reader)
 	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
 
-	if recorder.Code != http.StatusGatewayTimeout {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusGatewayTimeout)
+	if recorder.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadGateway)
 	}
-	if code, _ := decodeError(t, recorder); code != codeUpstreamTimeout {
+	if code, _ := decodeError(t, recorder); code != codeUpstreamUnavailable {
 		t.Fatalf("code = %q", code)
 	}
 }
@@ -379,7 +534,7 @@ func TestPanicBecomesInternalError(t *testing.T) {
 	if recorder.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusInternalServerError)
 	}
-	if code, _ := decodeError(t, recorder); code != codeInternalError {
+	if code, _ := decodeError(t, recorder); code != codeInternal {
 		t.Fatalf("code = %q", code)
 	}
 	if !strings.Contains(logs.String(), "panic recovered") {
@@ -420,8 +575,8 @@ func TestRequestCancellationReachesReader(t *testing.T) {
 	if !errors.Is(observed, context.Canceled) {
 		t.Fatalf("reader observed %v, want context canceled", observed)
 	}
-	if recorder.Code != http.StatusGatewayTimeout {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusGatewayTimeout)
+	if recorder.Code != http.StatusBadGateway {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusBadGateway)
 	}
 }
 

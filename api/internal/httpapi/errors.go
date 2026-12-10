@@ -9,12 +9,13 @@ import (
 // Public error codes from the API contract.
 const (
 	codeInvalidAddress      = "invalid_address"
+	codeInvalidCursor       = "invalid_cursor"
+	codeInvalidLimit        = "invalid_limit"
 	codeNotFound            = "not_found"
 	codeMethodNotAllowed    = "method_not_allowed"
 	codeRateLimited         = "rate_limited"
-	codeInternalError       = "internal_error"
+	codeInternal            = "internal"
 	codeUpstreamUnavailable = "upstream_unavailable"
-	codeUpstreamTimeout     = "upstream_timeout"
 )
 
 type errorEnvelope struct {
