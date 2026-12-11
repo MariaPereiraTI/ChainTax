@@ -116,6 +116,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/healthz", s.health)
 	mux.HandleFunc("/v1/health", s.health)
 	mux.HandleFunc("/v1/wallets/{address}/events", s.walletEvents)
+	mux.HandleFunc("/v1/answers", s.sealAnswer)
+	mux.HandleFunc("/v1/ledger/verify", s.verifyLedger)
 	mux.HandleFunc("/", s.notFound)
 
 	var handler http.Handler = mux
