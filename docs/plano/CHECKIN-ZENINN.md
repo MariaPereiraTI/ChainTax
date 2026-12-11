@@ -138,7 +138,10 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### [ ] #040 — [DEVOPS] Build distribuível do app
 `priority: medium` · dep: #030 · **1,5 dia**
-- [ ] Ícone e splash próprios (atualizar o `NOTICE`), `android.package` e `ios.bundleIdentifier`, APK via EAS Build
+- [x] Ícone e splash próprios (atualizar o `NOTICE`), `android.package` e `ios.bundleIdentifier` (`com.chaintax.app`), perfil `preview` no `eas.json` para APK. Configurado em 11/12 (PR da branch `feature/040-android-build`)
+- [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
+- [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
+- [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
 
