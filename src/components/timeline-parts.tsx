@@ -40,6 +40,20 @@ export function CoverageNote({ coverage }: { coverage: Coverage }) {
   );
 }
 
+/** Warns that some listed transactions could not be read, so they are missing from the list. */
+export function UnreadableNote({ count }: { count: number }) {
+  if (count <= 0) {
+    return null;
+  }
+  const subject = count === 1 ? '1 transaction' : `${count} transactions`;
+  return (
+    <Text accessibilityRole="alert" className="px-4 pt-2 text-xs leading-5 text-debit">
+      {subject} could not be read from the network. {count === 1 ? 'It is' : 'They are'} not shown and not counted
+      in any total.
+    </Text>
+  );
+}
+
 interface LoadMoreFooterProps {
   state: LoadMoreState;
   hasMore: boolean;
