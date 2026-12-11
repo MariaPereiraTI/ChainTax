@@ -20,8 +20,8 @@
 | #019 proteções da API | ✅ mesclado | PR #13 |
 | #016 lotes e resultado em faixa | ✅ motor mesclado, **não ligado à API** | PR #14 |
 | #034 preço por pools (cauda longa) | ✅ mesclado, **desligado por padrão**; o app explica o preço por pools | PR #15 e `feature/034b-app-pool-prices` |
-| #015 replay | 🟢 desbloqueada: a #014 (ledger) foi mesclada | PR #20 |
-| #045 integração como juiz | 🔒 falta a carteira da demo (#044) e um RPC com chave no `.env` local; roda em localhost | PR #22 |
+| #015 replay | ✅ mesclado: `go run ./cmd/replay`, ver [`docs/replay.md`](../replay.md) | PR #32 |
+| #045 integração como juiz | 🔒 falta histórico na carteira da demo (#044: endereço registrado em [`docs/demo-wallet.json`](../demo-wallet.json), sem transações ainda) e um RPC com chave no `.env` local; roda em localhost | PR #22 |
 
 Também revisados e mesclados por Santozz-x: PR #11 (documentação do host local, #018) e PR #12 (linha do tempo mensal, #032). Depois: #18 (RPC só em HTTPS, log verdadeiro, `HEAD` na saúde, `npm run smoke:api`), #19 ("Por que esse número?"), #20 (ledger, #014), #21 (contas de token, #011), #22, #23, #24, #25 (decisão #002), #26 (#012b), #27 (pacote Android), #28 (#017) e #29 (teste instável de `prices`). O PR #17 foi fechado sem mesclar: não trazia nada que a `develop` não tivesse e levaria a `main` a uma versão antiga. A `develop` passou em `npm run check`, nos testes Go com `-race`, no `npm audit` (22 moderate, 0 high ou critical) e no `scan:secrets`. **Não rodado:** `govulncheck`.
 
@@ -112,9 +112,10 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [ ] **Antes de ligar no host** (decisão do time): conferir com o time a mudança da promessa da v1, calibrar os limiares com mais tokens e testar no celular um preço por pools (nada disso foi feito em aparelho real)
 - **Limite conhecido:** pools criados por quem espalha o token e que concordam entre si ainda passariam pela regra. Por isso o claim diz que veio de pools, e os limiares ainda precisam de calibração com mais tokens
 
-### [ ] #015 — [BACKEND] Replay 🟢
+### [x] #015 — [BACKEND] Replay *(PR #32, mesclado em 11/12)*
 `priority: high` · dep: #014 (mesclada, PR #20) · **1,5 dia**
-- [ ] Recalcular a partir das respostas brutas guardadas, sem rede e sem IA; sair com 0, 1 ou 2
+- [x] Recalcular uma página a partir das respostas brutas guardadas, sem rede e sem IA; sair com 0, 1 ou 2 ([`docs/replay.md`](../replay.md)). Refaz transações, preços de candle e o intervalo da página; cada corpo é conferido contra o hash
+- [ ] **Fora do que foi feito:** preço por pools (sai 2), conferir que um preço não foi trocado por "sem preço" (cabe ao ledger) e o replay do livro inteiro, que depende de a página ser gravada no livro no app
 
 ### [x] #016 — [BACKEND] Lotes e resultado em faixa *(PR #14, mesclado em 11/12)*
 `priority: high` · dep: #010 e #012 (Wallace), #035 · **2,5 dias**
@@ -136,7 +137,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 |---|---|---|
 | Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
-| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#016, #019 e #034 mesclados; falta a #015) |
+| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#015, #016, #019 e #034 mesclados) |
 
 **Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a publicação da #018 é opcional desde 11/12).
 
