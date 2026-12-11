@@ -57,6 +57,19 @@ adulterado não abre.
 **Limite:** cortar os registros mais novos deixa uma cadeia menor e ainda
 válida. Para pegar isso, guarde `Head()` fora do livro (uma âncora) e compare.
 
+## Verificar um arquivo
+
+Dentro de `api/`:
+
+```bash
+go run ./cmd/verify-ledger <arquivo do livro>
+```
+
+Sai com 0 quando a cadeia confere, 1 quando não confere e 2 quando não foi
+possível verificar (arquivo ausente, ilegível ou com a última linha
+incompleta), como o `cbctl verify` e a seção 10.1 do documento técnico. Imprime
+posição, `id` e hash; nunca o `payload`. Não cria nem altera o arquivo.
+
 ## Arquivo
 
 `FileStore` grava um registro por linha, na forma canônica, só anexando, com
