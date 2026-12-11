@@ -30,8 +30,9 @@ var knownCoins = map[string]string{
 var (
 	// mintPattern is a base58 public key.
 	mintPattern = regexp.MustCompile(`^[1-9A-HJ-NP-Za-km-z]{32,44}$`)
-	// coinIDPattern keeps an id from a response from reaching another path.
-	coinIDPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	// coinIDPattern and isCoinID keep an id from a response from reaching
+	// another path. Real ids may start with a hyphen.
+	coinIDPattern = regexp.MustCompile(`^[a-z0-9._-]+$`)
 )
 
 // coinID resolves an asset to its CoinGecko coin id; a nil mint is native SOL.
@@ -80,6 +81,11 @@ func (s *Service) lookup(ctx context.Context, mint string) (string, Reason) {
 	return id, ""
 }
 
+// isCoinID reports whether id is safe as one path segment.
+func isCoinID(id string) bool {
+	return coinIDPattern.MatchString(id) && id != "." && id != ".."
+}
+
 // parseCoinID reads the coin id of a token response; null means not listed.
 func parseCoinID(raw []byte) (string, error) {
 	var response struct {
@@ -99,7 +105,7 @@ func parseCoinID(raw []byte) (string, error) {
 	if id == nil {
 		return "", nil
 	}
-	if !coinIDPattern.MatchString(*id) {
+	if !isCoinID(*id) {
 		return "", errors.New("token response has a malformed coin id")
 	}
 	return *id, nil

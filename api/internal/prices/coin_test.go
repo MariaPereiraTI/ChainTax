@@ -107,6 +107,7 @@ func TestPriceWhenTheLookupFails(t *testing.T) {
 		"not JSON":          serveText(http.StatusOK, "<html>"),
 		"id with a slash":   coinID("bonk/../../simple"),
 		"id with dot dot":   coinID(".."),
+		"id with one dot":   coinID("."),
 		"id with a query":   coinID("bonk?x=1"),
 		"response is empty": serveText(http.StatusOK, `{}`),
 	}
@@ -119,6 +120,23 @@ func TestPriceWhenTheLookupFails(t *testing.T) {
 
 			if got := h.calls.Load(); got != 2 {
 				t.Fatalf("calls = %d, a failed lookup is retried and goes no further", got)
+			}
+		})
+	}
+}
+
+// CoinGecko really has ids that start with a hyphen, such as "-5".
+func TestPriceAcceptsEveryShapeOfCoinID(t *testing.T) {
+	for _, id := range []string{"-5", "wrapped.coin_v2"} {
+		t.Run(id, func(t *testing.T) {
+			var seen routes
+			h := newHarness(t, seen.serve(t, serveText(http.StatusOK,
+				`{"data":{"attributes":{"coingecko_coin_id":"`+id+`"}}}`)))
+
+			requireQuote(t, h.service.Price(context.Background(), &otherMint, &tradeTime))
+
+			if got, want := seen.paths[len(seen.paths)-1], "/coins/"+id+"/ohlc/range"; got != want {
+				t.Fatalf("path = %q, want %q", got, want)
 			}
 		})
 	}
