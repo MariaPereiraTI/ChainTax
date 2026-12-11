@@ -1,5 +1,7 @@
 # Publicar a API ChainTax
 
+> **Opcional (decisão de 11/12):** a demo e os testes rodam em localhost com `npm run api`, sem publicar nada. Este guia vale se sobrar tempo para publicar. O RPC com chave vale nos dois casos: veja `SOLANA_RPC_URL` no `.env.example`.
+
 A API é um binário Go sem dependências externas. Há duas formas de rodar: no
 contêiner da imagem (abaixo) ou direto na máquina, sem Docker, na seção
 [Rodar direto na máquina](#rodar-direto-na-máquina-windows-sem-docker).

@@ -8,6 +8,8 @@
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
+> **Decisão de 11/12/2026 (Santozz-x): a demo e os testes rodam em localhost.** Nada precisa estar online para a entrega. Publicar a API (#018: host, túnel, URL pública) fica **opcional, só se sobrar tempo**. O que continua valendo: a carteira da demo (#044), um RPC com chave no `.env` local (o público devolve `429`) e uma entrega que quem avalia consiga rodar sozinho (Quick start do README, vídeo e o modo de dados de exemplo `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`, que o app rotula em cada tela). Se a regra do hackathon exigir algo online, a #018 volta a ser prioridade.
+
 ## Estado em 11/12/2026 (fim do dia)
 
 | Item | Estado | Onde |
@@ -19,7 +21,7 @@
 | #016 lotes e resultado em faixa | ✅ motor mesclado, **não ligado à API** | PR #14 |
 | #034 preço por pools (cauda longa) | ✅ mesclado, **desligado por padrão**; o app explica o preço por pools | PR #15 e `feature/034b-app-pool-prices` |
 | #015 replay | 🟢 desbloqueada: a #014 (ledger) foi mesclada | PR #20 |
-| #045 integração como juiz | 🔒 falta a carteira da demo (#044); a API já foi publicada por Wallace, mas precisa de RPC dedicado | PR #22 |
+| #045 integração como juiz | 🔒 falta a carteira da demo (#044) e um RPC com chave no `.env` local; roda em localhost | PR #22 |
 
 Também revisados e mesclados por Santozz-x: PR #11 (documentação do host local, #018) e PR #12 (linha do tempo mensal, #032). Depois: #18 (RPC só em HTTPS, log verdadeiro, `HEAD` na saúde, `npm run smoke:api`), #19 ("Por que esse número?"), #20 (ledger, #014), #21 (contas de token, #011), #22, #23, #24, #25 (decisão #002), #26 (#012b), #27 (pacote Android), #28 (#017) e #29 (teste instável de `prices`). O PR #17 foi fechado sem mesclar: não trazia nada que a `develop` não tivesse e levaria a `main` a uma versão antiga. A `develop` passou em `npm run check`, nos testes Go com `-race`, no `npm audit` (22 moderate, 0 high ou critical) e no `scan:secrets`. **Não rodado:** `govulncheck`.
 
@@ -54,7 +56,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 |---|---|---|
 | 11/12 (sex) | Preparar o ambiente · **revisar o PR #3 de Wallace** · #033 serviço de preço (início, com respostas gravadas) | #010 na `develop` (PR #3 de Wallace) |
 | 12/12 (sáb) | #033 (fim) · #035 preço nos eventos | #013 na `develop` (PR #3 de Wallace) |
-| 13/12 (dom) | #045 integração: corrigir o backend de preços · #033b só se o fluxo principal rodava em 12/12 ao meio-dia. **Congelamento no fim do dia** | #018 (Wallace) |
+| 13/12 (dom) | #045 integração: corrigir o backend de preços · #033b só se o fluxo principal rodava em 12/12 ao meio-dia. **Congelamento no fim do dia** | #044 |
 | 14/12 (seg) | Apoio na #039: conferir a parte de preços do README | tudo acima |
 
 ---
@@ -81,8 +83,8 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - **Critério de aceite:** nenhum valor em USD sai da API sem claim
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Zeninn)*
-`priority: critical` · `dia: 13/12` · dep: #018 (Wallace), #035 · **1 dia**
-- [ ] Carteira da demo de ponta a ponta, na API publicada; corrigir o que aparecer no backend de preços
+`priority: critical` · `dia: 13/12` · dep: #044, #035 · **1 dia**
+- [ ] Carteira da demo de ponta a ponta, na API local (`npm run api`); corrigir o que aparecer no backend de preços
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
@@ -136,7 +138,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 | Só se sobrar tempo | #033b | 0,5 (feito) |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#016, #019 e #034 mesclados; falta a #015) |
 
-**Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API publicada (#018) para a integração de 13/12.
+**Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a publicação da #018 é opcional desde 11/12).
 
 **Quem depende de Santozz-x:** Zeninn precisa da #035 em 12/12 para mostrar preços reais na linha do tempo (#032) e para a #042.
 
