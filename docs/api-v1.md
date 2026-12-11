@@ -2,7 +2,7 @@
 
 This document is the agreement between the mobile app and the ChainTax API (`api/`, Go). The API returns exactly what is described here, and the app relies on nothing else. The TypeScript types for the app are in [`src/api/types.ts`](../src/api/types.ts) and must stay in sync with this file.
 
-Status: **draft for the December 14 delivery** (issue #003). Nothing here is implemented yet except `GET /v1/health`.
+Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /v1/health` and `GET /v1/wallets/{address}/events` (price claims stay `no_price` until #035). The app still shows placeholder screens.
 
 ## General rules
 
@@ -109,7 +109,9 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
   "page": {
     "from": "2026-11-03T14:22:05Z",
     "to": "2026-12-09T20:01:44Z",
-    "history_complete": false
+    "history_complete": false,
+    "unavailable_count": 0,
+    "failed_decode_count": 0
   },
   "next_cursor": "4Hq9..."
 }
@@ -128,7 +130,7 @@ Values above are illustrative.
 | `kind` | `swap` \| `payment` \| `receipt` \| `fee` \| `unclassified` | Classification of the owner's net flow (see below). |
 | `events` | Event[] | The owner's net movements, excluding the network fee. Empty for `kind: "fee"`. |
 | `fee` | Fee or `null` | The network fee in SOL. `null` when the owner did not pay it. |
-| `raw_hash` | string | SHA-256 (lowercase hex) of the raw `getTransaction` response body the events were derived from. |
+| `raw_hash` | string | SHA-256 (lowercase hex) of the `result` field of the raw `getTransaction` response the events were derived from. |
 
 **Classification for the delivery.** Any other shape is `unclassified`.
 
@@ -204,9 +206,13 @@ A price is **never** invented, never taken from the current price, and USDC or U
 |---|---|---|
 | `page.from`, `page.to` | time or `null` | Oldest and newest `block_time` in this page. `null` when the page is empty. |
 | `page.history_complete` | boolean | `true` when there is no older transaction to read. |
+| `page.unavailable_count` | integer | Transactions in this page whose raw body the RPC did not return (`result: null`). They are not priced and not counted. |
+| `page.failed_decode_count` | integer | Transactions in this page whose raw body could not be decoded. They are not priced and not counted. |
 | `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
 
 An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
+
+**Known limitation.** The page is built from `getSignaturesForAddress` for the wallet address itself. SPL token account histories are not scanned yet (#011), so a token receipt into a token account that never appears in a wallet-key transaction can be missing, and `history_complete` describes the wallet-key history only.
 
 **Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
 

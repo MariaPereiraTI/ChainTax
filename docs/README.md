@@ -7,8 +7,9 @@
 | [04-chaintax-e-integracao.md](04-chaintax-e-integracao.md) | Primeira proposta v2, com plano de prazo | Parcialmente superado |
 | [api-v1.md](api-v1.md) | Contrato da API v1 entre o app e a API (em inglês) | Rascunho para a entrega de 14/12 |
 | [rodar-no-celular.md](rodar-no-celular.md) | Como rodar o app no celular com o Expo Go | Atual |
-| [plano/CHECKIN-ZENINN.md](plano/CHECKIN-ZENINN.md) | Tarefas de Zeninn: app mobile e preços | Plano de 09/12/2026 |
-| [plano/CHECKIN-WALLACE.md](plano/CHECKIN-WALLACE.md) | Tarefas de Wallace: Solana, motor e infraestrutura | Plano de 09/12/2026 |
+| [plano/CHECKIN-ZENINN.md](plano/CHECKIN-ZENINN.md) | Tarefas de Zeninn: app mobile, revisão e envio | Revisado em 11/12/2026 |
+| [plano/CHECKIN-WALLACE.md](plano/CHECKIN-WALLACE.md) | Tarefas de Wallace: Solana, eventos e publicação da API | Revisado em 11/12/2026 |
+| [plano/CHECKIN-SANTOZZ.md](plano/CHECKIN-SANTOZZ.md) | Tarefas de Santozz-x: backend de preços (CoinGecko) | Plano de 11/12/2026 |
 | [plano/REVISAO-2026-12-09.md](plano/REVISAO-2026-12-09.md) | Revisão do plano: o que mudou, por quê e o que foi medido | 09/12/2026 |
 
 ## Decisões que prevalecem

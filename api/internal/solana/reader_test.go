@@ -17,6 +17,11 @@ import (
 
 func newTestReader(t *testing.T, handler http.HandlerFunc) *Reader {
 	t.Helper()
+	return newTestReaderConfig(t, handler, 5*time.Second, DefaultWorkers)
+}
+
+func newTestReaderConfig(t *testing.T, handler http.HandlerFunc, timeout time.Duration, workers int) *Reader {
+	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 
@@ -27,7 +32,8 @@ func newTestReader(t *testing.T, handler http.HandlerFunc) *Reader {
 	reader, err := NewReader(ReaderConfig{
 		Client:       newTestClient(t, server.URL),
 		Store:        store,
-		QueryTimeout: 5 * time.Second,
+		Workers:      workers,
+		QueryTimeout: timeout,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -433,6 +439,74 @@ func TestQueryStartsBeforeCursor(t *testing.T) {
 	}
 	if len(result.Transactions) != 0 || result.Coverage.Truncated {
 		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestQueryKeepsRPCOrder(t *testing.T) {
+	reader := newTestReader(t, func(w http.ResponseWriter, r *http.Request) {
+		request := decodeRequest(t, r)
+		switch request.Method {
+		case "getSignaturesForAddress":
+			blockTime := int64(100)
+			writeRawResult(t, w, signatureList(t, []SignatureInfo{
+				{Signature: "sigB", Slot: 7, BlockTime: &blockTime},
+				{Signature: "sigA", Slot: 7, BlockTime: &blockTime},
+				{Signature: "sigC", Slot: 7, BlockTime: &blockTime},
+			}))
+		case "getTransaction":
+			writeRawResult(t, w, txResult(7, "100"))
+		default:
+			t.Errorf("unexpected method %q", request.Method)
+		}
+	})
+
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"sigB", "sigA", "sigC"}
+	if len(result.Transactions) != len(want) {
+		t.Fatalf("transactions = %d, want %d", len(result.Transactions), len(want))
+	}
+	for i, signature := range want {
+		if result.Transactions[i].Signature != signature {
+			t.Fatalf("order[%d] = %s, want %s", i, result.Transactions[i].Signature, signature)
+		}
+	}
+}
+
+func TestQueryReturnsPartialPageOnDeadline(t *testing.T) {
+	reader := newTestReaderConfig(t, func(w http.ResponseWriter, r *http.Request) {
+		request := decodeRequest(t, r)
+		switch request.Method {
+		case "getSignaturesForAddress":
+			blockTime := int64(100)
+			writeRawResult(t, w, signatureList(t, []SignatureInfo{
+				{Signature: "sig1", Slot: 3, BlockTime: &blockTime},
+				{Signature: "sig2", Slot: 2, BlockTime: &blockTime},
+				{Signature: "sig3", Slot: 1, BlockTime: &blockTime},
+			}))
+		case "getTransaction":
+			if decodeParams[string](t, request, 0) != "sig1" {
+				// Hold the request until the reader gives up on this page.
+				<-r.Context().Done()
+				return
+			}
+			writeRawResult(t, w, txResult(3, "100"))
+		default:
+			t.Errorf("unexpected method %q", request.Method)
+		}
+	}, 200*time.Millisecond, 1)
+
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 3})
+	if err != nil {
+		t.Fatalf("partial page should not fail: %v", err)
+	}
+	if !result.Coverage.Truncated {
+		t.Fatal("a partial page must report the older history as unread")
+	}
+	if len(result.Transactions) != 1 || result.Transactions[0].Signature != "sig1" {
+		t.Fatalf("transactions = %+v, want only sig1", result.Transactions)
 	}
 }
 

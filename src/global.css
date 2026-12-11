@@ -1,2 +1,16 @@
 @import 'tailwindcss';
 @import 'uniwind';
+
+/*
+ * Semibold labels. Some Android builds (seen on Samsung One UI) measure
+ * synthetic 600-weight text narrower than it renders, which clips the last
+ * characters or words. The real medium face avoids the mismatch.
+ */
+@utility font-strong {
+  font-weight: 600;
+
+  @variant android {
+    font-family: sans-serif-medium;
+    font-weight: 400;
+  }
+}

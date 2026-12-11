@@ -195,6 +195,24 @@ func TestDustIsCountedNotHidden(t *testing.T) {
 	}
 }
 
+func TestWrapSOLIsUnclassified(t *testing.T) {
+	result, included := deriveFixture(t, "wrap_sol_synthetic.json")
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q, included = %v", result.Kind, included)
+	}
+	if len(result.Events) != 2 {
+		t.Fatalf("events = %+v, want native SOL and wSOL", result.Events)
+	}
+	for _, event := range result.Events {
+		if event.InTotals {
+			t.Fatalf("a wrap entered the totals: %+v", event)
+		}
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
+	}
+}
+
 func TestUnrelatedTransactionIsSkipped(t *testing.T) {
 	result, included := deriveFixture(t, "unrelated_synthetic.json")
 	if included {
@@ -325,6 +343,7 @@ func TestConservation(t *testing.T) {
 		"failed_swap_synthetic.json",
 		"multi_asset_synthetic.json",
 		"dust_inflow_synthetic.json",
+		"wrap_sol_synthetic.json",
 	}
 	// missing_data_synthetic.json is excluded on purpose: its invalid token
 	// amount cannot be conserved, which is why it stays unclassified.

@@ -188,9 +188,11 @@ type transactionPayload struct {
 }
 
 type pagePayload struct {
-	From            *time.Time `json:"from"`
-	To              *time.Time `json:"to"`
-	HistoryComplete bool       `json:"history_complete"`
+	From              *time.Time `json:"from"`
+	To                *time.Time `json:"to"`
+	HistoryComplete   bool       `json:"history_complete"`
+	UnavailableCount  int        `json:"unavailable_count"`
+	FailedDecodeCount int        `json:"failed_decode_count"`
 }
 
 type responsePayload struct {
@@ -226,16 +228,20 @@ func decodeError(t *testing.T, recorder *httptest.ResponseRecorder) (code, messa
 
 func TestHealth(t *testing.T) {
 	handler := newTestServer(t, &fakeReader{})
-	recorder := get(t, handler, "/healthz")
+	for _, path := range []string{"/healthz", "/v1/health"} {
+		t.Run(path, func(t *testing.T) {
+			recorder := get(t, handler, path)
 
-	if recorder.Code != http.StatusOK {
-		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
-	}
-	if got, want := recorder.Body.String(), `{"status":"ok"}`+"\n"; got != want {
-		t.Fatalf("body = %q, want %q", got, want)
-	}
-	if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
-		t.Fatalf("content type = %q", got)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+			if got, want := recorder.Body.String(), `{"status":"ok"}`+"\n"; got != want {
+				t.Fatalf("body = %q, want %q", got, want)
+			}
+			if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
+				t.Fatalf("content type = %q", got)
+			}
+		})
 	}
 }
 
@@ -341,6 +347,18 @@ func TestEmptyPage(t *testing.T) {
 	payload := decodeResponse(t, recorder)
 	if !payload.Page.HistoryComplete || payload.Page.From != nil || payload.Page.To != nil {
 		t.Fatalf("page = %+v", payload.Page)
+	}
+}
+
+func TestPageReportsUnreadableTransactions(t *testing.T) {
+	result := paymentQuery(t, testOwner)
+	result.Coverage.UnavailableCount = 1
+	result.Coverage.FailedDecodeCount = 2
+	handler := newTestServer(t, &fakeReader{result: result})
+	payload := decodeResponse(t, get(t, handler, "/v1/wallets/"+testOwner+"/events"))
+
+	if payload.Page.UnavailableCount != 1 || payload.Page.FailedDecodeCount != 2 {
+		t.Fatalf("page = %+v, want the coverage counts", payload.Page)
 	}
 }
 
@@ -661,6 +679,32 @@ func TestForwardedHeaderOnlyWhenTrusted(t *testing.T) {
 	}
 	if got := request("203.0.113.2").Code; got != http.StatusTooManyRequests {
 		t.Fatalf("untrusted second status = %d, want %d", got, http.StatusTooManyRequests)
+	}
+}
+
+func TestForwardedHeaderUsesTheLastValue(t *testing.T) {
+	now := time.Unix(1765300000, 0).UTC()
+	handler := newTestServer(t, &fakeReader{}, func(config *Config) {
+		config.RateLimitPerMinute = 1
+		config.TrustedProxyHeader = "X-Forwarded-For"
+		config.Now = func() time.Time { return now }
+	})
+
+	request := func(forwarded string) int {
+		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		req.RemoteAddr = "198.51.100.7:5555"
+		req.Header.Set("X-Forwarded-For", forwarded)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, req)
+		return recorder.Code
+	}
+
+	// A client may forge the leftmost value; the proxy appends the real one.
+	if got := request("203.0.113.1, 198.51.100.50"); got != http.StatusOK {
+		t.Fatalf("first status = %d, want %d", got, http.StatusOK)
+	}
+	if got := request("203.0.113.2, 198.51.100.50"); got != http.StatusTooManyRequests {
+		t.Fatalf("second status = %d, want %d for the same real client", got, http.StatusTooManyRequests)
 	}
 }
 

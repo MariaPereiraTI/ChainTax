@@ -106,6 +106,7 @@ func New(cfg Config) (*Server, error) {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", s.health)
+	mux.HandleFunc("/v1/health", s.health)
 	mux.HandleFunc("/v1/wallets/{address}/events", s.walletEvents)
 	mux.HandleFunc("/", s.notFound)
 
@@ -262,9 +263,11 @@ type feeResponse struct {
 }
 
 type pageResponse struct {
-	From            *time.Time `json:"from"`
-	To              *time.Time `json:"to"`
-	HistoryComplete bool       `json:"history_complete"`
+	From              *time.Time `json:"from"`
+	To                *time.Time `json:"to"`
+	HistoryComplete   bool       `json:"history_complete"`
+	UnavailableCount  int        `json:"unavailable_count"`
+	FailedDecodeCount int        `json:"failed_decode_count"`
 }
 
 // priceClaim mirrors the contract. The price service (#035) is not wired yet,
@@ -317,7 +320,9 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		Network:      networkMainnet,
 		Transactions: make([]transactionResponse, 0, len(result.Transactions)),
 		Page: pageResponse{
-			HistoryComplete: !result.Coverage.Truncated,
+			HistoryComplete:   !result.Coverage.Truncated,
+			UnavailableCount:  result.Coverage.UnavailableCount,
+			FailedDecodeCount: result.Coverage.FailedDecodeCount,
 		},
 	}
 

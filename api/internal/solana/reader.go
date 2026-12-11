@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"sort"
 	"sync"
 	"time"
 )
@@ -168,6 +167,14 @@ type QueryOptions struct {
 // Query lists at most opts.Limit signatures after opts.Before, fetches them
 // with four workers and reports coverage. Decode failures are counted and do
 // not abort the query.
+//
+// The reader keeps the RPC order (newest first) instead of sorting: the page
+// cursor is a single signature, so reordering same-slot transactions would
+// make the next page repeat or skip entries.
+//
+// When the query budget runs out after some transactions were fetched, Query
+// returns that prefix with Coverage.Truncated set instead of failing the whole
+// page, so the caller still answers with a usable cursor.
 func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) (QueryResult, error) {
 	limit := opts.Limit
 	if limit <= 0 || limit > MaxTransactionsPerQuery {
@@ -187,11 +194,19 @@ func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) 
 	}
 	infos = dedupeSignatures(infos)
 
-	records, failed, err := r.fetchAll(ctx, infos)
+	records, failed, done, err := r.fetchAll(ctx, infos)
 	if err != nil {
+		// A cancellation belongs to the caller: never turn it into a partial
+		// page. A budget deadline is ours, so keep what was fetched.
+		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return QueryResult{}, err
+		}
+		truncated = true
+	}
+	records, failed = keepPrefix(records, failed, done)
+	if err != nil && len(records) == 0 {
 		return QueryResult{}, err
 	}
-	sortRecords(records)
 
 	return QueryResult{
 		Address:      address,
@@ -200,11 +215,12 @@ func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) 
 	}, nil
 }
 
-func (r *Reader) fetchAll(ctx context.Context, infos []SignatureInfo) ([]TransactionRecord, []bool, error) {
+func (r *Reader) fetchAll(ctx context.Context, infos []SignatureInfo) ([]TransactionRecord, []bool, []bool, error) {
 	records := make([]TransactionRecord, len(infos))
 	failed := make([]bool, len(infos))
+	done := make([]bool, len(infos))
 	if len(infos) == 0 {
-		return records, failed, nil
+		return records, failed, done, nil
 	}
 
 	workCtx, cancel := context.WithCancel(ctx)
@@ -227,6 +243,7 @@ func (r *Reader) fetchAll(ctx context.Context, infos []SignatureInfo) ([]Transac
 					if errors.Is(err, ErrDecode) {
 						records[index] = record
 						failed[index] = true
+						done[index] = true
 						continue
 					}
 					mu.Lock()
@@ -238,6 +255,7 @@ func (r *Reader) fetchAll(ctx context.Context, infos []SignatureInfo) ([]Transac
 					return
 				}
 				records[index] = record
+				done[index] = true
 			}
 		}()
 	}
@@ -254,12 +272,12 @@ dispatch:
 	wait.Wait()
 
 	if err := ctx.Err(); err != nil {
-		return nil, nil, err
+		return records, failed, done, err
 	}
 	if firstErr != nil {
-		return nil, nil, firstErr
+		return records, failed, done, firstErr
 	}
-	return records, failed, nil
+	return records, failed, done, nil
 }
 
 func withSignatureFallback(record TransactionRecord, info SignatureInfo) TransactionRecord {
@@ -289,13 +307,15 @@ func dedupeSignatures(infos []SignatureInfo) []SignatureInfo {
 	return unique
 }
 
-func sortRecords(records []TransactionRecord) {
-	sort.SliceStable(records, func(i, j int) bool {
-		if records[i].Slot != records[j].Slot {
-			return records[i].Slot > records[j].Slot
-		}
-		return records[i].Signature < records[j].Signature
-	})
+// keepPrefix drops everything after the first fetch that did not finish. A
+// partial page can only use a contiguous prefix of the RPC order, because the
+// next page continues from one signature and a hole would be lost.
+func keepPrefix(records []TransactionRecord, failed []bool, done []bool) ([]TransactionRecord, []bool) {
+	length := 0
+	for length < len(done) && done[length] {
+		length++
+	}
+	return records[:length], failed[:length]
 }
 
 func buildCoverage(records []TransactionRecord, failed []bool, truncated bool) Coverage {

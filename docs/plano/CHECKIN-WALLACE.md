@@ -1,27 +1,21 @@
 # Check-in — Issues atribuídas a Wallace
 
-> **Revisado em 09/12/2026.** O motivo de cada mudança e as medições estão em [REVISAO-2026-12-09.md](REVISAO-2026-12-09.md). **A trilha e a plataforma ainda precisam de decisão.**
+> **Revisado em 11/12/2026:** Santozz-x (backend) entrou no time e recebeu parte do backlog de Wallace (#015, #016, #019); ver [CHECKIN-SANTOZZ.md](CHECKIN-SANTOZZ.md#redistribuição-de-1112). Revisão anterior, de 09/12, em [REVISAO-2026-12-09.md](REVISAO-2026-12-09.md). **A trilha e a plataforma ainda precisam de decisão.**
 
 **Fonte:** README, [`docs/06-chaintax-documento-tecnico.md`](../06-chaintax-documento-tecnico.md) e as decisões em [`docs/README.md`](../README.md) (app mobile, API em Go, USD). Plano criado em 09/12/2026.
 **Prazo:** entrega em **14/12/2026**. As funcionalidades congelam no fim de **13/12**; o dia 14 fica para README, vídeo e envio.
-**Divisão:** Wallace fica com a **leitura da Solana, os eventos e a publicação da API**. Zeninn fica com o **app mobile** e o **serviço de preços** ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)). Da noite de 09/12 até o envio cabem uns 5,5 dias para cada um, menos do que o plano pede (ver o resumo de carga).
+**Divisão:** Wallace fica com a **leitura da Solana, os eventos, a publicação da API e a entrega na `main`**. Santozz-x fica com o **backend de preços** ([CHECKIN-SANTOZZ.md](CHECKIN-SANTOZZ.md)). Zeninn fica com o **app mobile** e o envio ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)).
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
 ---
 
-## Antes de começar (hoje, 09/12)
+## ⚠️ Urgente (hoje, 11/12)
 
-- [ ] Clonar o repositório e seguir o Quick start do README (Node 22 via `.nvmrc`, Go 1.27)
-- [ ] Rodar `npm run check` e ver tudo passar
-- [ ] Ler "How Solana is used" no README e as seções 8 e 9 do documento técnico
-- [ ] Regras do projeto:
-  - A API usa só a biblioteca padrão do Go.
-  - Dinheiro e quantidades **nunca** usam ponto flutuante.
-  - Toda resposta externa é guardada com SHA-256 antes de ser interpretada.
-  - Endereço completo e segredos nunca vão para log.
+- [ ] **#044 carteira da demo.** Ainda não foi iniciada e todo o time testa com ela: Santozz-x nos preços, Zeninn no app e Wallace nas fixtures reais da #011.
+- [ ] **Ajustar e mesclar o PR #3** (#010 a #013 e #018) depois da revisão. Santozz-x começa a #033 em cima do `Decimal` e a #035 em cima do endpoint, então eles precisam estar na `develop` hoje.
 
-### Padrões obrigatórios
+## Padrões obrigatórios
 
 **Git: GitFlow**
 - `main` recebe só código de entrega, vindo de `release/*` ou `hotfix/*`. Nunca commitar direto nela.
@@ -46,68 +40,88 @@
 - Código formatado com `gofmt` e sem avisos do `go vet`.
 - Testes junto com cada funcionalidade.
 
+**Regras do projeto**
+- A API usa só a biblioteca padrão do Go.
+- Dinheiro e quantidades **nunca** usam ponto flutuante.
+- Toda resposta externa é guardada com SHA-256 antes de ser interpretada.
+- Endereço completo e segredos nunca vão para log.
+
 ---
 
 ## Cronograma até a entrega
 
 | Dia | Wallace | Depende de |
 |---|---|---|
-| 09/12 (qua) | Preparar o ambiente · revisar o contrato da API (#003) · #044 carteira da demo | — |
-| 10/12 (qui) | #010 decimal exato · #018 publicar o esqueleto da API · #013 em esqueleto (eventos sem preço) · #011 início | #003 |
-| 11/12 (sex) | #011 (fim) · #012 eventos | — |
-| 12/12 (sáb) | #012 (fim) · #013 completa · #018 limite de requisições | #003 |
-| 13/12 (dom) | #045 integração e teste como juiz · #043 levar para a `main`. **Congelamento no fim do dia** | #035 (Zeninn) |
+| 09–10/12 | ✅ Ambiente · contrato revisado · PR #3 aberto com #010, #011 (parte), #012, #013 e #018 (parte) | — |
+| 11/12 (sex) | **#044 carteira da demo** · ajustes e merge do PR #3 · #011 (fim) | revisão do PR #3 (Santozz-x) |
+| 12/12 (sáb) | #018 publicar a API (host, HTTPS, segredos, teste na rede móvel) | #044 |
+| 13/12 (dom) | #045 integração e teste como juiz · #043 levar para a `main`. **Congelamento no fim do dia** | #035 (Santozz-x), #032 (Zeninn) |
 | 14/12 (seg) | Apoio na #039 (README e vídeo) e envio | tudo acima |
+
+---
+
+## 🟡 Em revisão no PR #3
+
+### [ ] #010 — [BACKEND] Decimal exato (Go)
+`priority: critical` · **0,5 dia**
+- [x] Tipo decimal sobre `math/big`, com leitura e escrita em texto, sem `float64`
+- [x] Soma, subtração e multiplicação; conversão de unidades inteiras (lamports, unidades de token) com o número de casas certo
+- [x] Testes de caminho feliz, bordas (zero, valores enormes, muitas casas) e erros de leitura
+- [ ] Mesclado na `develop`
+- **Critério de aceite:** Santozz-x usa esse tipo no serviço de preço (#033)
+
+### [ ] #012 — [BACKEND] Eventos a partir do fluxo líquido
+`priority: critical` · **1,5 dia**
+- [x] Diferença pré/pós de SOL e de tokens só do dono
+- [x] Classificar na entrega: **troca, pagamento/saída, entrada e taxa**. O resto fica "não classificado" e fora dos totais
+- [x] Fixtures sintéticas rotuladas para cada tipo
+- [x] Teste: a soma dos eventos de cada ativo (mais a taxa) é igual à variação do saldo
+- [ ] Fixture real da carteira da demo (depende da #044)
+- [ ] Mesclado na `develop`
+- **Critério de aceite:** uma troca gera exatamente um evento de saída e um de entrada
+
+### [ ] #013 — [BACKEND] Endpoint de eventos da carteira
+`priority: critical` · **0,5 dia**
+- [x] `GET /v1/wallets/{address}/events` conforme o contrato da #003, com `limit` e `cursor` validados antes de chamar o RPC
+- [x] Validação do endereço e erros no formato combinado; endereço nunca inteiro no log
+- [x] Todo evento traz um claim de preço (`no_price` até a #035 de Santozz-x)
+- [ ] Mesclado na `develop`
+- **Critério de aceite:** o app de Zeninn (#032) monta a linha do tempo só com essa rota
 
 ---
 
 ## Entrega 14/12
 
-### [ ] #010 — [BACKEND] Decimal exato (Go) 🟢
-`priority: critical` · `dia: 10/12` · **0,5 dia**
-- [ ] Tipo decimal sobre `math/big`, com leitura e escrita em texto, sem `float64`
-- [ ] Soma, subtração e multiplicação; conversão de unidades inteiras (lamports, unidades de token) com o número de casas certo
-- [ ] Testes de caminho feliz, bordas (zero, valores enormes, muitas casas) e erros de leitura
-- **Critério de aceite:** Zeninn usa esse tipo no serviço de preço (#033) a partir de 10/12
-
-### [ ] #011 — [BACKEND] Leitura da Solana por RPC
-`priority: critical` · `dias: 10–11/12` · dep: #010 · **1,5 dia**
-- [ ] `getSignaturesForAddress` com paginação e `getTransaction` com `maxSupportedTransactionVersion: 1` (com `0`, as transações de versão 1 voltam como erro) e `encoding: jsonParsed`. Com `jsonParsed`, as contas das Address Lookup Tables já vêm na lista, então não é preciso resolver as tabelas à parte
-- [ ] Guardar cada resposta bruta com SHA-256; a URL do RPC nunca vai para log
-- [ ] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
-- [ ] Informar o período realmente coberto
-- [ ] Testes com respostas gravadas, sem rede
-- **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
-
-### [ ] #012 — [BACKEND] Eventos a partir do fluxo líquido
-`priority: critical` · `dias: 11–12/12` · dep: #011 · **1,5 dia**
-- [ ] Diferença pré/pós de SOL (`preBalances`/`postBalances`) e de tokens (`preTokenBalances`/`postTokenBalances`) só do dono
-- [ ] Classificar na entrega: **troca, pagamento/saída, entrada e taxa**. O resto fica "não classificado" e fora dos totais
-- [ ] Token sem preço fica fora dos totais (a quarentena de dust espera um limiar definido)
-- [ ] Fixtures rotuladas como reais ou sintéticas para cada tipo
-- [ ] Teste: a soma dos eventos de cada ativo é igual à variação do saldo
-- **Critério de aceite:** uma troca gera exatamente um evento de saída e um de entrada
-
-### [ ] #013 — [BACKEND] Endpoint de eventos da carteira
-`priority: critical` · `dia: 12/12` · dep: #003 (Zeninn), #012 · **0,5 dia**
-- [ ] `GET /v1/wallets/{address}/events` conforme o contrato da #003
-- [ ] Validação do endereço e erros no formato combinado; endereço nunca inteiro no log
-- **Critério de aceite:** o app da Zeninn (#032) monta a linha do tempo só com essa rota
-
-### [ ] #018 — [DEVOPS] Publicar a API
-`priority: critical` · `dia: 12/12` · dep: #013 · **1 dia**
-- [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
-- [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
-- [ ] Limite simples de requisições, para a chave da CoinGecko não se esgotar: é obrigatório
-- [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio
-- [ ] Conferir se o log de acesso do host grava o endereço da carteira, que vai no caminho da URL
-- [ ] Documentar como subir e atualizar
-- **Critério de aceite:** o app no celular, fora da rede de casa, consulta a API publicada
-
-### [ ] #044 — [QA] Carteira da demo
-`priority: critical` · `dia: 09/12` · **0,25 dia**
+### [ ] #044 — [QA] Carteira da demo 🟢
+`priority: critical` · `dia: 11/12` · **0,25 dia** · **ainda não iniciada**
 - [ ] Escolher uma carteira da mainnet, de preferência do time, só para leitura, com trocas entre SOL e USDC e pelo menos um token fora da lista
 - **Critério de aceite:** o endereço está registrado no repositório e todos testam com ele
+
+### [ ] #011 — [BACKEND] Leitura da Solana por RPC 🟡
+`priority: critical` · `dia: 11/12` · dep: #010 · **0,5 dia restante**
+- [x] `getSignaturesForAddress` com paginação e `getTransaction` com `maxSupportedTransactionVersion: 1` e `encoding: jsonParsed`
+- [x] Guardar cada resposta bruta com SHA-256; a URL do RPC nunca vai para log
+- [x] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
+- [x] Informar o período realmente coberto
+- [x] Testes com respostas gravadas, sem rede
+- [ ] `getTokenAccountsByOwner` e eliminação de duplicadas
+- [ ] Fixtures reais gravadas da carteira da demo (#044)
+- **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
+
+### [ ] #018 — [DEVOPS] Publicar a API 🟡
+`priority: critical` · `dia: 12/12` · dep: #013 · **0,5 dia restante**
+- [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1
+- [x] Limite simples de requisições, para a chave da CoinGecko não se esgotar
+- [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
+- [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
+- [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio
+- [ ] Conferir se o log de acesso do host grava o endereço da carteira, que vai no caminho da URL
+- **Critério de aceite:** o app no celular, fora da rede de casa, consulta a API publicada
+
+### [ ] #045 — [QA] Integração e teste como juiz *(com Zeninn e Santozz-x)*
+`priority: critical` · `dia: 13/12` · dep: #018, #035 (Santozz-x) · **1 dia**
+- [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
+- **Critério de aceite:** funciona só com o que o README manda fazer
 
 ### [ ] #043 — [DEVOPS] Entrega na `main`
 `priority: critical` · `dia: 13/12` · dep: #045 · **0,5 dia**
@@ -115,12 +129,7 @@
 - [ ] Procurar chaves no repositório e no histórico antes de enviar
 - **Critério de aceite:** a `main` tem o código entregue, a licença e o CI verde
 
-### [ ] #045 — [QA] Integração e teste como juiz *(com Zeninn)*
-`priority: critical` · `dia: 13/12` · dep: #018, #035 (Zeninn) · **1 dia**
-- [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
-- **Critério de aceite:** funciona só com o que o README manda fazer
-
-**Se atrasar, cortar nesta ordem:** a segunda página em diante, a classificação de pagamento/saída e taxa (viram "não classificado") e o apoio na #039. **Não cortar:** o limite de requisições, a API no ar até o resultado, o hash das respostas brutas e o "não classificado" fora dos totais.
+**Se atrasar, cortar nesta ordem:** a segunda página em diante, o `getTokenAccountsByOwner` da #011, a classificação de pagamento/saída e taxa (viram "não classificado") e o apoio na #039. **Não cortar:** o limite de requisições, a API no ar até o resultado, o hash das respostas brutas e o "não classificado" fora dos totais.
 
 ---
 
@@ -140,27 +149,16 @@
 - [ ] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar
 - [ ] Teste: alterar um campo quebra o hash e é detectado
 
-### [ ] #015 — [BACKEND] Replay
-`priority: high` · dep: #014 · **1,5 dia**
-- [ ] Recalcular a partir das respostas brutas guardadas, sem rede e sem IA; sair com 0, 1 ou 2
-
-### [ ] #016 — [BACKEND] Lotes e resultado em faixa
-`priority: high` · dep: #010, #012, #035 (Zeninn) · **2,5 dias**
-- [ ] Aritmética de intervalos; lotes por FIFO e custo médio; resultado de cada venda como faixa
-- [ ] Testes de propriedade: lote nunca negativo, quantidade conservada
-
 ### [ ] #017 — [BACKEND] Perguntas e respostas
-`priority: high` · dep: #014, #016 · **2,5 dias**
+`priority: high` · dep: #014, #016 (Santozz-x) · **2,5 dias**
 - [ ] Hipóteses plausíveis, fila ordenada pelo quanto cada resposta estreita a faixa, resposta selada no livro
-
-### [ ] #019 — [SECURITY] Proteções da API
-`priority: high` · dep: #018 · **1,5 dia**
-- [ ] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
 
 ### [ ] #020 — [INTEGRATION] Pacote de evidência do Circuit Breaker (fluxo A) 🔒
 `priority: medium` · dep: #014, exemplo real de pacote · **3 dias**
 - [ ] 🔒 Obter um pacote de exemplo com o responsável pelo Circuit Breaker
 - [ ] Verificador próprio; o que bate vira Comprovado, o que não confere aparece e nunca some
+
+**Passaram para Santozz-x em 11/12:** #015 (replay), #016 (lotes e resultado em faixa) e #019 (proteções da API).
 
 ---
 
@@ -168,9 +166,11 @@
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação, #010, #011, #012, #013, #018, #044, #045, #043 | 0,5 + 0,5 + 1,5 + 1,5 + 0,5 + 1 + 0,25 + 1 + 0,5 = **7,25** |
-| Depois da entrega | #002, #012b, #014, #015, #016, #017, #019, #020 | 0,5 + 1,5 + 2 + 1,5 + 2,5 + 2,5 + 1,5 + 3 = 15 |
+| Entrega 14/12 (o que falta) | #044, ajustes do PR #3, #011, #018, #045, #043 | 0,25 + 0,25 + 0,5 + 0,5 + 1 + 0,5 = **3** |
+| Depois da entrega | #002, #012b, #014, #017, #020 | 0,5 + 1,5 + 2 + 2,5 + 3 = 9,5 |
 
-**Dependências de Zeninn que travam Wallace:** o contrato da API (#003) em 09/12 para a #013, e o preço nos eventos (#035) em 12/12 para a integração de 13/12.
+**A conta fecha:** são 3 dias·dev para os 3 dias até o congelamento, ainda sem folga.
 
-**A conta não fecha:** são 7,25 dias·dev para cerca de 5,5 disponíveis. É preciso cortar mais, ou confirmar que o ritmo real é maior que o estimado.
+**Quem depende de Wallace:** Santozz-x precisa do PR #3 mesclado hoje (#010 e #013); todos precisam da carteira da demo (#044) hoje; Zeninn e Santozz-x precisam da API publicada (#018) em 12/12 para a integração.
+
+**Dependências que travam Wallace:** a revisão do PR #3 (Santozz-x) hoje, e a #035 (Santozz-x) em 12/12 para a integração de 13/12.

@@ -8,7 +8,8 @@ para falar com o RPC por HTTPS.
 
 | Rota | Método | Resposta |
 | --- | --- | --- |
-| `/healthz` | `GET` | `{"status":"ok"}` |
+| `/v1/health` | `GET` | `{"status":"ok"}` |
+| `/healthz` | `GET` | O mesmo corpo, para o healthcheck do host. |
 | `/v1/wallets/{address}/events` | `GET` | transações classificadas, página e `next_cursor`; aceita `limit` (1 a 20) e `cursor` |
 
 Erros seguem `{"error":{"code":"...","message":"..."}}`. Códigos do contrato:
@@ -26,10 +27,9 @@ deles aparece numa consulta válida.
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado (`X-Forwarded-For`, `X-Real-IP`) que o host documenta. Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
-| `CHAINTAX_COINGECKO_API_KEY` | não | — | Reservada para a #035. Nunca logada nem versionada. |
+| `COINGECKO_API_KEY` | não | — | Reservada para a #035. Nunca logada nem versionada. |
 
-O host deve **sobrescrever** o header encaminhado. Se ele apenas anexar valores,
-não configure `CHAINTAX_TRUSTED_PROXY_HEADER`: o cliente poderia forjar o IP.
+O host deve **sobrescrever** o header encaminhado ou **anexar** o IP real ao fim. A API usa o último valor, então um primeiro valor forjado pelo cliente não abre uma nova cota. Não configure `CHAINTAX_TRUSTED_PROXY_HEADER` se o host apenas repassa o header do cliente sem escrevê-lo.
 
 ## Construir e rodar
 
