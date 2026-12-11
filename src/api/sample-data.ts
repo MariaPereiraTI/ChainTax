@@ -6,6 +6,9 @@ import type { NoPriceClaim, NoPriceReason, ReferencePriceClaim, WalletEventsResp
  * deployed. The app shows a "Sample data" banner whenever it is used.
  */
 
+/** Address the app offers for trying sample data. It is a valid address but its history is synthetic. */
+export const SAMPLE_WALLET_ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+
 const SAMPLE_HASH = '0'.repeat(64);
 
 function referencePrice(

@@ -1,10 +1,10 @@
 import { fetchWalletEvents } from '@/api/client';
-import type { ApiConfig } from '@/api/config';
+import type { ClientConfig } from '@/api/config';
 import { ApiRequestError } from '@/api/errors';
 import { sampleWalletEvents } from '@/api/sample-data';
 
 const ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const LIVE_CONFIG: ApiConfig = { baseUrl: 'https://api.test', useSampleData: false };
+const LIVE_CONFIG: ClientConfig = { baseUrl: 'https://api.test', useSampleData: false };
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {

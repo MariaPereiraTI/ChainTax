@@ -1,4 +1,4 @@
-import { readApiConfig, type ApiConfig } from './config';
+import { type ClientConfig, readApiConfig } from './config';
 import { ApiRequestError } from './errors';
 import { sampleWalletEvents } from './sample-data';
 import type { ApiErrorBody, ApiErrorCode, WalletEventsQuery, WalletEventsResponse } from './types';
@@ -17,7 +17,7 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
 
 interface RequestOptions {
   signal?: AbortSignal;
-  config?: ApiConfig;
+  config?: ClientConfig;
   fetchImpl?: typeof fetch;
 }
 
