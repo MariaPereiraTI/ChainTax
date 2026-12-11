@@ -60,6 +60,8 @@ EXPO_PUBLIC_CHAINTAX_API_URL=http://<IP-do-computador>:8080
 
 Use o IP do computador, não `localhost`: no celular, `localhost` é o próprio
 celular. A API precisa escutar em `:8080` e o firewall precisa liberar a porta.
+Não combine isso com o túnel: lá a API escuta só em `127.0.0.1`
+(veja [`docs/DEPLOY.md`](DEPLOY.md#expor-na-internet-com-https)).
 
 **Fora da rede, com HTTPS:**
 

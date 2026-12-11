@@ -26,9 +26,9 @@ deles aparece numa consulta válida.
 | Variável | Obrigatória | Padrão | Descrição |
 | --- | --- | --- | --- |
 | `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC. Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
-| `PORT` | não | `8080` | Porta HTTP do contêiner. |
+| `PORT` | não | `8080` | Porta HTTP do contêiner. Quando definida, **vence** `CHAINTAX_API_ADDR`, inclusive o endereço de loopback. |
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
-| `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado (`X-Forwarded-For`, `X-Real-IP`) que o host documenta. Vazio usa o IP da conexão. |
+| `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado que o host documenta (`X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` no túnel da Cloudflare). Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
 | `COINGECKO_API_KEY` | para ter preço | — | Chave Pro da CoinGecko. Sem ela todo ativo suportado sai `source_unavailable`. Segredo: nunca logada nem versionada. |
 
@@ -71,7 +71,9 @@ npm run api
 `npm run api` roda `go run ./cmd/chaintax-api` dentro de `api/`. A API carrega
 `.env` da pasta atual e da pasta acima, então o arquivo na raiz serve. As
 respostas brutas ficam em `api/data/raw` (ignorado pelo Git) quando
-`CHAINTAX_RAW_STORE_DIR` não é definido.
+`CHAINTAX_RAW_STORE_DIR` não é definido. Se a API rodar como binário a partir da
+raiz do repositório (como na tarefa agendada abaixo), o padrão `data/raw` vira
+`data\raw` na raiz, que o Git também ignora.
 
 Conferir:
 
@@ -81,7 +83,9 @@ curl.exe -s "http://127.0.0.1:8080/v1/wallets/<endereço>/events?limit=3"
 ```
 
 Para o celular na mesma rede, o app usa `http://<IP-do-computador>:8080`, não
-`localhost`. Descubra o IP com:
+`localhost`. Isso vale **sem** o túnel: com `CHAINTAX_TRUSTED_PROXY_HEADER`
+configurado, veja o aviso em [Expor na internet](#expor-na-internet-com-https).
+Descubra o IP com:
 
 ```powershell
 Get-NetIPAddress -AddressFamily IPv4 |
@@ -120,7 +124,13 @@ resolve o HTTPS e o teste fora da rede local sem abrir porta no roteador.
    New-Item -ItemType Directory -Force $install | Out-Null
    curl.exe -L -o (Join-Path $install 'cloudflared.exe') `
      https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe
+   Get-FileHash (Join-Path $install 'cloudflared.exe') -Algorithm SHA256
    ```
+
+   Compare o hash impresso com o SHA-256 do arquivo `cloudflared-windows-amd64.exe`
+   na [página da versão](https://github.com/cloudflare/cloudflared/releases/latest)
+   (o GitHub mostra o valor ao lado de cada arquivo). Se for diferente, apague
+   o arquivo e não o execute.
 
 2. No `.env`, escute só no loopback e confie no header que o Cloudflare escreve:
 
@@ -128,6 +138,12 @@ resolve o HTTPS e o teste fora da rede local sem abrir porta no roteador.
    CHAINTAX_API_ADDR=127.0.0.1:8080
    CHAINTAX_TRUSTED_PROXY_HEADER=CF-Connecting-IP
    ```
+
+   Os dois andam juntos: quem alcança a porta direto escreve esse header e
+   escolhe o próprio IP, o que fura o limite de requisições. Por isso, com o
+   túnel, não escute em `0.0.0.0` nem libere a porta 8080 no firewall. O app no
+   celular usa a URL do túnel, não o IP da máquina. Confira também que não há
+   variável `PORT` no ambiente, porque ela vence `CHAINTAX_API_ADDR`.
 
 3. Reinicie a API e, em outro terminal, abra o túnel:
 
@@ -172,7 +188,7 @@ $install = Join-Path $env:LOCALAPPDATA 'ChainTax'
 New-Item -ItemType Directory -Force $install | Out-Null
 $exe = Join-Path $install 'chaintax-api.exe'
 Push-Location api
-go build -trimpath -o $exe .
+go build -trimpath -o $exe ./cmd/chaintax-api
 Pop-Location
 ```
 
@@ -212,7 +228,9 @@ Opções de Energia. Para remover: `Unregister-ScheduledTask -TaskName 'ChainTax
 ## Logs de acesso
 
 O binário grava o endereço da carteira abreviado (primeiros e últimos quatro
-caracteres) no campo `wallet`; a URL do RPC e a chave nunca aparecem. O túnel e
+caracteres) no campo `wallet`; a URL do RPC e a chave nunca aparecem. O campo
+`client_ip` registra o IP de quem consultou, então trate o `api.log` como dado
+pessoal e não o publique. O túnel e
 qualquer proxy na frente precisam do mesmo cuidado: o caminho
 `/v1/wallets/<endereço>/events` contém o endereço completo. No `cloudflared`,
 mantenha o nível de log padrão e não habilite `--loglevel debug`, Logpush ou um
@@ -223,10 +241,29 @@ use outro host.
 ## Limite de requisições
 
 O limite é uma janela fixa de um minuto por IP. Ao estourar, a API responde
-`429` com `Retry-After` em segundos. Um proxy reverso pode impor um limite
-menor; mantenha os dois coerentes.
+`429` com `Retry-After` em segundos. A contagem vale para todas as rotas, a
+`/v1/health` inclusive. Um proxy reverso pode impor um limite menor; mantenha
+os dois coerentes.
 
 ## Atualizar e reverter
+
+**Na máquina local (host escolhido).** Pare a tarefa, guarde o binário atual,
+compile o novo com o comando de [Manter no ar](#manter-no-ar) e inicie de novo:
+
+```powershell
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+Stop-ScheduledTask -TaskName 'ChainTax API'
+Get-Process chaintax-api -ErrorAction SilentlyContinue   # deve sair vazio; senão, Stop-Process
+Copy-Item (Join-Path $install 'chaintax-api.exe') (Join-Path $install 'chaintax-api.prev.exe') -Force
+# compile em $install\chaintax-api.exe e depois:
+Start-ScheduledTask -TaskName 'ChainTax API'
+```
+
+Para reverter, pare a tarefa, copie `chaintax-api.prev.exe` de volta sobre
+`chaintax-api.exe` e inicie. As respostas brutas em `data\raw` não mudam de
+formato, então a versão antiga as lê.
+
+**Com contêiner.**
 
 1. Construa e publique uma imagem com tag imutável: `chaintax-api:2026-12-13`.
 2. Troque a tag em produção e reinicie; o `Shutdown` gracioso espera até 10 s.
