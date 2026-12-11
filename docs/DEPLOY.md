@@ -284,3 +284,16 @@ fixa. Se a máquina cair, a API sai do ar.
 `.env` e `.env.*` estão no `.gitignore` e no `.dockerignore`. O `.env.example`
 pode ficar no repositório, sem valores reais. Logs não contêm endereço completo,
 URL do RPC nem chave.
+
+No código, a chave da CoinGecko e a URL do RPC são do tipo `secret.Secret`
+(`api/internal/secret`): `%v`, `%+v`, JSON e `slog` imprimem `[redacted]`, e só
+`Reveal()` devolve o valor. Os erros do RPC, que o provedor pode preencher com a
+própria requisição, passam por um filtro que tira a URL, o host e o token antes
+de chegar ao log.
+
+`npm run scan:secrets` procura chaves nos arquivos e em todo o histórico do
+Git e compara com os valores reais de `COINGECKO_API_KEY` e da URL do RPC (do
+ambiente e do `.env`). Sai com código 1 se achar algo, mostrando onde e nunca o
+valor. O CI roda a mesma varredura em cada push e pull request. Se ela achar uma
+chave de verdade, **troque a chave**: apagar o commit não tira o valor de quem
+já clonou.
