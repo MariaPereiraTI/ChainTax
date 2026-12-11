@@ -65,7 +65,12 @@ func run(logger *slog.Logger) error {
 	if coinGeckoKey.IsZero() {
 		logger.Warn(prices.EnvAPIKey + " is not set: every supported asset will have no price")
 	}
-	priceService, err := prices.New(prices.Config{APIKey: coinGeckoKey, Store: store, Logger: logger})
+	priceService, err := prices.New(prices.Config{
+		APIKey:     coinGeckoKey,
+		Store:      store,
+		Logger:     logger,
+		PoolPrices: poolPricesFromEnv(logger),
+	})
 	if err != nil {
 		return err
 	}
@@ -139,6 +144,24 @@ func envOrDefault(key, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+// poolPricesFromEnv reads CHAINTAX_POOL_PRICES. Pool prices stay off unless it
+// is a true value: they widen what the API prices beyond what v1 promised.
+func poolPricesFromEnv(logger *slog.Logger) bool {
+	raw := strings.TrimSpace(os.Getenv("CHAINTAX_POOL_PRICES"))
+	if raw == "" {
+		return false
+	}
+	enabled, err := strconv.ParseBool(raw)
+	if err != nil {
+		logger.Warn("invalid CHAINTAX_POOL_PRICES, pool prices stay off")
+		return false
+	}
+	if enabled {
+		logger.Info("pool prices are on: tokens CoinGecko does not list are priced from liquid pools")
+	}
+	return enabled
 }
 
 func rateLimitFromEnv(logger *slog.Logger) int {

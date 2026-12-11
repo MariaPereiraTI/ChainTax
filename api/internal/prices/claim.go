@@ -67,6 +67,11 @@ type Quote struct {
 	QueriedAt time.Time
 	// RawSHA256 identifies the stored response body.
 	RawSHA256 string
+
+	// Basis is BasisPools when the price comes from liquidity pools and empty
+	// for the aggregated candle. Pools then lists every pool consulted.
+	Basis string
+	Pools []PoolEvidence
 }
 
 func noPrice(reason Reason) Claim {

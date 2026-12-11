@@ -187,6 +187,8 @@ Values above are illustrative.
 | `granularity` | string or `null` | `"1h"` in v1. |
 | `queried_at` | time or `null` | When the API called CoinGecko. It is the only field that changes between two identical calls. |
 | `raw_hash` | string or `null` | SHA-256 (lowercase hex) of the raw CoinGecko response body. |
+| `basis` | `"pools"`, only when present | Present **only** when the price comes from liquidity pools (see below). Absent on every other claim, so a claim without it is exactly the v1 claim. |
+| `pools` | array, only when present | Present with `basis`. Every pool the price looked at; see **Prices from pools**. |
 
 **`no_price` reasons.** The app shows a readable text for each code.
 
@@ -199,6 +201,18 @@ Values above are illustrative.
 | `source_unavailable` | CoinGecko failed, its quota ran out, the API has no key, or the page's 8 second pricing budget ended. | Yes, retry later |
 
 **Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
+
+**Prices from pools (optional, off by default).** When the API runs with `CHAINTAX_POOL_PRICES=1`, a token CoinGecko does not list can be priced from its liquidity pools, instead of being `unsupported_asset`. The rules are fixed and never use one pool on its word:
+
+- A pool is **consulted** only if it already existed when the hour opened and its reserve is at least US$ 5,000. The four deepest are asked for the candle of the trade hour (`/onchain/networks/solana/pools/{address}/ohlcv/hour`).
+- A pool is **dropped** if it traded less than US$ 100 in that hour, or if its point is farther from the median of the pools than 25% of that median.
+- The price needs **at least two pools** that remain. With fewer, the claim is `no_price` with `unsupported_asset`. A failure of the source is `source_unavailable` and never a price from the pools that happened to answer.
+- `point_usd` is the median of the points of the pools that count, and the range is their lowest low and highest high. The trade happened inside the hour, so that range covers it.
+- `source` and `raw_hash` point at the pool list the pools were chosen from. `basis` is `"pools"`.
+
+`pools` lists every pool consulted, deepest first. Each entry has `address`, `reserve_usd` (the reserve when the list was read, not at the trade hour), `volume_usd`, `point_usd`, `lo_usd`, `hi_usd` (all `null` for a pool that made no candle in the hour), `used`, `dropped` (`null` when it counted; otherwise `no_candle`, `low_volume`, `far_from_median` or `not_enough_pools`), and its own `source`, `queried_at` and `raw_hash`.
+
+This is weaker evidence than the aggregated candle: people who spread a token can create several pools that agree. The claim says so by carrying `basis` and the pools, and the thresholds still need calibration. The proof level stays `reference`.
 
 A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00. Prices keep at most 24 fraction digits; a longer one is rounded, outward for the range.
 
