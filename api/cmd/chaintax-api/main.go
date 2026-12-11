@@ -2,13 +2,28 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
+	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
 	"chaintax/api/internal/config"
-	"chaintax/api/internal/server"
+	"chaintax/api/internal/events"
+	"chaintax/api/internal/httpapi"
+	"chaintax/api/internal/solana"
+)
+
+const (
+	defaultPort        = "8080"
+	defaultRawStoreDir = "data/raw"
+	shutdownTimeout    = 10 * time.Second
 )
 
 func main() {
@@ -19,17 +34,112 @@ func main() {
 		}
 	}
 
-	addr := os.Getenv("CHAINTAX_API_ADDR")
-	if addr == "" {
-		addr = ":8080"
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	if err := run(logger); err != nil {
+		logger.Error("chaintax-api stopped", "error", err)
+		os.Exit(1)
 	}
-	srv := &http.Server{
-		Addr:         addr,
-		Handler:      server.New(),
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 30 * time.Second,
-		IdleTimeout:  60 * time.Second,
+}
+
+func run(logger *slog.Logger) error {
+	solanaConfig, err := solana.ConfigFromEnv()
+	if err != nil {
+		return err
 	}
-	log.Printf("chaintax-api listening on %s", addr)
-	log.Fatal(srv.ListenAndServe())
+
+	client, err := solana.NewRPCClient(solana.RPCClientConfig{URL: solanaConfig.RPCURL})
+	if err != nil {
+		return err
+	}
+	store, err := solana.NewFileStore(envOrDefault("CHAINTAX_RAW_STORE_DIR", defaultRawStoreDir))
+	if err != nil {
+		return err
+	}
+	reader, err := solana.NewReader(solana.ReaderConfig{Client: client, Store: store})
+	if err != nil {
+		return err
+	}
+
+	engine := events.NewEngine()
+	api, err := httpapi.New(httpapi.Config{
+		Reader:             reader,
+		Engine:             engine,
+		Logger:             logger,
+		RateLimitPerMinute: rateLimitFromEnv(logger),
+		TrustedProxyHeader: strings.TrimSpace(os.Getenv("CHAINTAX_TRUSTED_PROXY_HEADER")),
+	})
+	if err != nil {
+		return err
+	}
+
+	address := listenAddress()
+	server := &http.Server{
+		Addr:              address,
+		Handler:           api.Handler(),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- server.ListenAndServe()
+	}()
+	logger.Info("chaintax-api listening", "address", address)
+
+	select {
+	case err := <-serveErr:
+		if errors.Is(err, http.ErrServerClosed) {
+			return nil
+		}
+		return err
+	case <-ctx.Done():
+	}
+
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := server.Shutdown(shutdownCtx); err != nil {
+		return err
+	}
+	return nil
+}
+
+// listenAddress prefers PORT, which cloud hosts set, then the repository's
+// CHAINTAX_API_ADDR, then the default.
+func listenAddress() string {
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		if strings.Contains(port, ":") {
+			return port
+		}
+		return ":" + port
+	}
+	if address := strings.TrimSpace(os.Getenv("CHAINTAX_API_ADDR")); address != "" {
+		return address
+	}
+	return ":" + defaultPort
+}
+
+func envOrDefault(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+func rateLimitFromEnv(logger *slog.Logger) int {
+	raw := strings.TrimSpace(os.Getenv("CHAINTAX_RATE_LIMIT_PER_MINUTE"))
+	if raw == "" {
+		return httpapi.DefaultRateLimitPerMinute
+	}
+	value, err := strconv.Atoi(raw)
+	if err != nil || value < 0 {
+		logger.Warn("invalid CHAINTAX_RATE_LIMIT_PER_MINUTE, using default",
+			"default", httpapi.DefaultRateLimitPerMinute)
+		return httpapi.DefaultRateLimitPerMinute
+	}
+	return value
 }

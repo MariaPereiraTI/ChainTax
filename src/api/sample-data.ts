@@ -139,7 +139,13 @@ export function sampleWalletEvents(address: string): WalletEventsResponse {
         raw_hash: SAMPLE_HASH,
       },
     ],
-    page: { from: '2026-10-20T21:47:13Z', to: '2026-11-03T14:22:05Z', history_complete: true },
+    page: {
+      from: '2026-10-20T21:47:13Z',
+      to: '2026-11-03T14:22:05Z',
+      history_complete: true,
+      unavailable_count: 0,
+      failed_decode_count: 0,
+    },
     next_cursor: null,
   };
 }
