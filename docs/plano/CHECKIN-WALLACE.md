@@ -138,10 +138,10 @@
 
 ## Depois da entrega (backlog)
 
-### [ ] #002 — [DECISÃO] Onde fica o livro-razão
+### [x] #002 — [DECISÃO] Onde fica o livro-razão
 `priority: high` · **0,5 dia**
-- [ ] Sem persistência, servidor ou aparelho; o que a API guarda sobre endereços e por quanto tempo
-- [ ] Registrar em `docs/README.md` e atualizar a seção de privacidade do README
+- [x] Sem persistência, servidor ou aparelho; o que a API guarda sobre endereços e por quanto tempo: livro no aparelho, API sela e verifica sem guardar, brutos e logs por até 30 dias
+- [x] Registrar em `docs/README.md` e atualizar a seção de privacidade do README
 
 ### [ ] #012b — [BACKEND] Casos especiais de eventos
 `priority: high` · dep: #012 · **1,5 dia**
