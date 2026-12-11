@@ -94,7 +94,8 @@ func TestScanRepositoryFindsASecretInTheWorkingTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(report.Findings) != 1 || report.Findings[0].Source != filepath.Join("notes", "new.md") || report.Findings[0].Line != 1 {
+	// Sources are git paths, which use a forward slash on every system.
+	if len(report.Findings) != 1 || report.Findings[0].Source != "notes/new.md" || report.Findings[0].Line != 1 {
 		t.Fatalf("findings = %+v", report.Findings)
 	}
 }
