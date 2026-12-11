@@ -85,7 +85,7 @@
 - [x] `GET /v1/wallets/{address}/events` conforme o contrato da #003, com `limit` e `cursor` validados antes de chamar o RPC
 - [x] Validação do endereço e erros no formato combinado; endereço nunca inteiro no log
 - [x] Todo evento traz um claim de preço (`no_price` até a #035 de Santozz-x)
-- [ ] Mesclado na `develop`
+- [x] Mesclado na `develop` (PR 3 e PR 5)
 - **Critério de aceite:** o app de Zeninn (#032) monta a linha do tempo só com essa rota
 
 ---
@@ -112,6 +112,9 @@
 `priority: critical` · `dia: 12/12` · dep: #013 · **0,5 dia restante**
 - [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1
 - [x] Limite simples de requisições, para a chave da CoinGecko não se esgotar
+- [x] URL do RPC só em HTTPS (`http://` só para loopback), a porta só é anunciada depois de aberta e `HEAD` na rota de saúde, para monitor de uptime *(revisão de 11/12, Santozz-x)*
+- [x] `npm run smoke:api -- <url> [carteira]` confere a API publicada: HTTPS, saúde, formato dos erros e uma página de eventos
+- [ ] **Usar um RPC dedicado no host.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência
 - [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
 - [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
 - [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio

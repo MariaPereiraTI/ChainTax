@@ -25,7 +25,7 @@ deles aparece numa consulta válida.
 
 | Variável | Obrigatória | Padrão | Descrição |
 | --- | --- | --- | --- |
-| `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC. Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
+| `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC (`http://` só é aceito para `localhost`, `127.0.0.0/8` e `[::1]`, porque a URL leva a chave do provedor). Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
 | `PORT` | não | `8080` | Porta HTTP do contêiner. Quando definida, **vence** `CHAINTAX_API_ADDR`, inclusive o endereço de loopback. |
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado que o host documenta (`X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` no túnel da Cloudflare). Vazio usa o IP da conexão. |
@@ -177,6 +177,21 @@ Para subir o túnel no logon, registre outra tarefa apontando para um script que
 execute `cloudflared tunnel --url http://127.0.0.1:8080 --no-autoupdate` e grava
 a saída em `%LOCALAPPDATA%\ChainTax\tunnel.log`. A URL sai desse log; se o
 `cloudflared` reiniciar, a URL muda e o app precisa ser recompilado com a nova.
+
+## Conferir a API publicada
+
+Com a API no ar, rode o teste de fumaça de fora da rede de casa. Ele confere
+HTTPS, saúde (`GET` e `HEAD`), o formato dos erros e os cabeçalhos; com um
+endereço de carteira, lê também uma página pequena de eventos. Só imprime
+status e códigos, nunca o corpo da resposta nem a URL do RPC.
+
+```bash
+npm run smoke:api -- https://<algo>.trycloudflare.com
+npm run smoke:api -- https://<algo>.trycloudflare.com <endereço-da-carteira>
+```
+
+Sai com código 1 se algo falhar. O limite de requisições por IP vale também
+para ele: se aparecer `429`, espere o `Retry-After` e rode de novo.
 
 ## Manter no ar
 

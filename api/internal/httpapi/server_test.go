@@ -270,8 +270,8 @@ func TestHealthRejectsOtherMethods(t *testing.T) {
 	if recorder.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusMethodNotAllowed)
 	}
-	if got := recorder.Header().Get("Allow"); got != http.MethodGet {
-		t.Fatalf("allow = %q, want %q", got, http.MethodGet)
+	if got := recorder.Header().Get("Allow"); got != "GET, HEAD" {
+		t.Fatalf("allow = %q, want %q", got, "GET, HEAD")
 	}
 	if code, _ := decodeError(t, recorder); code != codeMethodNotAllowed {
 		t.Fatalf("code = %q", code)
@@ -822,5 +822,20 @@ func TestNewRejectsMissingDependencies(t *testing.T) {
 	}
 	if _, err := New(Config{Reader: &fakeReader{}, Engine: events.NewEngine()}); err == nil {
 		t.Fatal("expected error without prices")
+	}
+}
+
+func TestHealthAnswersHead(t *testing.T) {
+	handler := newTestServer(t, &fakeReader{})
+	for _, path := range []string{"/healthz", "/v1/health"} {
+		t.Run(path, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodHead, path, nil))
+
+			// Uptime monitors probe with HEAD; a 405 would read as "down".
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+			}
+		})
 	}
 }

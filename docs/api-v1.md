@@ -19,7 +19,7 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 
 ## `GET /v1/health`
 
-Already implemented.
+Already implemented. `GET /healthz` is the same route, and both also answer `HEAD`, which uptime monitors use.
 
 ```json
 { "status": "ok" }
