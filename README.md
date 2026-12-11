@@ -213,7 +213,7 @@ Every value opens its chain: result → lot → operation → price → raw Coin
 
 The full specification, with requirements, traceability and threat model, is in [`docs/06-chaintax-documento-tecnico.md`](docs/06-chaintax-documento-tecnico.md). This section is the short version. **Everything below is the design; parts of it are not built yet.**
 
-> **Decided on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`). It is not a local WebAssembly library, so the wallet address the user pastes is sent to the API. Where the ledger is stored (server or device) is **not decided yet**. The design document still describes the local-first design in places; see [`docs/README.md`](docs/README.md).
+> **Decided on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`). It is not a local WebAssembly library, so the wallet address the user pastes is sent to the API. The ledger is stored **on the device**; the API seals and verifies records without keeping them (decision #002, see [`docs/README.md`](docs/README.md)). The design document still describes the local-first design in places; see [`docs/README.md`](docs/README.md).
 
 ### Architecture
 
@@ -225,7 +225,7 @@ flowchart TB
   I["Mobile app<br/>React Native (Expo)"] <-->|HTTPS| M
   X[Exchanges<br/>CSV exports] -->|CSV| M
   C[Circuit Breaker<br/>bundle and snapshot] <-->|"bundle / snapshot"| M
-  M["ChainTax API (Go)<br/>deterministic engine<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Ledger<br/>append-only, hashed<br/>(storage not decided)"]
+  M["ChainTax API (Go)<br/>deterministic engine<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Ledger<br/>append-only, hashed<br/>(on the device)"]
   M -->|reads| R[Solana RPC<br/>history and balances]
   M -->|price| G[CoinGecko API]
 ```
@@ -471,7 +471,7 @@ One rule runs through both projects: **external data can only add caution, never
 | Fake token or address poisoning | Quarantine, outside every total |
 | Forged rule pack | Signature checked against a known public key; without a valid one the lens does not run |
 | Edited ledger | Hash chain and replay catch it |
-| Address exposure | The API receives public wallet addresses, so it must not log them, must not keep them beyond what the ledger needs, and needs TLS, rate limiting and authentication (none decided yet). Explorer links open only on click |
+| Address exposure | The API receives public wallet addresses. It logs only an abbreviated address, deletes raw responses and logs after 30 days, and keeps no ledger: the ledger lives on the device, and the API seals and verifies records without storing them (decision #002). It is served over TLS with a per-IP rate limit; authentication is not decided. Explorer links open only on click |
 | Secret in logs or errors | Secrets wrapped in a type that prints `[redacted]`; secret scanning in CI (planned); HTTP clients refuse redirects and use fixed hosts |
 | Generated text with an invented number | No language model in the number path; any future generated text passes a mechanical number checker |
 

@@ -290,6 +290,52 @@ O limite é uma janela fixa de um minuto por IP. Ao estourar, a API responde
 `/v1/health` inclusive. Um proxy reverso pode impor um limite menor; mantenha
 os dois coerentes.
 
+## Retenção
+
+A API guarda respostas brutas e o log por **até 30 dias** (decisão #002 em
+[`README.md`](README.md#onde-fica-o-livro-razão-002)). As respostas do RPC
+contêm o endereço e o histórico da carteira. Uma resposta apagada é buscada e
+guardada de novo no próximo pedido igual.
+
+Windows: crie `%LOCALAPPDATA%\ChainTax\cleanup.ps1` (troque o caminho do
+repositório):
+
+```powershell
+$root = 'C:\caminho\para\ChainTax-main\ChainTax-main'
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+$limit = (Get-Date).AddDays(-30)
+Get-ChildItem (Join-Path $root 'data\raw') -Filter *.json -File |
+  Where-Object LastWriteTime -lt $limit | Remove-Item
+$log = Get-Item (Join-Path $install 'api.log') -ErrorAction SilentlyContinue
+if ($log -and $log.CreationTime -lt $limit) {
+    # The API holds the log open: stop it, drop the log and start again.
+    Stop-ScheduledTask -TaskName 'ChainTax API'
+    Remove-Item $log.FullName
+    Start-ScheduledTask -TaskName 'ChainTax API'
+}
+```
+
+E registre a limpeza para rodar todo dia:
+
+```powershell
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+  -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$install\cleanup.ps1`""
+Register-ScheduledTask -TaskName 'ChainTax cleanup' -Action $action `
+  -Trigger (New-ScheduledTaskTrigger -Daily -At 4am) -RunLevel Limited -Force
+```
+
+Docker, uma vez por dia (cron do host):
+
+```bash
+docker run --rm -v chaintax-raw:/raw alpine \
+  find /raw -name '*.json' -type f -mtime +30 -delete
+```
+
+O driver de log padrão do Docker (`json-file`) limita por tamanho, não por
+idade. Recrie o container ao menos a cada 30 dias (o que apaga o log dele) ou
+envie o log a um coletor com retenção de 30 dias.
+
 ## Atualizar e reverter
 
 **Na máquina local (host escolhido).** Pare a tarefa, guarde o binário atual,
