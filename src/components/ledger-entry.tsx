@@ -60,22 +60,26 @@ function DateColumn({ blockTime }: { blockTime: string | null }) {
 
 type ExplainHandler = (subject: ProofSubject) => void;
 
-/** A row that opens "Why this number?". Without a handler it is a plain row. */
-interface ProofRowProps {
+interface TappableProps {
   subject: ProofSubject;
   onExplain?: ExplainHandler;
+  className: string;
+  /** Extra touch area for rows that are shorter than the 44pt minimum. */
+  hitSlop?: number;
   children: ReactNode;
 }
 
-function ProofRow({ subject, onExplain, children }: ProofRowProps) {
+/** Opens "Why this number?" for what it wraps. Without a handler it is a plain view. */
+function Tappable({ subject, onExplain, className, hitSlop, children }: TappableProps) {
   if (!onExplain) {
-    return <View className="flex-row items-center justify-between gap-3">{children}</View>;
+    return <View className={className}>{children}</View>;
   }
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Why this number? ${subject.title}`}
-      className="min-h-9 flex-row items-center justify-between gap-3 active:opacity-60"
+      accessibilityHint="Shows where this value comes from"
+      hitSlop={hitSlop}
+      className={className}
       onPress={() => onExplain(subject)}>
       {children}
     </Pressable>
@@ -88,20 +92,20 @@ function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: Expla
   const { price } = event;
 
   return (
-    <View className="gap-1 py-1.5">
+    <Tappable subject={subject} onExplain={onExplain} className="min-h-11 justify-center gap-1 py-1.5">
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text selectable className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
-          {signedAmount(event)}
+        <Text className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
+          {subject.title}
         </Text>
         {price.proof_level === 'reference' ? (
-          <Text selectable className="font-plex-medium text-[15px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="font-plex-medium text-[15px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
             ≈ {displayUsd(price.value_usd?.point)}
           </Text>
         ) : null}
       </View>
 
       {price.proof_level === 'reference' ? (
-        <ProofRow subject={subject} onExplain={onExplain}>
+        <View className="flex-row items-center justify-between gap-3">
           <View className="flex-row items-center gap-2">
             <RangeBar value={price.value_usd} />
             <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
@@ -109,14 +113,14 @@ function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: Expla
             </Text>
           </View>
           <ProofMark level="reference" />
-        </ProofRow>
+        </View>
       ) : (
-        <ProofRow subject={subject} onExplain={onExplain}>
+        <View className="flex-row items-center justify-between gap-3">
           <Text className="flex-1 text-xs text-muted">{noPriceReasonText(price.reason)}</Text>
           <ProofMark level="no_price" />
-        </ProofRow>
+        </View>
       )}
-    </View>
+    </Tappable>
   );
 }
 
@@ -124,7 +128,7 @@ function FeeLine({ fee, onExplain }: { fee: Fee; onExplain?: ExplainHandler }) {
   const value = fee.price.proof_level === 'reference' ? `≈ ${displayUsd(fee.price.value_usd?.point)}` : null;
   const subject = { title: `Network fee ${displayTokenAmount(fee.amount)} SOL`, claim: fee.price };
   return (
-    <ProofRow subject={subject} onExplain={onExplain}>
+    <Tappable subject={subject} onExplain={onExplain} hitSlop={12} className="flex-row justify-between gap-3 pt-1">
       <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
         Network fee: {displayTokenAmount(fee.amount)} SOL
       </Text>
@@ -133,7 +137,7 @@ function FeeLine({ fee, onExplain }: { fee: Fee; onExplain?: ExplainHandler }) {
           {value}
         </Text>
       ) : null}
-    </ProofRow>
+    </Tappable>
   );
 }
 

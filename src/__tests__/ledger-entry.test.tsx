@@ -88,7 +88,7 @@ describe('explaining a value', () => {
     const onExplain = jest.fn();
     await render(<LedgerEntry transaction={swap} onExplain={onExplain} />);
 
-    await fireEvent.press(screen.getByLabelText('Why this number? −1.5 SOL'));
+    await fireEvent.press(screen.getByText('−1.5 SOL'));
 
     expect(onExplain).toHaveBeenCalledWith({ title: '−1.5 SOL', claim: swap.events[0].price });
   });
@@ -97,7 +97,7 @@ describe('explaining a value', () => {
     const onExplain = jest.fn();
     await render(<LedgerEntry transaction={receipt} onExplain={onExplain} />);
 
-    await fireEvent.press(screen.getByLabelText(/Why this number\?/));
+    await fireEvent.press(screen.getByText('Asset not supported yet'));
 
     expect(onExplain).toHaveBeenCalledWith(expect.objectContaining({ claim: receipt.events[0].price }));
   });
@@ -106,7 +106,7 @@ describe('explaining a value', () => {
     const onExplain = jest.fn();
     await render(<LedgerEntry transaction={swap} onExplain={onExplain} />);
 
-    await fireEvent.press(screen.getByLabelText('Why this number? Network fee 0.000005 SOL'));
+    await fireEvent.press(screen.getByText(/Network fee: 0\.000005 SOL/));
 
     expect(onExplain).toHaveBeenCalledWith({ title: 'Network fee 0.000005 SOL', claim: swap.fee?.price });
   });
@@ -114,6 +114,6 @@ describe('explaining a value', () => {
   it('shows no tappable rows when nothing handles the tap', async () => {
     await render(<LedgerEntry transaction={swap} />);
 
-    expect(screen.queryByLabelText(/Why this number\?/)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
