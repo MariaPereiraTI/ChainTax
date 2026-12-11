@@ -126,10 +126,7 @@ Envelope único: `{"error":{"code":"...","message":"..."}}`.
 
 ### 3.4 Preços
 
-Até a #035, **todo** claim é `no_price`, com motivo:
-
-- `missing_block_time` quando a transação não trouxe `block_time`;
-- `source_unavailable` nos demais casos (serviço de preço ainda não ligado).
+Desde a #035 cada evento e cada taxa levam o claim do serviço de preço (`api/internal/prices`): candle horário da CoinGecko para SOL, wSOL, USDC e USDT. Sem preço, o claim é `no_price` com um dos motivos do contrato.
 
 Nenhum número é inventado e nenhum valor sem preço entra em total de USD.
 

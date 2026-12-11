@@ -17,6 +17,7 @@ import (
 	"chaintax/api/internal/config"
 	"chaintax/api/internal/events"
 	"chaintax/api/internal/httpapi"
+	"chaintax/api/internal/prices"
 	"chaintax/api/internal/solana"
 )
 
@@ -60,10 +61,20 @@ func run(logger *slog.Logger) error {
 		return err
 	}
 
+	coinGeckoKey := prices.KeyFromEnv()
+	if coinGeckoKey == "" {
+		logger.Warn(prices.EnvAPIKey + " is not set: every supported asset will have no price")
+	}
+	priceService, err := prices.New(prices.Config{APIKey: coinGeckoKey, Store: store, Logger: logger})
+	if err != nil {
+		return err
+	}
+
 	engine := events.NewEngine()
 	api, err := httpapi.New(httpapi.Config{
 		Reader:             reader,
 		Engine:             engine,
+		Prices:             priceService,
 		Logger:             logger,
 		RateLimitPerMinute: rateLimitFromEnv(logger),
 		TrustedProxyHeader: strings.TrimSpace(os.Getenv("CHAINTAX_TRUSTED_PROXY_HEADER")),

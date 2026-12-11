@@ -2,7 +2,7 @@
 
 This document is the agreement between the mobile app and the ChainTax API (`api/`, Go). The API returns exactly what is described here, and the app relies on nothing else. The TypeScript types for the app are in [`src/api/types.ts`](../src/api/types.ts) and must stay in sync with this file.
 
-Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /v1/health` and `GET /v1/wallets/{address}/events` (price claims stay `no_price` until #035). The app still shows placeholder screens.
+Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /v1/health` and `GET /v1/wallets/{address}/events` with CoinGecko price claims. The app still shows placeholder screens.
 
 ## General rules
 
@@ -196,7 +196,7 @@ Values above are illustrative.
 | `candle_not_closed` | The candle of the trade hour is not available yet: the hour is still open, or it closed minutes ago and CoinGecko has not published it. | Yes, a few minutes after the hour closes |
 | `missing_block_time` | The RPC returned no block time. | No |
 | `no_data` | CoinGecko returned no candle for that hour. | No |
-| `source_unavailable` | CoinGecko failed or its quota ran out. | Yes, retry later |
+| `source_unavailable` | CoinGecko failed, its quota ran out, the API has no key, or the page's 8 second pricing budget ended. | Yes, retry later |
 
 A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00.
 

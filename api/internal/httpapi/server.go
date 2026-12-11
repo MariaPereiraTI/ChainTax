@@ -29,13 +29,6 @@ const (
 	networkMainnet = "mainnet-beta"
 )
 
-// Price proof levels and no_price reasons from the contract.
-const (
-	proofLevelNoPrice       = "no_price"
-	reasonMissingBlockTime  = "missing_block_time"
-	reasonSourceUnavailable = "source_unavailable"
-)
-
 var (
 	errInvalidLimit  = errors.New("invalid limit")
 	errInvalidCursor = errors.New("invalid cursor")
@@ -50,7 +43,11 @@ type Reader interface {
 type Config struct {
 	Reader Reader
 	Engine *events.Engine
-	Logger *slog.Logger
+	Prices Pricer
+	// PricingTimeout bounds the price lookups of one page. Zero means
+	// DefaultPricingTimeout.
+	PricingTimeout time.Duration
+	Logger         *slog.Logger
 	// RateLimitPerMinute is requests per client IP per minute. Zero disables
 	// the limiter.
 	RateLimitPerMinute int
@@ -63,12 +60,14 @@ type Config struct {
 
 // Server is the HTTP handler of the API.
 type Server struct {
-	reader      Reader
-	engine      *events.Engine
-	logger      *slog.Logger
-	limiter     *rateLimiter
-	proxyHeader string
-	now         func() time.Time
+	reader         Reader
+	engine         *events.Engine
+	prices         Pricer
+	pricingTimeout time.Duration
+	logger         *slog.Logger
+	limiter        *rateLimiter
+	proxyHeader    string
+	now            func() time.Time
 }
 
 // New validates its dependencies and returns a server.
@@ -78,6 +77,13 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Engine == nil {
 		return nil, errors.New("httpapi: engine is required")
+	}
+	if cfg.Prices == nil {
+		return nil, errors.New("httpapi: prices is required")
+	}
+	pricingTimeout := cfg.PricingTimeout
+	if pricingTimeout <= 0 {
+		pricingTimeout = DefaultPricingTimeout
 	}
 	logger := cfg.Logger
 	if logger == nil {
@@ -92,12 +98,14 @@ func New(cfg Config) (*Server, error) {
 		limit = 0
 	}
 	return &Server{
-		reader:      cfg.Reader,
-		engine:      cfg.Engine,
-		logger:      logger,
-		limiter:     newRateLimiter(limit, rateLimitWindow, now),
-		proxyHeader: cfg.TrustedProxyHeader,
-		now:         now,
+		reader:         cfg.Reader,
+		engine:         cfg.Engine,
+		prices:         cfg.Prices,
+		pricingTimeout: pricingTimeout,
+		logger:         logger,
+		limiter:        newRateLimiter(limit, rateLimitWindow, now),
+		proxyHeader:    cfg.TrustedProxyHeader,
+		now:            now,
 	}, nil
 }
 
@@ -166,6 +174,7 @@ func (s *Server) walletEvents(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, codeInternal, "wallet query could not be completed")
 		return
 	}
+	s.attachPrices(r.Context(), response.Transactions)
 	writeJSON(w, http.StatusOK, response)
 }
 
@@ -270,8 +279,8 @@ type pageResponse struct {
 	FailedDecodeCount int        `json:"failed_decode_count"`
 }
 
-// priceClaim mirrors the contract. The price service (#035) is not wired yet,
-// so every claim is an honest no_price instead of an invented number.
+// priceClaim mirrors the contract's PriceClaim: a reference claim carries the
+// quote it came from, a no_price claim carries only its reason.
 type priceClaim struct {
 	ProofLevel      string       `json:"proof_level"`
 	PointUSD        *string      `json:"point_usd"`
@@ -304,16 +313,9 @@ type candle struct {
 	CloseTime time.Time `json:"close_time"`
 }
 
-func noPrice(blockTime *time.Time) priceClaim {
-	reason := reasonSourceUnavailable
-	if blockTime == nil {
-		reason = reasonMissingBlockTime
-	}
-	return priceClaim{ProofLevel: proofLevelNoPrice, Reason: &reason}
-}
-
-// buildResponse renders one page. It fails only when the RPC data cannot be
-// rendered exactly, which is an internal error and never a partial number.
+// buildResponse renders one page without prices, which attachPrices fills. It
+// fails only when the RPC data cannot be rendered exactly, which is an internal
+// error and never a partial number.
 func buildResponse(address solana.Address, result solana.QueryResult, engine *events.Engine) (walletResponse, error) {
 	response := walletResponse{
 		Address:      address.String(),
@@ -356,14 +358,12 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 				Asset:     event.Asset,
 				Amount:    event.Amount,
 				InTotals:  event.InTotals,
-				Price:     noPrice(derived.BlockTime),
 			})
 		}
 		if derived.Fee != nil {
 			item.Fee = &feeResponse{
 				PaidByOwner: true,
 				Amount:      derived.Fee.Amount,
-				Price:       noPrice(derived.BlockTime),
 			}
 		}
 		response.Transactions = append(response.Transactions, item)

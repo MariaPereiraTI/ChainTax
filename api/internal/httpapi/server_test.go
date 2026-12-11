@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"chaintax/api/internal/events"
+	"chaintax/api/internal/prices"
 	"chaintax/api/internal/solana"
 )
 
@@ -77,6 +78,7 @@ func newTestServer(t *testing.T, reader Reader, customize ...func(*Config)) http
 		Engine:             events.NewEngine(),
 		Logger:             slog.New(slog.NewTextHandler(io.Discard, nil)),
 		RateLimitPerMinute: 0,
+		Prices:             keylessPrices(t),
 	}
 	for _, apply := range customize {
 		apply(&config)
@@ -86,6 +88,21 @@ func newTestServer(t *testing.T, reader Reader, customize ...func(*Config)) http
 		t.Fatalf("new server: %v", err)
 	}
 	return server.Handler()
+}
+
+type discardStore struct{}
+
+func (discardStore) Put(context.Context, string, []byte) error { return nil }
+
+// keylessPrices is the real price service without a key: it never leaves the
+// process and answers source_unavailable.
+func keylessPrices(t *testing.T) Pricer {
+	t.Helper()
+	service, err := prices.New(prices.Config{Store: discardStore{}})
+	if err != nil {
+		t.Fatalf("new price service: %v", err)
+	}
+	return service
 }
 
 func paymentQuery(t *testing.T, owner string) solana.QueryResult {
@@ -445,13 +462,13 @@ func TestPriceIsAlwaysPresent(t *testing.T) {
 	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
 	payload := decodeResponse(t, recorder)
 	tx := payload.Transactions[0]
-	if tx.Events[0].Price.ProofLevel != proofLevelNoPrice {
+	if tx.Events[0].Price.ProofLevel != prices.ProofNone {
 		t.Fatalf("price = %+v", tx.Events[0].Price)
 	}
-	if tx.Events[0].Price.Reason == nil || *tx.Events[0].Price.Reason != reasonSourceUnavailable {
+	if tx.Events[0].Price.Reason == nil || *tx.Events[0].Price.Reason != string(prices.ReasonSourceUnavailable) {
 		t.Fatalf("reason = %v", tx.Events[0].Price.Reason)
 	}
-	if tx.Fee == nil || tx.Fee.Price.ProofLevel != proofLevelNoPrice {
+	if tx.Fee == nil || tx.Fee.Price.ProofLevel != prices.ProofNone {
 		t.Fatalf("fee price = %+v", tx.Fee)
 	}
 }
@@ -462,8 +479,8 @@ func TestPriceWithoutBlockTimeSaysWhy(t *testing.T) {
 	result.Transactions[0].Transaction.BlockTime = nil
 	handler := newTestServer(t, &fakeReader{result: result})
 	payload := decodeResponse(t, get(t, handler, "/v1/wallets/"+testOwner+"/events"))
-	if got := *payload.Transactions[0].Events[0].Price.Reason; got != reasonMissingBlockTime {
-		t.Fatalf("reason = %q, want %q", got, reasonMissingBlockTime)
+	if got := *payload.Transactions[0].Events[0].Price.Reason; got != string(prices.ReasonMissingBlockTime) {
+		t.Fatalf("reason = %q, want %q", got, string(prices.ReasonMissingBlockTime))
 	}
 	if payload.Page.From != nil || payload.Page.To != nil {
 		t.Fatalf("page = %+v, want null bounds", payload.Page)
@@ -802,5 +819,8 @@ func TestNewRejectsMissingDependencies(t *testing.T) {
 	}
 	if _, err := New(Config{Reader: &fakeReader{}}); err == nil {
 		t.Fatal("expected error without engine")
+	}
+	if _, err := New(Config{Reader: &fakeReader{}, Engine: events.NewEngine()}); err == nil {
+		t.Fatal("expected error without prices")
 	}
 }

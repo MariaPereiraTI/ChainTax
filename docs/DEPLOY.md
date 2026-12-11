@@ -27,7 +27,7 @@ deles aparece numa consulta válida.
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado (`X-Forwarded-For`, `X-Real-IP`) que o host documenta. Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
-| `COINGECKO_API_KEY` | não | — | Reservada para a #035. Nunca logada nem versionada. |
+| `COINGECKO_API_KEY` | para ter preço | — | Chave Pro da CoinGecko. Sem ela todo ativo suportado sai `source_unavailable`. Segredo: nunca logada nem versionada. |
 
 O host deve **sobrescrever** o header encaminhado ou **anexar** o IP real ao fim. A API usa o último valor, então um primeiro valor forjado pelo cliente não abre uma nova cota. Não configure `CHAINTAX_TRUSTED_PROXY_HEADER` se o host apenas repassa o header do cliente sem escrevê-lo.
 
@@ -39,6 +39,7 @@ Na raiz do repositório:
 docker build -t chaintax-api:local .
 docker run --rm -p 8080:8080 \
   -e CHAINTAX_SOLANA_RPC_URL \
+  -e COINGECKO_API_KEY \
   -v chaintax-raw:/var/lib/chaintax/raw \
   chaintax-api:local
 ```
