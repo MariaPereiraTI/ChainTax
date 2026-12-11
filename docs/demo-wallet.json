@@ -1,0 +1,6 @@
+{
+  "name": "ChainTax demo wallet",
+  "network": "mainnet-beta",
+  "address": "3jpeiA5Lws9cmnUeTh9DnuHomBk8KGdAtqL1sdQ6oBb3",
+  "note": "Public address only. Read-only: ChainTax never needs the private key. The wallet has no history until someone funds it and makes the demo transactions."
+}
