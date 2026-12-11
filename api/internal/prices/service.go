@@ -67,9 +67,11 @@ type Service struct {
 
 // fetch is one request in flight, shared by everyone asking for its candle.
 type fetch struct {
-	done   chan struct{}
-	candle candle
-	reason Reason
+	done chan struct{}
+	// waiters counts the callers still waiting; it is guarded by Service.mu.
+	waiters int
+	candle  candle
+	reason  Reason
 }
 
 // New validates its dependencies and fills defaults.
@@ -133,16 +135,20 @@ func (s *Service) candle(ctx context.Context, key candleKey) (candle, Reason) {
 	if !ok {
 		inFlight = &fetch{done: make(chan struct{})}
 		s.pending[key] = inFlight
-		// The request outlives a caller that gives up, so it still fills the
-		// cache for the others.
+		// A request already sent outlives a caller that gives up, so it
+		// still fills the cache for the others.
 		go s.run(context.WithoutCancel(ctx), key, inFlight)
 	}
+	inFlight.waiters++
 	s.mu.Unlock()
 
 	select {
 	case <-inFlight.done:
 		return inFlight.candle, inFlight.reason
 	case <-ctx.Done():
+		s.mu.Lock()
+		inFlight.waiters--
+		s.mu.Unlock()
 		return candle{}, ReasonSourceUnavailable
 	}
 }
@@ -151,6 +157,9 @@ func (s *Service) run(ctx context.Context, key candleKey, inFlight *fetch) {
 	// Time spent waiting for a slot does not count against the request.
 	s.slots <- struct{}{}
 	defer func() { <-s.slots }()
+	if s.abandoned(key, inFlight) {
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	inFlight.candle, inFlight.reason = s.load(ctx, key)
@@ -165,6 +174,20 @@ func (s *Service) run(ctx context.Context, key candleKey, inFlight *fetch) {
 	}
 	delete(s.pending, key)
 	close(inFlight.done)
+}
+
+// abandoned drops a request that reached its turn with nobody left waiting, so
+// a slow source cannot leave a backlog ahead of new callers.
+func (s *Service) abandoned(key candleKey, inFlight *fetch) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if inFlight.waiters > 0 {
+		return false
+	}
+	inFlight.reason = ReasonSourceUnavailable
+	delete(s.pending, key)
+	close(inFlight.done)
+	return true
 }
 
 // load asks CoinGecko, stores the response and only then reads it.

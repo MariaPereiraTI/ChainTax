@@ -413,6 +413,105 @@ func TestPriceLimitsRequestsInFlight(t *testing.T) {
 	}
 }
 
+// waitFor polls a condition that another goroutine will make true.
+func waitFor(t *testing.T, what string, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) pending() int {
+	h.service.mu.Lock()
+	defer h.service.mu.Unlock()
+	return len(h.service.pending)
+}
+
+// blockedHarness serves empty responses only after release is called.
+func blockedHarness(t *testing.T) (*harness, func()) {
+	t.Helper()
+	blocked := make(chan struct{})
+	release := sync.OnceFunc(func() { close(blocked) })
+	h := newHarness(t, func(w http.ResponseWriter, _ *http.Request) {
+		<-blocked
+		_, _ = w.Write([]byte("[]"))
+	})
+	t.Cleanup(release)
+	return h, release
+}
+
+// priceHoursBack asks, in the background, for one candle per hour.
+func (h *harness) priceHoursBack(ctx context.Context, done *sync.WaitGroup, from, count int) {
+	for i := from; i < from+count; i++ {
+		done.Add(1)
+		go func() {
+			defer done.Done()
+			at := tradeTime.Add(-time.Duration(i) * time.Hour)
+			h.service.Price(ctx, nil, &at)
+		}()
+	}
+}
+
+func TestPriceDropsQueuedRequestsNobodyWaitsFor(t *testing.T) {
+	h, release := blockedHarness(t)
+	ctx, giveUp := context.WithCancel(context.Background())
+	defer giveUp()
+
+	var callers sync.WaitGroup
+	h.priceHoursBack(ctx, &callers, 0, 3*maxConcurrentRequests)
+	waitFor(t, "a full queue", func() bool {
+		return h.pending() == 3*maxConcurrentRequests && h.calls.Load() == maxConcurrentRequests
+	})
+	giveUp()
+	callers.Wait()
+	release()
+	waitFor(t, "the queue to empty", func() bool { return h.pending() == 0 })
+
+	if got := h.calls.Load(); got != maxConcurrentRequests {
+		t.Fatalf("calls = %d, only the %d already started should reach the source", got, maxConcurrentRequests)
+	}
+
+	// A dropped hour is asked for again when somebody wants it.
+	for i := range 3 * maxConcurrentRequests {
+		at := tradeTime.Add(-time.Duration(i) * time.Hour)
+		requireReason(t, h.service.Price(context.Background(), nil, &at), ReasonNoData)
+	}
+}
+
+func TestPriceKeepsAQueuedRequestSomeoneStillWaitsFor(t *testing.T) {
+	h, release := blockedHarness(t)
+	var blockers sync.WaitGroup
+	h.priceHoursBack(context.Background(), &blockers, 1, maxConcurrentRequests)
+	waitFor(t, "every slot to be taken", func() bool { return h.calls.Load() == maxConcurrentRequests })
+
+	ctx, giveUp := context.WithCancel(context.Background())
+	defer giveUp()
+	left, stayed := make(chan Claim, 1), make(chan Claim, 1)
+	at := tradeTime
+	key := keyAt(nativeCoinID, at)
+	go func() { left <- h.service.Price(ctx, nil, &at) }()
+	go func() { stayed <- h.service.Price(context.Background(), nil, &at) }()
+	waitFor(t, "both callers to queue", func() bool {
+		h.service.mu.Lock()
+		defer h.service.mu.Unlock()
+		queued := h.service.pending[key]
+		return queued != nil && queued.waiters == 2
+	})
+	giveUp()
+	requireReason(t, <-left, ReasonSourceUnavailable)
+	release()
+
+	requireReason(t, <-stayed, ReasonNoData)
+	blockers.Wait()
+	if got := h.calls.Load(); got != maxConcurrentRequests+1 {
+		t.Fatalf("calls = %d, the queued request must still run", got)
+	}
+}
+
 func TestPriceStopsWaitingWhenTheCallerGivesUp(t *testing.T) {
 	release := make(chan struct{})
 	h := newHarness(t, func(http.ResponseWriter, *http.Request) { <-release })
