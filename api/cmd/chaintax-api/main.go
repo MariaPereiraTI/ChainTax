@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -96,9 +97,14 @@ func run(logger *slog.Logger) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Open the port before saying so: a host reads the log to learn the service is up.
+	listener, err := net.Listen("tcp", address)
+	if err != nil {
+		return err
+	}
 	serveErr := make(chan error, 1)
 	go func() {
-		serveErr <- server.ListenAndServe()
+		serveErr <- server.Serve(listener)
 	}()
 	logger.Info("chaintax-api listening", "address", address)
 
