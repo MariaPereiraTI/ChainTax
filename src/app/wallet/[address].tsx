@@ -9,7 +9,7 @@ import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
 import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
 import { Text } from '@/components/text';
-import { CoverageNote, LoadMoreFooter, TimelineSectionHeader } from '@/components/timeline-parts';
+import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } from '@/components/timeline-parts';
 import { LedgerEntry } from '@/components/ledger-entry';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
 import { shortenAddress } from '@/lib/format';
@@ -72,6 +72,7 @@ function WalletTimeline({ address }: { address: string }) {
           <>
             {useSampleData ? <SampleDataBanner /> : null}
             <CoverageNote coverage={state.coverage} />
+            <UnreadableNote count={state.coverage.unreadableCount} />
           </>
         }
         ListEmptyComponent={
