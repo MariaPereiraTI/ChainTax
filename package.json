@@ -50,7 +50,8 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run api:test",
     "api": "cd api && go run ./cmd/chaintax-api",
     "api:test": "node scripts/check-gofmt.mjs && cd api && go vet ./... && go test ./...",
-    "scan:secrets": "cd api && go run ./cmd/scan-secrets"
+    "scan:secrets": "cd api && go run ./cmd/scan-secrets",
+    "smoke:api": "node scripts/smoke-api.mjs"
   },
   "private": true,
   "engines": {

@@ -242,3 +242,87 @@ func TestPricesOfOnePageAreAskedTogether(t *testing.T) {
 		t.Fatalf("event = %v, fee = %v", event, fee)
 	}
 }
+
+// testMint is a well formed mint that CoinGecko does not list.
+const testMint = "HrXVHg2C2ckdaKtVL9N1Ls8BjTi5v9gkV4XhXErcETCH"
+
+func TestPriceFromPoolsCarriesItsBasisAndEveryPoolConsulted(t *testing.T) {
+	parse := func(literal string) *decimal.Decimal {
+		value, err := decimal.Parse(literal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &value
+	}
+	open := time.Date(2026, 12, 10, 14, 0, 0, 0, time.UTC)
+	queried := open.Add(24 * time.Hour)
+	candleParams := func() map[string]string {
+		return map[string]string{"aggregate": "1", "limit": "1", "currency": "usd", "token": "base", "before_timestamp": "1796911200"}
+	}
+	quote := solQuote(t).Quote
+	quote.Endpoint = "/onchain/networks/solana/tokens/" + testMint + "/pools"
+	quote.Params = map[string]string{"page": "1"}
+	quote.Basis = prices.BasisPools
+	quote.Pools = []prices.PoolEvidence{
+		{Address: "PoolOne", Reserve: *parse("42000.5"), Volume: parse("900"), Point: parse("60.2"), Lo: parse("59.69"), Hi: parse("60.53"),
+			Used: true, Endpoint: "/onchain/networks/solana/pools/PoolOne/ohlcv/hour", Params: candleParams(), QueriedAt: queried, RawSHA256: "hash-one"},
+		{Address: "PoolTwo", Reserve: *parse("7000"), Volume: parse("20"), Point: parse("61"), Lo: parse("60"), Hi: parse("62"),
+			Dropped: prices.DroppedLowVolume, Endpoint: "/onchain/networks/solana/pools/PoolTwo/ohlcv/hour", Params: candleParams(), QueriedAt: queried, RawSHA256: "hash-two"},
+		{Address: "PoolThree", Reserve: *parse("6000"),
+			Dropped: prices.DroppedNoCandle, Endpoint: "/onchain/networks/solana/pools/PoolThree/ohlcv/hour", Params: candleParams(), QueriedAt: queried, RawSHA256: "hash-three"},
+	}
+	pricer := pricerFunc(func(context.Context, *string, *time.Time) prices.Claim { return prices.Claim{Quote: quote} })
+	handler := newTestServer(t, &fakeReader{result: tokenQuery(t, testOwner, testMint)}, withPricer(pricer))
+
+	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d", recorder.Code)
+	}
+	event, _ := priceObjects(t, recorder.Body.Bytes())
+
+	if event["basis"] != "pools" || event["proof_level"] != "reference" || event["raw_hash"] != "raw-price-hash" {
+		t.Fatalf("claim = %v", event)
+	}
+	source, _ := event["source"].(map[string]any)
+	if source["endpoint"] != "/onchain/networks/solana/tokens/"+testMint+"/pools" {
+		t.Fatalf("source = %v", source)
+	}
+	pools, _ := event["pools"].([]any)
+	if len(pools) != 3 {
+		t.Fatalf("pools = %v", event["pools"])
+	}
+	first, _ := pools[0].(map[string]any)
+	want := map[string]any{
+		"address": "PoolOne", "reserve_usd": "42000.5", "volume_usd": "900", "point_usd": "60.2", "lo_usd": "59.69", "hi_usd": "60.53",
+		"used": true, "dropped": nil, "raw_hash": "hash-one", "queried_at": "2026-12-11T14:00:00Z",
+		"source": map[string]any{"provider": "coingecko", "endpoint": "/onchain/networks/solana/pools/PoolOne/ohlcv/hour", "params": map[string]any{
+			"aggregate": "1", "limit": "1", "currency": "usd", "token": "base", "before_timestamp": "1796911200"}},
+	}
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("first pool = %v\nwant       %v", first, want)
+	}
+	second, _ := pools[1].(map[string]any)
+	if second["used"] != false || second["dropped"] != "low_volume" {
+		t.Fatalf("second pool = %v", second)
+	}
+	third, _ := pools[2].(map[string]any)
+	if third["dropped"] != "no_candle" || third["volume_usd"] != nil || third["point_usd"] != nil || third["lo_usd"] != nil || third["hi_usd"] != nil {
+		t.Fatalf("a pool without a candle must carry no numbers: %v", third)
+	}
+}
+
+func TestAnAggregatedPriceHasNoBasisAndNoPools(t *testing.T) {
+	pricer := pricerFunc(func(context.Context, *string, *time.Time) prices.Claim { return solQuote(t) })
+	handler := newTestServer(t, &fakeReader{result: paymentQuery(t, testOwner)}, withPricer(pricer))
+
+	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
+	event, fee := priceObjects(t, recorder.Body.Bytes())
+
+	for name, claim := range map[string]map[string]any{"event": event, "fee": fee} {
+		for _, field := range []string{"basis", "pools"} {
+			if _, present := claim[field]; present {
+				t.Fatalf("%s carries %q, which only a price from pools has", name, field)
+			}
+		}
+	}
+}

@@ -63,10 +63,31 @@ func TestNewRPCClientValidation(t *testing.T) {
 		{"not a url", ErrInvalidRPCURL},
 		{"ftp://example.invalid", ErrInvalidRPCURL},
 		{"https://user:secret@example.invalid", ErrInvalidRPCURL},
+		// The URL carries the provider's key, so it never travels in clear text
+		// to another machine.
+		{"http://example.invalid/key-123", ErrInvalidRPCURL},
+		{"http://rpc.example.com:8899", ErrInvalidRPCURL},
+		{"HTTP://rpc.example.com", ErrInvalidRPCURL},
+		{"http://localhost.example.com", ErrInvalidRPCURL},
+		{"http://127.0.0.1.example.com", ErrInvalidRPCURL},
+		{"http://10.0.0.5:8899", ErrInvalidRPCURL},
+		{"http://0.0.0.0:8899", ErrInvalidRPCURL},
+		// Loopback is the same machine, as the local relay and the tests use.
+		{"http://127.0.0.1:8899", nil},
+		{"http://127.9.9.9:8899", nil},
+		{"http://localhost:8899", nil},
+		{"http://[::1]:8899", nil},
+		{"https://rpc.example.com/key-123", nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.url, func(t *testing.T) {
 			_, err := NewRPCClient(RPCClientConfig{URL: secret.New(tc.url)})
+			if tc.want == nil {
+				if err != nil {
+					t.Fatalf("error = %v, want none", err)
+				}
+				return
+			}
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}

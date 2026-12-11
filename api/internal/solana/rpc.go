@@ -10,6 +10,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
@@ -75,6 +76,25 @@ type RPCClient struct {
 	jitter           func() float64
 }
 
+// secureTransport accepts https, and http only for the machine itself. The URL
+// carries the provider's key, so over http it would cross the network in the
+// clear. Loopback is how a local relay or a test server is reached.
+func secureTransport(u *url.URL) bool {
+	switch u.Scheme {
+	case "https":
+		return true
+	case "http":
+		host := strings.ToLower(u.Hostname())
+		if host == "localhost" {
+			return true
+		}
+		address, err := netip.ParseAddr(host)
+		return err == nil && address.IsLoopback()
+	default:
+		return false
+	}
+}
+
 // RPCClientConfig configures NewRPCClient. Zero values use defaults.
 type RPCClientConfig struct {
 	URL        secret.Secret
@@ -91,7 +111,7 @@ func NewRPCClient(cfg RPCClientConfig) (*RPCClient, error) {
 	if err != nil || parsed.Host == "" || parsed.User != nil {
 		return nil, ErrInvalidRPCURL
 	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
+	if !secureTransport(parsed) {
 		return nil, ErrInvalidRPCURL
 	}
 
