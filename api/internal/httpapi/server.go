@@ -337,7 +337,10 @@ type eventResponse struct {
 	Asset     events.Asset `json:"asset"`
 	Amount    string       `json:"amount"`
 	InTotals  bool         `json:"in_totals"`
-	Price     priceClaim   `json:"price"`
+	// ExcludedReason says why an event is out of the totals; null when it
+	// counts.
+	ExcludedReason *string    `json:"excluded_reason"`
+	Price          priceClaim `json:"price"`
 }
 
 type feeResponse struct {
@@ -450,11 +453,12 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		}
 		for _, event := range derived.Events {
 			item.Events = append(item.Events, eventResponse{
-				ID:        event.ID,
-				Direction: event.Direction,
-				Asset:     event.Asset,
-				Amount:    event.Amount,
-				InTotals:  event.InTotals,
+				ID:             event.ID,
+				Direction:      event.Direction,
+				Asset:          event.Asset,
+				Amount:         event.Amount,
+				InTotals:       event.InTotals,
+				ExcludedReason: excludedReason(event),
 			})
 		}
 		if derived.Fee != nil {
@@ -486,4 +490,12 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		response.NextCursor = &cursor
 	}
 	return response, nil
+}
+
+func excludedReason(event events.Event) *string {
+	if event.ExcludedReason == "" {
+		return nil
+	}
+	reason := event.ExcludedReason
+	return &reason
 }

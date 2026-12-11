@@ -129,7 +129,7 @@ Values above are illustrative.
 | `block_time` | time or `null` | Block time. `null` when the RPC does not return it; then every price in the transaction is `no_price` with reason `missing_block_time`. |
 | `succeeded` | boolean | `false` for a failed transaction. A failed transaction still charges its fee, so it appears with `kind: "fee"` and no events. |
 | `kind` | `swap` \| `payment` \| `receipt` \| `fee` \| `unclassified` | Classification of the owner's net flow (see below). |
-| `events` | Event[] | The owner's net movements, excluding the network fee. Empty for `kind: "fee"`. |
+| `events` | Event[] | The owner's net movements, excluding the network fee. Empty for a failed transaction. A `fee` transaction may still list events that stay out of the totals (account rent, SOL wrap). |
 | `fee` | Fee or `null` | The network fee in SOL. `null` when the owner did not pay it. |
 | `raw_hash` | string | SHA-256 (lowercase hex) of the `result` field of the raw `getTransaction` response the events were derived from. |
 
@@ -140,8 +140,23 @@ Values above are illustrative.
 | `swap` | One asset out and one different asset in |
 | `payment` | One asset out, nothing in |
 | `receipt` | One asset in, nothing out |
-| `fee` | Nothing in or out except the network fee |
-| `unclassified` | Anything else (several assets, liquidity, staking, wrap/unwrap of SOL...) |
+| `fee` | Nothing economic in or out except the network fee (account rent and SOL wraps do not count) |
+| `unclassified` | Anything else (several assets, liquidity, staking...) |
+
+**Special cases.** Before classifying, the API takes out of the owner's flow
+what is not an economic event. Those events are listed with `in_totals: false`
+and an `excluded_reason`, and the rest is classified with the table above.
+
+| `excluded_reason` | When | Effect |
+|---|---|---|
+| `account_rent` | The owner opened a token account (SOL out) or closed one (SOL back). Only taken out when the owner's SOL flow covers it; rent paid by someone else is not the owner's. | Opening your account to receive a token is a `receipt`, not a swap of SOL for that token; closing an empty account is a `fee`, not a SOL receipt. |
+| `sol_wrap` | SOL out and the same amount of wrapped SOL in, or the reverse, after rent. | Wrapping or unwrapping is the same SOL changing form: `fee`, never a trade. A partial match is not split. |
+| `liquidity` | Several assets one way and one unknown token the other. | The shape of a pool deposit or withdrawal; `unclassified` until the user confirms it. |
+| `unclassified` | Every event of an `unclassified` transaction with no other reason. | Out of the totals. |
+
+A swap through several hops shows only the first and the last asset: the
+owner's intermediate balances net to zero. A failed transaction is `fee`
+with no events.
 
 **Conservation.** For every asset, the sum of the owner's events plus the fee equals the owner's balance change in the transaction. The API tests this property.
 
@@ -153,7 +168,8 @@ Values above are illustrative.
 | `direction` | `in` \| `out` | Direction from the owner's point of view. |
 | `asset` | Asset | See below. |
 | `amount` | decimal string | **Positive** quantity, with exactly `asset.decimals` fraction digits. The sign is in `direction`. |
-| `in_totals` | boolean | `false` when the transaction is `unclassified`. An event with `in_totals: false`, or with `proof_level: "no_price"`, never enters a USD total. The app does not recompute this rule. |
+| `in_totals` | boolean | `false` when the transaction is `unclassified` or the event is one of the special cases above. An event with `in_totals: false`, or with `proof_level: "no_price"`, never enters a USD total. The app does not recompute this rule. |
+| `excluded_reason` | string or `null` | Why the event is out of the totals: `account_rent`, `sol_wrap`, `liquidity` or `unclassified`. `null` exactly when `in_totals` is `true`. |
 | `price` | PriceClaim | Always present. Missing price is `proof_level: "no_price"`, never an error. |
 
 ### Asset

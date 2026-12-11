@@ -17,6 +17,22 @@ const (
 	KindUnclassified = "unclassified"
 )
 
+// Reasons an event stays out of the USD totals. Every event with InTotals
+// false carries one.
+const (
+	// ExcludedUnclassified marks the events of an unclassified transaction.
+	ExcludedUnclassified = "unclassified"
+	// ExcludedAccountRent marks SOL locked in, or refunded from, a token account
+	// the owner opened or closed: a deposit, not a payment.
+	ExcludedAccountRent = "account_rent"
+	// ExcludedSOLWrap marks SOL turning into wrapped SOL or back: the same
+	// value changing form, not a trade.
+	ExcludedSOLWrap = "sol_wrap"
+	// ExcludedLiquidity marks the shape of a liquidity deposit or withdrawal:
+	// several assets one way and one token the other.
+	ExcludedLiquidity = "liquidity"
+)
+
 // Directions of one event, from the owner's point of view.
 const (
 	DirectionIn  = "in"
@@ -81,7 +97,9 @@ type Event struct {
 	Asset     Asset  `json:"asset"`
 	Amount    string `json:"amount"`
 	InTotals  bool   `json:"in_totals"`
-	flow      Flow
+	// ExcludedReason is empty when InTotals is true.
+	ExcludedReason string `json:"excluded_reason,omitempty"`
+	flow           Flow
 }
 
 // Fee is the network fee the owner paid, in SOL.

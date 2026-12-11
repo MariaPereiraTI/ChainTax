@@ -143,9 +143,10 @@
 - [ ] Sem persistência, servidor ou aparelho; o que a API guarda sobre endereços e por quanto tempo
 - [ ] Registrar em `docs/README.md` e atualizar a seção de privacidade do README
 
-### [ ] #012b — [BACKEND] Casos especiais de eventos
+### [x] #012b — [BACKEND] Casos especiais de eventos
 `priority: high` · dep: #012 · **1,5 dia**
-- [ ] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez
+- [x] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez: fixture sintética para cada um, sem ganho ou perda indevidos (RF-03); `excluded_reason` em [`api-v1.md`](../api-v1.md)
+- Fixtures reais desses casos dependem da carteira da demo (#044)
 
 ### [x] #014 — [BACKEND] Livro-razão com registros encadeados
 `priority: high` · dep: #002 · **2 dias**
