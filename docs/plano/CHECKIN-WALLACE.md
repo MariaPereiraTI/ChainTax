@@ -104,7 +104,7 @@
 - [x] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
 - [x] Informar o período realmente coberto
 - [x] Testes com respostas gravadas, sem rede
-- [ ] `getTokenAccountsByOwner` e eliminação de duplicadas
+- [x] `getTokenAccountsByOwner` e eliminação de duplicadas (cursor com âncora por conta; medição em [`docs/spike-rpc.md`](../spike-rpc.md))
 - [ ] Fixtures reais gravadas da carteira da demo (#044)
 - **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 

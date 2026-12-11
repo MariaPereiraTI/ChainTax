@@ -111,7 +111,8 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
     "to": "2026-12-09T20:01:44Z",
     "history_complete": false,
     "unavailable_count": 0,
-    "failed_decode_count": 0
+    "failed_decode_count": 0,
+    "skipped_token_accounts": 0
   },
   "next_cursor": "4Hq9..."
 }
@@ -221,16 +222,19 @@ A price is **never** invented, never taken from the current price, and USDC or U
 | Field | Type | Description |
 |---|---|---|
 | `page.from`, `page.to` | time or `null` | Oldest and newest `block_time` in this page. `null` when the page is empty. |
-| `page.history_complete` | boolean | `true` when there is no older transaction to read. |
+| `page.history_complete` | boolean | `true` when there is no older transaction to read and every token account of the wallet was read. |
 | `page.unavailable_count` | integer | Transactions in this page whose raw body the RPC did not return (`result: null`). They are not priced and not counted. |
 | `page.failed_decode_count` | integer | Transactions in this page whose raw body could not be decoded. They are not priced and not counted. |
+| `page.skipped_token_accounts` | integer | Token accounts of the wallet whose history was not read, because one query reads at most 16. Above zero, `history_complete` is `false` even on the last page. |
 | `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
 
 A page can hold fewer than `limit` transactions: when the RPC times out or fails partway through, the API returns what it read, with `history_complete: false` and a `next_cursor` that continues from there. It answers `502` only when nothing could be read.
 
 An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
 
-**Known limitation.** The page is built from `getSignaturesForAddress` for the wallet address itself. SPL token account histories are not scanned yet (#011), so a token receipt into a token account that never appears in a wallet-key transaction can be missing, and `history_complete` describes the wallet-key history only.
+**Which history is read.** A token receipt into an existing token account does not name the wallet, so the page merges the wallet's own signatures with those of its open token accounts (Token and Token-2022), newest slot first. A transaction found in several of them appears once. The token accounts are found on the first page and kept in the cursor, which is why it can be long (a few KB).
+
+**Known limitation.** A token account that was already closed is not returned by the RPC, so a transaction that touched only that account is missing. Measurements are in [`spike-rpc.md`](spike-rpc.md).
 
 **Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
 

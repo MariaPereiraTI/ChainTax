@@ -187,14 +187,15 @@ Nenhum número é inventado e nenhum valor sem preço entra em total de USD.
 
 ### 6.3 Reader
 
-1. `getSignaturesForAddress` com `limit = pedido + 1`, `before = cursor`, `commitment = confirmed`. O `+1` detecta se há mais histórico.
-2. Remove assinaturas duplicadas preservando a ordem.
-3. Busca cada transação com 4 workers, `encoding = jsonParsed` e `maxSupportedTransactionVersion = 1` (transações versão 1 falham com `-32015` se o parâmetro for 0).
-4. Antes de decodificar, calcula o SHA-256 do `result` e grava os bytes brutos no store.
-5. `result: null` marca a transação como indisponível, sem falhar a página.
-6. Falha de decodificação é contada (`failed_decode_count`) e não aborta a consulta.
-7. Falha de transporte/RPC aborta, exceto quando o tempo da consulta estourou.
-8. No estouro de tempo, devolve o **prefixo contíguo** já buscado, marca `truncated` e permite `next_cursor`.
+1. Na primeira página, `getTokenAccountsByOwner` (Token e Token-2022) lista as contas de token da carteira, até 16; as demais são contadas em `skipped_token_accounts`. As páginas seguintes usam as contas guardadas no cursor.
+2. `getSignaturesForAddress` em cada origem (carteira e contas de token) com `limit = pedido + 1`, `before` = âncora daquela origem, `commitment = confirmed`. O `+1` detecta se há mais histórico.
+3. Junta as origens do slot mais novo para o mais antigo, mantendo a ordem do RPC dentro de cada uma, e devolve cada assinatura uma vez. O cursor guarda a âncora de cada origem, o slot da fronteira e as assinaturas já devolvidas nesse slot.
+4. Busca cada transação com 4 workers, `encoding = jsonParsed` e `maxSupportedTransactionVersion = 1` (transações versão 1 falham com `-32015` se o parâmetro for 0).
+5. Antes de decodificar, calcula o SHA-256 do `result` e grava os bytes brutos no store.
+6. `result: null` marca a transação como indisponível, sem falhar a página.
+7. Falha de decodificação é contada (`failed_decode_count`) e não aborta a consulta.
+8. Falha de transporte/RPC aborta, exceto quando o tempo da consulta estourou.
+9. No estouro de tempo, devolve o **prefixo contíguo** já buscado, marca `truncated` e permite `next_cursor`.
 
 **Cobertura (`Coverage`):** período mais antigo/novo, total buscado, indisponíveis, falhas de decodificação e truncamento.
 
@@ -204,7 +205,7 @@ Nenhum número é inventado e nenhum valor sem preço entra em total de USD.
 
 **Itens abertos:**
 
-- `getTokenAccountsByOwner` para incluir recebimentos em contas de token e deduplicar. Exige cursor com **uma âncora por origem** (dono + cada token account); é um redesenho do cursor, não um ajuste local. Depende do spike de RPC e da carteira da demo (#044).
+- Contas de token já fechadas não voltam no RPC: o que passou só por elas fica fora (limitação no contrato). O `getTokenAccountsByOwner` com cursor por origem está feito; medição em [`docs/spike-rpc.md`](../spike-rpc.md).
 - Fixtures reais gravadas da carteira da demo (hoje só sintéticas).
 
 **Commits:** `6721124`, `639771d`, `0c1d27b`, `5ef5ed9`, `a50c5a3`, `e4bfd88`, `292b876`, `62260bb`.
@@ -328,7 +329,6 @@ npm run check                 # lint + typecheck + 42 testes Jest + api:test
 
 | Item | Dono | Depende de | Próximo passo |
 |---|---|---|---|
-| #011 `getTokenAccountsByOwner` + dedupe | Wallace | spike de RPC + #044 | Desenhar cursor com âncora por conta e implementar com fixtures sintéticas |
 | #011 fixtures reais da demo | Wallace | #044 | Gravar respostas da carteira escolhida em `testdata/` |
 | Retenção do raw store (#8) | Time | decisão de produto | Definir TTL/tamanho e registrar em `docs/README.md` |
 | #018 publicar | Wallace | host/segredos | Escolher host, subir imagem, HTTPS, testar no celular |
@@ -339,9 +339,8 @@ npm run check                 # lint + typecheck + 42 testes Jest + api:test
 
 **Decisões que precisam de resposta:**
 
-1. O cursor por origem para token accounts entra agora ou depois da entrega?
-2. Qual a política de retenção do raw store?
-3. Qual host para a #018 (e quem cadastra os segredos)?
+1. Qual a política de retenção do raw store?
+2. Qual host para a #018 (e quem cadastra os segredos)?
 
 ---
 

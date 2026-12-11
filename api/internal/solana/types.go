@@ -104,11 +104,15 @@ type Coverage struct {
 	UnavailableCount  int        `json:"unavailable_count"`
 	FailedDecodeCount int        `json:"failed_decode_count"`
 	Truncated         bool       `json:"truncated"`
+	// SkippedTokenAccounts counts token accounts above
+	// MaxTokenAccountsPerQuery whose history was not read.
+	SkippedTokenAccounts int `json:"skipped_token_accounts"`
 }
 
-// QueryResult is an ordered wallet query.
+// QueryResult is an ordered wallet query. Next is nil on the last page.
 type QueryResult struct {
 	Address      Address
 	Transactions []TransactionRecord
 	Coverage     Coverage
+	Next         *Cursor
 }
