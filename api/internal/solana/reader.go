@@ -172,15 +172,16 @@ type QueryOptions struct {
 // cursor is a single signature, so reordering same-slot transactions would
 // make the next page repeat or skip entries.
 //
-// When the query budget runs out after some transactions were fetched, Query
-// returns that prefix with Coverage.Truncated set instead of failing the whole
-// page, so the caller still answers with a usable cursor.
+// When the query budget runs out or the RPC fails after some transactions were
+// fetched, Query returns that prefix with Coverage.Truncated set instead of
+// failing the whole page, so the caller still answers with a usable cursor.
 func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) (QueryResult, error) {
 	limit := opts.Limit
 	if limit <= 0 || limit > MaxTransactionsPerQuery {
 		limit = MaxTransactionsPerQuery
 	}
 
+	caller := ctx
 	ctx, cancel := context.WithTimeout(ctx, r.queryTimeout)
 	defer cancel()
 
@@ -197,8 +198,8 @@ func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) 
 	records, failed, done, err := r.fetchAll(ctx, infos)
 	if err != nil {
 		// A cancellation belongs to the caller: never turn it into a partial
-		// page. A budget deadline is ours, so keep what was fetched.
-		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		// page. Our own deadline and RPC failures keep what was fetched.
+		if caller.Err() != nil {
 			return QueryResult{}, err
 		}
 		truncated = true

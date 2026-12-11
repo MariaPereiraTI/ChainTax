@@ -210,6 +210,8 @@ A price is **never** invented, never taken from the current price, and USDC or U
 | `page.failed_decode_count` | integer | Transactions in this page whose raw body could not be decoded. They are not priced and not counted. |
 | `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
 
+A page can hold fewer than `limit` transactions: when the RPC times out or fails partway through, the API returns what it read, with `history_complete: false` and a `next_cursor` that continues from there. It answers `502` only when nothing could be read.
+
 An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
 
 **Known limitation.** The page is built from `getSignaturesForAddress` for the wallet address itself. SPL token account histories are not scanned yet (#011), so a token receipt into a token account that never appears in a wallet-key transaction can be missing, and `history_complete` describes the wallet-key history only.

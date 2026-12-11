@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -507,6 +508,63 @@ func TestQueryReturnsPartialPageOnDeadline(t *testing.T) {
 	}
 	if len(result.Transactions) != 1 || result.Transactions[0].Signature != "sig1" {
 		t.Fatalf("transactions = %+v, want only sig1", result.Transactions)
+	}
+}
+
+func TestQueryReturnsPartialPageOnUpstreamError(t *testing.T) {
+	cases := []struct {
+		name    string
+		failing string
+		want    []string
+	}{
+		{name: "failure after the first transaction keeps the prefix", failing: "sig2", want: []string{"sig1"}},
+		{name: "failure on the first transaction fails the page", failing: "sig1", want: nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := newTestReaderConfig(t, func(w http.ResponseWriter, r *http.Request) {
+				request := decodeRequest(t, r)
+				switch request.Method {
+				case "getSignaturesForAddress":
+					blockTime := int64(100)
+					writeRawResult(t, w, signatureList(t, []SignatureInfo{
+						{Signature: "sig1", Slot: 3, BlockTime: &blockTime},
+						{Signature: "sig2", Slot: 2, BlockTime: &blockTime},
+						{Signature: "sig3", Slot: 1, BlockTime: &blockTime},
+					}))
+				case "getTransaction":
+					if decodeParams[string](t, request, 0) == tc.failing {
+						// No Retry-After: the client gives up before the page budget.
+						w.WriteHeader(http.StatusTooManyRequests)
+						return
+					}
+					writeRawResult(t, w, txResult(3, "100"))
+				default:
+					t.Errorf("unexpected method %q", request.Method)
+				}
+			}, 10*time.Second, 1)
+
+			result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 3})
+			if tc.want == nil {
+				if err == nil {
+					t.Fatalf("an empty prefix must fail, got %+v", result.Transactions)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("partial page should not fail: %v", err)
+			}
+			if !result.Coverage.Truncated {
+				t.Fatal("a partial page must report the older history as unread")
+			}
+			var got []string
+			for _, record := range result.Transactions {
+				got = append(got, record.Signature)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("signatures = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
