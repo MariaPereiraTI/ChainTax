@@ -49,11 +49,11 @@ function DateColumn({ blockTime }: { blockTime: string | null }) {
     <View className="w-11 items-start pt-0.5">
       {date ? (
         <>
-          <Text className="font-plex-semibold text-xl leading-6 text-paper">{date.day}</Text>
+          <Text className="font-plex-semibold text-lg leading-6 text-muted">{date.day}</Text>
           <Text className="text-xs text-faint">{date.month}</Text>
         </>
       ) : (
-        <Text className="font-plex-semibold text-xl leading-6 text-faint">–</Text>
+        <Text className="font-plex-semibold text-lg leading-6 text-faint">–</Text>
       )}
     </View>
   );
