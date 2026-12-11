@@ -71,13 +71,15 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ## Entrega 14/12
 
-### [ ] #032 — [FRONT] Linha do tempo mensal com selos 🟢
+### [ ] #032 — [FRONT] Linha do tempo mensal com selos 🟡
 `priority: critical` · `dias: 11–12/12` · dep: #013 (Wallace), #035 (Santozz-x) · **1 dia**
-- [ ] Eventos agrupados por mês: tipo, ativo, quantidade, valor em USD e selo; Sem preço mostra o motivo
-- [ ] Eventos "não classificados" separados e fora de qualquer total
-- [ ] Período coberto pela leitura (o RPC pode não ter histórico antigo)
-- [ ] Carregar as páginas seguintes pelo `next_cursor`
-- [ ] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
+- [x] Eventos agrupados por mês (no fuso do celular, datas em inglês como o resto da interface): tipo, ativo, quantidade, valor em USD e selo; Sem preço mostra o motivo. Transações sem horário ficam em "Unknown date"
+- [x] Eventos "não classificados" numa seção própria, no fim, fora de qualquer total
+- [x] Período coberto pela leitura no topo da lista
+- [x] Carregar as páginas seguintes pelo `next_cursor`, sem duplicar, com "Try again" e respeitando o `Retry-After`
+- [x] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
+- [x] Validado no celular com os dados de exemplo (duas páginas) em 11/12
+- [ ] Testar com a API real e a carteira da demo: depende do PR #5 (Wallace) e da #044
 - **Critério de aceite:** a carteira da demo aparece inteira e sem travar o celular
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
