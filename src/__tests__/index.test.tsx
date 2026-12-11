@@ -93,3 +93,11 @@ describe('example wallet', () => {
     });
   });
 });
+
+test('shows an example of the timeline and says it is not real data', async () => {
+  await render(<AddressEntryScreen />);
+
+  expect(screen.getByText('What you will see')).toBeOnTheScreen();
+  expect(screen.getByText(/This is an example, not real data/)).toBeOnTheScreen();
+  expect(screen.getByText('Swap')).toBeOnTheScreen();
+});
