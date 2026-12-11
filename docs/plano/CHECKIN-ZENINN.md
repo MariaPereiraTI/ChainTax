@@ -14,7 +14,7 @@
 
 - [x] **Passar a chave da CoinGecko a Santozz-x e a Wallace por canal privado** (entregue em 11/12) (nunca por issue, PR ou chat público). Cada um guarda a chave só no `.env` local; Wallace também a coloca nas variáveis de ambiente do host (#018).
 - [x] ~~Revisar o PR #3 de Wallace~~: a revisão passou para Santozz-x em 11/12.
-- [ ] **Decidir a trilha e a plataforma.** O listing da Consumer Apps manda app Android nativo para a Seeker Mobile Apps. Perguntar aos organizadores se um app React Native conta como nativo; na dúvida, entregar a versão web (#041).
+- [x] ~~Decidir a trilha e a plataforma.~~ Decidido em 11/12 por Zeninn: o app React Native vale como nativo, então a entrega é o app Android (sem versão web). A #041 deixa de valer.
 
 ## Padrões obrigatórios
 
@@ -97,7 +97,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
-### [ ] #041 — [FRONT] Versão web publicada *(só se a decisão for web)*
+### ~~#041 — [FRONT] Versão web publicada~~ *(cancelada em 11/12: a decisão foi entregar o app React Native)*
 `priority: critical` · `dia: 12/12` · dep: #030, #018 (Wallace) · **0,5 dia**
 - [ ] Gerar e publicar a versão web do app (o `expo export` para web já funciona; revisar `web.output` no `app.json`)
 - [ ] CORS na API liberando só a origem da versão web (combinar com Wallace)
