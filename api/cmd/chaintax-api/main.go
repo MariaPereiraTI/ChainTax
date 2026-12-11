@@ -62,7 +62,7 @@ func run(logger *slog.Logger) error {
 	}
 
 	coinGeckoKey := prices.KeyFromEnv()
-	if coinGeckoKey == "" {
+	if coinGeckoKey.IsZero() {
 		logger.Warn(prices.EnvAPIKey + " is not set: every supported asset will have no price")
 	}
 	priceService, err := prices.New(prices.Config{APIKey: coinGeckoKey, Store: store, Logger: logger})

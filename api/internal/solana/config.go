@@ -1,6 +1,7 @@
 package solana
 
 import (
+	"chaintax/api/internal/secret"
 	"fmt"
 	"os"
 	"strings"
@@ -16,7 +17,7 @@ const (
 
 // Config is the runtime configuration loaded from the environment.
 type Config struct {
-	RPCURL string
+	RPCURL secret.Secret
 }
 
 // ConfigFromEnv reads the Solana variables. The URL value is never logged.
@@ -29,5 +30,5 @@ func ConfigFromEnv() (Config, error) {
 	if rpcURL == "" {
 		return Config{}, fmt.Errorf("%s or %s is required", EnvRPCURL, EnvRPCURLAlias)
 	}
-	return Config{RPCURL: rpcURL}, nil
+	return Config{RPCURL: secret.New(rpcURL)}, nil
 }
