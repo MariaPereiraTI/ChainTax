@@ -1,16 +1,18 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { FlatList, Text } from 'react-native';
+import { SectionList } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
-import type { WalletEventsResponse } from '@/api/types';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
-import { TransactionCard } from '@/components/transaction-card';
-import { useWalletEvents } from '@/hooks/use-wallet-events';
-import { formatLocalDateTime, shortenAddress } from '@/lib/format';
+import { Text } from '@/components/text';
+import { CoverageNote, LoadMoreFooter, TimelineSectionHeader } from '@/components/timeline-parts';
+import { LedgerEntry } from '@/components/ledger-entry';
+import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
+import { shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
+import { groupTimeline } from '@/lib/timeline';
 
 export default function WalletTimelineScreen() {
   const { address = '' } = useLocalSearchParams<{ address: string }>();
@@ -30,7 +32,7 @@ export default function WalletTimelineScreen() {
 }
 
 function WalletTimeline({ address }: { address: string }) {
-  const { state, reload } = useWalletEvents(address);
+  const { state, loadMore, reload } = useWalletTimeline(address);
   const { useSampleData } = readApiConfig();
 
   if (state.status === 'loading') {
@@ -47,34 +49,46 @@ function WalletTimeline({ address }: { address: string }) {
     );
   }
 
-  const { data } = state;
+  const hasMore = state.nextCursor !== null;
+  // Older pages load on scroll only when nothing is pending; after an error the user retries.
+  const loadMoreOnScroll = () => {
+    if (state.loadMore.status === 'idle') {
+      loadMore();
+    }
+  };
+
   return (
-    <FlatList
-      data={data.transactions}
+    <SectionList
+      sections={groupTimeline(state.transactions)}
       keyExtractor={(transaction) => transaction.signature}
-      renderItem={({ item }) => <TransactionCard transaction={item} />}
-      ListHeaderComponent={useSampleData ? <SampleDataBanner /> : undefined}
+      renderItem={({ item }) => <LedgerEntry transaction={item} />}
+      renderSectionHeader={({ section }) => <TimelineSectionHeader section={section} />}
+      stickySectionHeadersEnabled
+      ListHeaderComponent={
+        <>
+          {useSampleData ? <SampleDataBanner /> : null}
+          <CoverageNote coverage={state.coverage} />
+        </>
+      }
       ListEmptyComponent={
         <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
       }
-      ListFooterComponent={<TimelineFooter data={data} />}
-      contentContainerClassName="py-2"
+      ListFooterComponent={
+        <>
+          <LoadMoreFooter state={state.loadMore} hasMore={hasMore} onLoadMore={loadMore} />
+          {!hasMore && state.coverage.historyComplete && state.transactions.length > 0 ? (
+            <Text className="px-6 pt-4 text-center text-xs text-faint">
+              No older transactions.
+            </Text>
+          ) : null}
+          <CoinGeckoAttribution />
+        </>
+      }
+      onEndReached={hasMore ? loadMoreOnScroll : undefined}
+      onEndReachedThreshold={0.5}
+      contentContainerClassName="pb-2"
+      contentInsetAdjustmentBehavior="automatic"
+      className="bg-ink"
     />
-  );
-}
-
-function TimelineFooter({ data }: { data: WalletEventsResponse }) {
-  const { from, history_complete: historyComplete } = data.page;
-  const coverage = historyComplete
-    ? 'This is the full history available from the network.'
-    : from
-      ? `Showing transactions since ${formatLocalDateTime(from)}. Older history is not loaded yet.`
-      : null;
-
-  return (
-    <>
-      {coverage ? <Text className="px-6 pt-3 text-center text-xs text-slate-500">{coverage}</Text> : null}
-      <CoinGeckoAttribution />
-    </>
   );
 }

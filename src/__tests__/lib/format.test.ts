@@ -1,4 +1,13 @@
-import { formatTokenAmount, formatUsd, shortenAddress } from '@/lib/format';
+import {
+  displayLocalDateTime,
+  displayTokenAmount,
+  displayUsd,
+  formatLocalDateTime,
+  formatTokenAmount,
+  formatUsd,
+  shortenAddress,
+  UNAVAILABLE_TEXT,
+} from '@/lib/format';
 
 describe('formatUsd', () => {
   it.each([
@@ -25,6 +34,8 @@ describe('formatTokenAmount', () => {
     ['9000000.00000', '9,000,000'],
     ['0.000005000', '0.000005'],
     ['42', '42'],
+    ['-0.000', '0'],
+    ['-2.50', '-2.5'],
   ])('formats %s as %s', (input, expected) => {
     expect(formatTokenAmount(input)).toBe(expected);
   });
@@ -37,5 +48,36 @@ describe('shortenAddress', () => {
 
   it('returns short values unchanged', () => {
     expect(shortenAddress('abc')).toBe('abc');
+  });
+});
+
+describe('formatLocalDateTime', () => {
+  it('rejects a time that cannot be parsed', () => {
+    expect(() => formatLocalDateTime('yesterday')).toThrow('not a valid time');
+  });
+});
+
+describe('display formatters', () => {
+  it('format valid values like the strict formatters', () => {
+    expect(displayUsd('213.150000')).toBe('$213.15');
+    expect(displayTokenAmount('1.500000000')).toBe('1.5');
+    expect(displayLocalDateTime('2026-11-03T14:22:05Z')).toBe(formatLocalDateTime('2026-11-03T14:22:05Z'));
+  });
+
+  it.each([['1e3'], [''], [' 12.5'], ['12,5'], ['NaN']])(
+    'show %p as unavailable instead of throwing',
+    (input) => {
+      expect(displayUsd(input)).toBe(UNAVAILABLE_TEXT);
+      expect(displayTokenAmount(input)).toBe(UNAVAILABLE_TEXT);
+    },
+  );
+
+  it.each([[null], [undefined], [12.5]])('show %p as unavailable', (input) => {
+    expect(displayUsd(input)).toBe(UNAVAILABLE_TEXT);
+    expect(displayLocalDateTime(input)).toBe(UNAVAILABLE_TEXT);
+  });
+
+  it('shows an invalid time as unavailable', () => {
+    expect(displayLocalDateTime('not-a-time')).toBe(UNAVAILABLE_TEXT);
   });
 });

@@ -1,9 +1,11 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 
+import { Text } from '@/components/text';
 import { type AddressValidationError, validateSolanaAddress } from '@/lib/solana-address';
+import { colors } from '@/theme/colors';
 
 const VALIDATION_MESSAGE: Record<AddressValidationError, string> = {
   empty: 'Paste a Solana wallet address.',
@@ -37,48 +39,51 @@ export default function AddressEntryScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 justify-center bg-slate-950 px-6">
-      <Text className="text-4xl font-bold text-white">ChainTax</Text>
-      <Text className="mt-2 text-base text-slate-400">
-        A proof-carrying ledger for Solana wallets, in US dollars.
+      className="flex-1 justify-center bg-ink px-6">
+      <Text accessibilityRole="header" className="font-plex-semibold text-4xl text-paper">
+        ChainTax
+      </Text>
+      <Text className="mt-3 text-base leading-6 text-muted">
+        Every transaction of a Solana wallet in US dollars, with the price source behind each value.
       </Text>
 
-      <Text className="mt-10 text-sm font-medium text-slate-300">Wallet address</Text>
-      <View className="mt-2 flex-row items-center gap-2">
+      <Text className="mt-12 font-plex-medium text-sm text-paper">Wallet address</Text>
+      <View className="mt-2 flex-row items-stretch gap-2">
         <TextInput
           accessibilityLabel="Wallet address"
           autoCapitalize="none"
           autoCorrect={false}
-          className="flex-1 rounded-lg border border-slate-700 bg-slate-900 px-3 py-3 font-mono text-sm text-white"
+          className="flex-1 rounded-md border border-rule bg-leaf px-3 py-3 font-plex text-sm text-paper"
           onChangeText={updateInput}
           onSubmitEditing={submit}
           placeholder="Paste a public Solana address"
-          placeholderTextColor="#64748b"
+          placeholderTextColor={colors.faint}
           returnKeyType="go"
+          selectionColor={colors.brass}
           spellCheck={false}
           value={input}
         />
         <Pressable
           accessibilityRole="button"
-          className="rounded-lg border border-slate-700 px-3 py-3 active:bg-slate-800"
+          className="justify-center rounded-md border border-rule px-4 active:bg-leaf"
           onPress={pasteFromClipboard}>
-          <Text className="text-sm font-strong text-sky-400">Paste</Text>
+          <Text className="font-plex-medium text-sm text-brass">Paste</Text>
         </Pressable>
       </View>
       {error ? (
-        <Text accessibilityRole="alert" className="mt-2 text-sm text-rose-400">
+        <Text accessibilityRole="alert" className="mt-2 text-sm text-debit">
           {error}
         </Text>
       ) : null}
 
       <Pressable
         accessibilityRole="button"
-        className="mt-6 items-center rounded-lg bg-sky-500 py-3.5 active:bg-sky-600"
+        className="mt-6 items-center rounded-md bg-brass py-3.5 active:bg-brass-deep"
         onPress={submit}>
-        <Text className="text-base font-strong text-slate-950">View timeline</Text>
+        <Text className="font-plex-semibold text-base text-ink">View timeline</Text>
       </Pressable>
 
-      <Text className="mt-8 text-xs leading-5 text-slate-500">
+      <Text className="mt-10 border-t border-rule pt-4 text-xs leading-5 text-faint">
         ChainTax only reads public blockchain data. It never asks for your private key or seed
         phrase, never signs anything and cannot move your funds.
       </Text>
