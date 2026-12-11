@@ -94,7 +94,7 @@ function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: Expla
   const { price } = event;
 
   return (
-    <Tappable subject={subject} onExplain={onExplain} className="min-h-11 justify-center gap-1 py-1.5">
+    <Tappable subject={subject} onExplain={onExplain} className="min-h-11 justify-center gap-1 py-2">
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
           {subject.title}
@@ -130,7 +130,7 @@ function FeeLine({ fee, onExplain }: { fee: Fee; onExplain?: ExplainHandler }) {
   const value = fee.price.proof_level === 'reference' ? `≈ ${displayUsd(fee.price.value_usd?.point)}` : null;
   const subject = { title: `Network fee ${displayTokenAmount(fee.amount)} SOL`, claim: fee.price };
   return (
-    <Tappable subject={subject} onExplain={onExplain} hitSlop={12} className="flex-row justify-between gap-3 pt-1">
+    <Tappable subject={subject} onExplain={onExplain} hitSlop={12} className="flex-row justify-between gap-3 pt-2">
       <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
         Network fee: {displayTokenAmount(fee.amount)} SOL
       </Text>
@@ -165,10 +165,10 @@ export function LedgerEntry({
           </Text>
         </View>
 
-        {!succeeded ? <Text className="mt-0.5 text-xs text-debit">Failed transaction</Text> : null}
+        {!succeeded ? <Text className="mt-1 text-xs text-debit">Failed transaction</Text> : null}
 
         {events.length > 0 ? (
-          <View className="mt-1.5">
+          <View className="mt-1">
             {events.map((event) => (
               <EventLine key={event.id} event={event} onExplain={onExplain} />
             ))}
@@ -176,7 +176,7 @@ export function LedgerEntry({
         ) : null}
 
         {fee ? <FeeLine fee={fee} onExplain={onExplain} /> : null}
-        <Text selectable className="pt-1.5 text-xs text-faint">
+        <Text selectable className="pt-1 text-xs text-faint">
           {shortenAddress(signature, 8)}
         </Text>
       </View>
