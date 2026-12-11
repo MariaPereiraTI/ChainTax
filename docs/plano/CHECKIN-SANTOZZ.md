@@ -14,7 +14,8 @@
 
 - [ ] Clonar o repositório e seguir o Quick start do README (Node 22 via `.nvmrc`, Go 1.27)
 - [ ] Rodar `npm run check` e ver tudo passar
-- [ ] Receber a chave da CoinGecko **por canal privado** (nunca por issue, PR ou chat público) e colocá-la em `COINGECKO_API_KEY` no `.env` local, que é ignorado pelo Git
+- [x] Receber a chave da CoinGecko **por canal privado** (nunca por issue, PR ou chat público) e colocá-la em `COINGECKO_API_KEY` no `.env` local, que é ignorado pelo Git (entregue em 11/12)
+- [ ] **Revisar o PR #3 de Wallace** (#010 a #013 e #018) para ser mesclado hoje: a #033 usa o `Decimal` e a #035 usa o endpoint que estão nele. Conferir o formato das respostas com [`docs/api-v1.md`](../api-v1.md) e pedir merge com "Create a merge commit"
 - [ ] Ler o contrato [`docs/api-v1.md`](../api-v1.md), em especial o claim de preço (`PriceClaim`) e os motivos de **Sem preço**
 - [ ] Ler o código do PR #3 de Wallace: o tipo `Decimal` (`api/internal/decimal`) e o `priceClaim` em `api/internal/httpapi/server.go`, que hoje devolve sempre `no_price` e é onde a #035 entra
 - [ ] Regras do projeto:
@@ -36,7 +37,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 | Dia | Santozz-x | Depende de |
 |---|---|---|
-| 11/12 (sex) | Preparar o ambiente · #033 serviço de preço (início, com respostas gravadas) | chave da CoinGecko (Zeninn), #010 na `develop` (PR #3 de Wallace) |
+| 11/12 (sex) | Preparar o ambiente · **revisar o PR #3 de Wallace** · #033 serviço de preço (início, com respostas gravadas) | #010 na `develop` (PR #3 de Wallace) |
 | 12/12 (sáb) | #033 (fim) · #035 preço nos eventos | #013 na `develop` (PR #3 de Wallace) |
 | 13/12 (dom) | #045 integração: corrigir o backend de preços · #033b só se o fluxo principal rodava em 12/12 ao meio-dia. **Congelamento no fim do dia** | #018 (Wallace) |
 | 14/12 (seg) | Apoio na #039: conferir a parte de preços do README | tudo acima |
@@ -107,7 +108,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação, #033, #035, #045 | 0,25 + 1 + 0,5 + 1 = **2,75** |
+| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** |
 | Só se sobrar tempo | #033b | 0,5 |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 |
 

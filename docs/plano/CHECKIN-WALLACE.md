@@ -53,7 +53,7 @@
 | Dia | Wallace | Depende de |
 |---|---|---|
 | 09–10/12 | ✅ Ambiente · contrato revisado · PR #3 aberto com #010, #011 (parte), #012, #013 e #018 (parte) | — |
-| 11/12 (sex) | **#044 carteira da demo** · ajustes e merge do PR #3 · #011 (fim) | revisão do PR #3 (Zeninn) |
+| 11/12 (sex) | **#044 carteira da demo** · ajustes e merge do PR #3 · #011 (fim) | revisão do PR #3 (Santozz-x) |
 | 12/12 (sáb) | #018 publicar a API (host, HTTPS, segredos, teste na rede móvel) | #044 |
 | 13/12 (dom) | #045 integração e teste como juiz · #043 levar para a `main`. **Congelamento no fim do dia** | #035 (Santozz-x), #032 (Zeninn) |
 | 14/12 (seg) | Apoio na #039 (README e vídeo) e envio | tudo acima |
@@ -173,4 +173,4 @@
 
 **Quem depende de Wallace:** Santozz-x precisa do PR #3 mesclado hoje (#010 e #013); todos precisam da carteira da demo (#044) hoje; Zeninn e Santozz-x precisam da API publicada (#018) em 12/12 para a integração.
 
-**Dependências que travam Wallace:** a revisão do PR #3 (Zeninn) hoje, e a #035 (Santozz-x) em 12/12 para a integração de 13/12.
+**Dependências que travam Wallace:** a revisão do PR #3 (Santozz-x) hoje, e a #035 (Santozz-x) em 12/12 para a integração de 13/12.

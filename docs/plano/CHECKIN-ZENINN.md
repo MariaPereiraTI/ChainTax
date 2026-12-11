@@ -4,7 +4,7 @@
 
 **Fonte:** README, [`docs/06-chaintax-documento-tecnico.md`](../06-chaintax-documento-tecnico.md) e as decisões em [`docs/README.md`](../README.md) (app mobile, API em Go, USD). Plano criado em 09/12/2026.
 **Prazo:** entrega em **14/12/2026**. As funcionalidades congelam no fim de **13/12**; o dia 14 fica para README, vídeo e envio.
-**Divisão:** Zeninn fica com o **app mobile**, a **revisão dos pull requests** e o **envio**. Wallace fica com a **leitura da Solana e a publicação da API** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). Santozz-x fica com o **backend de preços** ([CHECKIN-SANTOZZ.md](CHECKIN-SANTOZZ.md)).
+**Divisão:** Zeninn fica com o **app mobile** e o **envio**. Wallace fica com a **leitura da Solana e a publicação da API** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). Santozz-x fica com o **backend de preços** ([CHECKIN-SANTOZZ.md](CHECKIN-SANTOZZ.md)).
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
@@ -13,7 +13,7 @@
 ## ⚠️ Urgente (hoje, 11/12)
 
 - [x] **Passar a chave da CoinGecko a Santozz-x e a Wallace por canal privado** (entregue em 11/12) (nunca por issue, PR ou chat público). Cada um guarda a chave só no `.env` local; Wallace também a coloca nas variáveis de ambiente do host (#018).
-- [ ] **Revisar o PR #3 de Wallace** (#010 a #013 e #018) para ser mesclado hoje: Santozz-x depende dele para começar a #033.
+- [x] ~~Revisar o PR #3 de Wallace~~: a revisão passou para Santozz-x em 11/12.
 - [ ] **Decidir a trilha e a plataforma.** O listing da Consumer Apps manda app Android nativo para a Seeker Mobile Apps. Perguntar aos organizadores se um app React Native conta como nativo; na dúvida, entregar a versão web (#041).
 
 ## Padrões obrigatórios
@@ -30,7 +30,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 | Dia | Zeninn | Depende de |
 |---|---|---|
 | 09–10/12 | ✅ #003 contrato da API · #000b CI · #030 + #031 estrutura do app e tela de endereço (PR #4, validado no celular) | — |
-| 11/12 (sex) | Chave para o time · revisão do PR #3 · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
+| 11/12 (sex) | Chave para o time · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
 | 12/12 (sáb) | #032 (fim, com a API real) · #041 versão web, se for essa a decisão · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
 | 13/12 (dom) | #045 integração e teste como juiz *(com Wallace e Santozz-x)*. **Congelamento no fim do dia** | #035, #018 |
 | 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com apoio do time)* | tudo acima |
@@ -144,4 +144,4 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 **Dependências que travam Zeninn:** #013 (PR #3 de Wallace) e #035 (Santozz-x) em 12/12 para a #032 com dados reais, e #018 (API publicada, Wallace) para a integração de 13/12.
 
-**Quem depende de Zeninn:** Santozz-x e Wallace precisam da chave da CoinGecko hoje, e Wallace precisa da revisão do PR #3 hoje.
+**Quem depende de Zeninn:** ninguém está travado por Zeninn hoje (a chave da CoinGecko foi entregue em 11/12).
