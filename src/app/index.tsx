@@ -3,7 +3,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 
-import { readApiConfig } from '@/api/config';
 import { Text } from '@/components/text';
 import { type AddressValidationError, validateSolanaAddress } from '@/lib/solana-address';
 import { colors } from '@/theme/colors';
@@ -28,19 +27,13 @@ export default function AddressEntryScreen() {
     updateInput((await Clipboard.getStringAsync()).trim());
   };
 
-  const { demoWallet, useSampleData } = readApiConfig();
-
-  const openWallet = (address: string) => {
-    router.push({ pathname: '/wallet/[address]', params: { address } });
-  };
-
   const submit = () => {
     const result = validateSolanaAddress(input);
     if (!result.valid) {
       setError(VALIDATION_MESSAGE[result.error]);
       return;
     }
-    openWallet(result.address);
+    router.push({ pathname: '/wallet/[address]', params: { address: result.address } });
   };
 
   return (
@@ -89,16 +82,6 @@ export default function AddressEntryScreen() {
         onPress={submit}>
         <Text className="font-plex-semibold text-base text-ink">View timeline</Text>
       </Pressable>
-      {demoWallet ? (
-        <Pressable
-          accessibilityRole="button"
-          className="mt-2 min-h-11 items-center justify-center active:opacity-60"
-          onPress={() => openWallet(demoWallet)}>
-          <Text className="font-plex-medium text-sm text-brass">
-            {useSampleData ? 'Try a sample wallet' : 'Try the demo wallet'}
-          </Text>
-        </Pressable>
-      ) : null}
 
       <Text className="mt-10 border-t border-rule pt-4 text-xs leading-5 text-faint">
         ChainTax only reads public blockchain data. It never asks for your private key or seed
