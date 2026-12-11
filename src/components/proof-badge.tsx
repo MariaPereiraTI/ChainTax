@@ -10,8 +10,11 @@ const NO_PRICE_REASON_TEXT: Record<NoPriceReason, string> = {
   source_unavailable: 'Price source unavailable, try again later',
 };
 
+const UNKNOWN_REASON_TEXT = 'No price available';
+
+/** A reason this app version does not know yet still gets a readable text. */
 export function noPriceReasonText(reason: NoPriceReason): string {
-  return NO_PRICE_REASON_TEXT[reason];
+  return NO_PRICE_REASON_TEXT[reason] ?? UNKNOWN_REASON_TEXT;
 }
 
 /** Shows how much a price can be trusted: Reference (CoinGecko hourly candle) or No price. */

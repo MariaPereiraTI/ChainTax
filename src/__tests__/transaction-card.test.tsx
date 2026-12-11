@@ -30,3 +30,39 @@ test('marks a failed transaction that only paid the network fee', async () => {
   expect(screen.getByText('Failed transaction')).toBeOnTheScreen();
   expect(screen.getByText(/Network fee: 0\.000005 SOL/)).toBeOnTheScreen();
 });
+
+describe('values in an unexpected format', () => {
+  test('shows a malformed amount and USD value as unavailable instead of crashing', async () => {
+    const [sold, bought] = swap.events;
+    const broken = {
+      ...swap,
+      events: [
+        { ...sold, amount: '1e3' },
+        {
+          ...bought,
+          price: bought.price.proof_level === 'reference'
+            ? { ...bought.price, value_usd: { point: 'oops', lo: '1', hi: '2' } }
+            : bought.price,
+        },
+      ],
+    };
+
+    await render(<TransactionCard transaction={broken} />);
+
+    expect(screen.getByText('SOL amount unavailable')).toBeOnTheScreen();
+    expect(screen.getByText(/≈ unavailable/)).toBeOnTheScreen();
+  });
+
+  test('shows an invalid time as unavailable', async () => {
+    await render(<TransactionCard transaction={{ ...receipt, block_time: 'yesterday' }} />);
+
+    expect(screen.getByText('unavailable')).toBeOnTheScreen();
+  });
+
+  test('shows a kind added after this app version as unclassified', async () => {
+    const unknownKind = { ...receipt, kind: 'stake' } as unknown as typeof receipt;
+    await render(<TransactionCard transaction={unknownKind} />);
+
+    expect(screen.getByText('Unclassified')).toBeOnTheScreen();
+  });
+});

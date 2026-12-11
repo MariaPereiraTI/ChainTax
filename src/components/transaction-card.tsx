@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
 
 import type { Asset, Fee, TransactionKind, WalletEvent, WalletTransaction } from '@/api/types';
-import { formatLocalDateTime, formatTokenAmount, formatUsd, shortenAddress } from '@/lib/format';
+import { displayLocalDateTime, displayTokenAmount, displayUsd, shortenAddress, UNAVAILABLE_TEXT } from '@/lib/format';
 
 import { noPriceReasonText, ProofBadge } from './proof-badge';
 
@@ -13,28 +13,38 @@ const KIND_LABEL: Record<TransactionKind, string> = {
   unclassified: 'Unclassified',
 };
 
+export function kindLabel(kind: TransactionKind): string {
+  // A kind added to the API after this app version is shown as not classified.
+  return KIND_LABEL[kind] ?? KIND_LABEL.unclassified;
+}
+
 function assetLabel(asset: Asset): string {
   return asset.symbol ?? shortenAddress(asset.mint ?? 'unknown');
 }
 
-function EventRow({ event }: { event: WalletEvent }) {
+function signedAmount(event: WalletEvent): string {
+  const amount = displayTokenAmount(event.amount);
+  if (amount === UNAVAILABLE_TEXT) {
+    return `${assetLabel(event.asset)} amount ${UNAVAILABLE_TEXT}`;
+  }
   const sign = event.direction === 'in' ? '+' : '−';
+  return `${sign}${amount} ${assetLabel(event.asset)}`;
+}
+
+function EventRow({ event }: { event: WalletEvent }) {
   const amountColor = event.direction === 'in' ? 'text-emerald-300' : 'text-rose-300';
   const { price } = event;
 
   return (
     <View className="flex-row items-start justify-between gap-3 py-1.5">
-      <Text className={`flex-1 font-mono text-sm ${amountColor}`}>
-        {sign}
-        {formatTokenAmount(event.amount)} {assetLabel(event.asset)}
-      </Text>
+      <Text className={`flex-1 font-mono text-sm ${amountColor}`}>{signedAmount(event)}</Text>
       <View className="items-end gap-1">
         <ProofBadge price={price} />
         {price.proof_level === 'reference' ? (
           <Text className="text-xs text-slate-300">
-            ≈ {formatUsd(price.value_usd.point)}{' '}
+            ≈ {displayUsd(price.value_usd?.point)}{' '}
             <Text className="text-slate-500">
-              ({formatUsd(price.value_usd.lo)}–{formatUsd(price.value_usd.hi)})
+              ({displayUsd(price.value_usd?.lo)}–{displayUsd(price.value_usd?.hi)})
             </Text>
           </Text>
         ) : (
@@ -46,10 +56,10 @@ function EventRow({ event }: { event: WalletEvent }) {
 }
 
 function FeeRow({ fee }: { fee: Fee }) {
-  const value = fee.price.proof_level === 'reference' ? ` ≈ ${formatUsd(fee.price.value_usd.point)}` : '';
+  const value = fee.price.proof_level === 'reference' ? ` ≈ ${displayUsd(fee.price.value_usd?.point)}` : '';
   return (
     <Text className="pt-1 text-xs text-slate-500">
-      Network fee: {formatTokenAmount(fee.amount)} SOL{value}
+      Network fee: {displayTokenAmount(fee.amount)} SOL{value}
     </Text>
   );
 }
@@ -60,9 +70,9 @@ export function TransactionCard({ transaction }: { transaction: WalletTransactio
   return (
     <View className="mx-4 my-1.5 rounded-xl bg-slate-900 p-4">
       <View className="flex-row items-center justify-between">
-        <Text className="text-base font-strong text-white">{KIND_LABEL[kind]}</Text>
+        <Text className="text-base font-strong text-white">{kindLabel(kind)}</Text>
         <Text className="text-xs text-slate-400">
-          {blockTime ? formatLocalDateTime(blockTime) : 'Time unknown'}
+          {blockTime ? displayLocalDateTime(blockTime) : 'Time unknown'}
         </Text>
       </View>
 
