@@ -58,7 +58,11 @@ func times(amount, price decimal.Decimal, mode rounding) (decimal.Decimal, error
 	if err != nil {
 		return decimal.Decimal{}, err
 	}
-	step := new(big.Int).Exp(big.NewInt(10), big.NewInt(decimal.MaxScale-ValueDecimals), nil)
+	return decimal.FromUnits(divide(units, pow10(decimal.MaxScale-ValueDecimals), mode), ValueDecimals)
+}
+
+// divide returns units / step rounded by mode. Both are non-negative.
+func divide(units, step *big.Int, mode rounding) *big.Int {
 	quotient, remainder := new(big.Int).QuoRem(units, step, new(big.Int))
 
 	up := false
@@ -72,5 +76,5 @@ func times(amount, price decimal.Decimal, mode rounding) (decimal.Decimal, error
 	if up {
 		quotient.Add(quotient, big.NewInt(1))
 	}
-	return decimal.FromUnits(quotient, ValueDecimals)
+	return quotient
 }

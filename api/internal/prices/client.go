@@ -33,6 +33,11 @@ func newClient(apiKey string) *client {
 	}
 }
 
+// statusError is a response other than 200.
+type statusError struct{ code int }
+
+func (e statusError) Error() string { return fmt.Sprintf("request price: http status %d", e.code) }
+
 // get returns the exact body of a 200 response. Errors never carry the key,
 // which travels only in a header.
 func (c *client) get(ctx context.Context, endpoint string, params map[string]string) ([]byte, error) {
@@ -54,7 +59,7 @@ func (c *client) get(ctx context.Context, endpoint string, params map[string]str
 	defer func() { _ = response.Body.Close() }()
 
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("request price: http status %d", response.StatusCode)
+		return nil, statusError{code: response.StatusCode}
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
