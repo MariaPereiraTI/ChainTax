@@ -131,12 +131,14 @@ func retryAfterSeconds(d time.Duration) int {
 }
 
 // clientIP resolves the caller. A forwarded header is used only when the
-// deployment explicitly names it; the host must strip or overwrite it.
+// deployment explicitly names it. Proxies that keep the client value append to
+// the header, so the last entry is the one the proxy added; taking it defeats a
+// forged first value. A host that overwrites the header is unaffected.
 func (s *Server) clientIP(r *http.Request) string {
 	if s.proxyHeader != "" {
 		if value := r.Header.Get(s.proxyHeader); value != "" {
-			if index := strings.IndexByte(value, ','); index >= 0 {
-				value = value[:index]
+			if index := strings.LastIndexByte(value, ','); index >= 0 {
+				value = value[index+1:]
 			}
 			if ip := strings.TrimSpace(value); ip != "" {
 				return ip
