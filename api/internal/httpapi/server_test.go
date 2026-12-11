@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -205,11 +206,12 @@ type transactionPayload struct {
 }
 
 type pagePayload struct {
-	From              *time.Time `json:"from"`
-	To                *time.Time `json:"to"`
-	HistoryComplete   bool       `json:"history_complete"`
-	UnavailableCount  int        `json:"unavailable_count"`
-	FailedDecodeCount int        `json:"failed_decode_count"`
+	From                 *time.Time `json:"from"`
+	To                   *time.Time `json:"to"`
+	HistoryComplete      bool       `json:"history_complete"`
+	UnavailableCount     int        `json:"unavailable_count"`
+	FailedDecodeCount    int        `json:"failed_decode_count"`
+	SkippedTokenAccounts int        `json:"skipped_token_accounts"`
 }
 
 type responsePayload struct {
@@ -339,7 +341,7 @@ func TestWalletEventsPayment(t *testing.T) {
 	if address.String() != testOwner {
 		t.Fatalf("reader address = %q", address.String())
 	}
-	if options.Limit != defaultPageLimit || options.Before != "" {
+	if options.Limit != defaultPageLimit || options.Cursor != nil {
 		t.Fatalf("reader options = %+v", options)
 	}
 }
@@ -415,6 +417,16 @@ func TestNextCursorRoundTrip(t *testing.T) {
 	result.Transactions[0].Signature = testSignature
 	result.Transactions[0].BlockTime = &blockTime
 	result.Transactions[0].Transaction.Transaction.Signatures = []string{testSignature}
+	next := &solana.Cursor{
+		Sources: []solana.CursorSource{
+			{Address: mustAddress(t, testOwner), Before: testSignature},
+			{Address: mustAddress(t, testRecipient)},
+		},
+		BoundarySlot:         42,
+		BoundarySignatures:   []string{testSignature},
+		SkippedTokenAccounts: 3,
+	}
+	result.Next = next
 
 	reader := &fakeReader{result: result}
 	handler := newTestServer(t, reader)
@@ -435,17 +447,48 @@ func TestNextCursorRoundTrip(t *testing.T) {
 		t.Fatalf("second status = %d, body %s", second.Code, second.Body.String())
 	}
 	_, _, options, _ := reader.snapshot()
-	if options.Before != testSignature {
-		t.Fatalf("before = %q, want %q", options.Before, testSignature)
+	if !reflect.DeepEqual(options.Cursor, next) {
+		t.Fatalf("cursor = %+v, want %+v", options.Cursor, next)
+	}
+}
+
+func TestSkippedTokenAccountsMarkHistoryIncomplete(t *testing.T) {
+	result := paymentQuery(t, testOwner)
+	result.Coverage.SkippedTokenAccounts = 2
+	recorder := get(t, newTestServer(t, &fakeReader{result: result}), "/v1/wallets/"+testOwner+"/events")
+	payload := decodeResponse(t, recorder)
+	if payload.Page.HistoryComplete {
+		t.Fatal("a page that skipped token accounts claimed a complete history")
+	}
+	if payload.Page.SkippedTokenAccounts != 2 {
+		t.Fatalf("skipped = %d, want 2", payload.Page.SkippedTokenAccounts)
 	}
 }
 
 func TestCursorValidation(t *testing.T) {
 	handler := newTestServer(t, &fakeReader{result: emptyQuery(t, testOwner)})
-	foreign := base64.RawURLEncoding.EncodeToString([]byte(testRecipient + ":" + testSignature))
+	encode := func(wire string) string { return base64.RawURLEncoding.EncodeToString([]byte(wire)) }
+	source := `["` + testOwner + `","` + testSignature + `"]`
 
-	for _, cursor := range []string{"not-base64!", foreign, "Zm9v"} {
-		t.Run(cursor, func(t *testing.T) {
+	cases := map[string]string{
+		"not base64":        "not-base64!",
+		"not json":          "Zm9v",
+		"legacy format":     encode(testOwner + ":" + testSignature),
+		"other wallet":      encode(`{"w":"` + testRecipient + `","s":[` + source + `]}`),
+		"no sources":        encode(`{"w":"` + testOwner + `","s":[]}`),
+		"bad source":        encode(`{"w":"` + testOwner + `","s":[["nope",""]]}`),
+		"bad before":        encode(`{"w":"` + testOwner + `","s":[["` + testOwner + `","nope"]]}`),
+		"duplicate source":  encode(`{"w":"` + testOwner + `","s":[` + source + `,` + source + `]}`),
+		"bad boundary":      encode(`{"w":"` + testOwner + `","s":[` + source + `],"b":["nope"]}`),
+		"negative skipped":  encode(`{"w":"` + testOwner + `","s":[` + source + `],"k":-1}`),
+		"unknown field":     encode(`{"w":"` + testOwner + `","s":[` + source + `],"x":1}`),
+		"trailing data":     encode(`{"w":"` + testOwner + `","s":[` + source + `]}{}`),
+		"too many sources":  encode(`{"w":"` + testOwner + `","s":[` + tooManySources(t) + `]}`),
+		"oversized":         strings.Repeat("A", maxCursorLength+1),
+		"too many boundary": encode(`{"w":"` + testOwner + `","s":[` + source + `],"b":[` + repeatedSignatures(solana.MaxBoundarySignatures+1) + `]}`),
+	}
+	for name, cursor := range cases {
+		t.Run(name, func(t *testing.T) {
 			recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events?cursor="+url.QueryEscape(cursor))
 			if recorder.Code != http.StatusBadRequest {
 				t.Fatalf("status = %d, want 400", recorder.Code)
@@ -823,4 +866,24 @@ func TestNewRejectsMissingDependencies(t *testing.T) {
 	if _, err := New(Config{Reader: &fakeReader{}, Engine: events.NewEngine()}); err == nil {
 		t.Fatal("expected error without prices")
 	}
+}
+
+// tooManySources renders MaxCursorSources+1 distinct source pairs.
+func tooManySources(t *testing.T) string {
+	t.Helper()
+	pairs := make([]string, 0, solana.MaxCursorSources+1)
+	for i := range solana.MaxCursorSources + 1 {
+		var address solana.Address
+		address[0] = byte(i + 1)
+		pairs = append(pairs, `["`+address.String()+`",""]`)
+	}
+	return strings.Join(pairs, ",")
+}
+
+func repeatedSignatures(count int) string {
+	quoted := make([]string, count)
+	for i := range quoted {
+		quoted[i] = `"` + testSignature + `"`
+	}
+	return strings.Join(quoted, ",")
 }

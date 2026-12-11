@@ -1,6 +1,7 @@
 package solana
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -21,7 +22,35 @@ func newTestReader(t *testing.T, handler http.HandlerFunc) *Reader {
 	return newTestReaderConfig(t, handler, 5*time.Second, DefaultWorkers)
 }
 
+// newTestReaderConfig serves a wallet without token accounts, so handler only
+// sees the wallet's own signatures and transactions.
 func newTestReaderConfig(t *testing.T, handler http.HandlerFunc, timeout time.Duration, workers int) *Reader {
+	t.Helper()
+	return newRawTestReader(t, withoutTokenAccounts(t, handler), timeout, workers)
+}
+
+func withoutTokenAccounts(t *testing.T, handler http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Errorf("read request: %v", err)
+			return
+		}
+		var request recordedRequest
+		if err := json.Unmarshal(body, &request); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		if request.Method == "getTokenAccountsByOwner" {
+			writeRawResult(t, w, `{"context":{"slot":1},"value":[]}`)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		handler(w, r)
+	}
+}
+
+func newRawTestReader(t *testing.T, handler http.HandlerFunc, timeout time.Duration, workers int) *Reader {
 	t.Helper()
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
@@ -434,7 +463,8 @@ func TestQueryStartsBeforeCursor(t *testing.T) {
 		}
 		writeRawResult(t, w, "[]")
 	})
-	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 20, Before: "cursor"})
+	cursor := &Cursor{Sources: []CursorSource{{Address: testAddress(t), Before: "cursor"}}}
+	result, err := reader.Query(context.Background(), testAddress(t), QueryOptions{Limit: 20, Cursor: cursor})
 	if err != nil {
 		t.Fatal(err)
 	}
