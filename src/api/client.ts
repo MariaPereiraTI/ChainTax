@@ -29,7 +29,7 @@ export async function fetchWalletEvents(
 ): Promise<WalletEventsResponse> {
   const config = options.config ?? readApiConfig();
   if (config.useSampleData) {
-    return sampleWalletEvents(address);
+    return sampleWalletEvents(address, query.cursor);
   }
   if (!config.baseUrl) {
     throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');

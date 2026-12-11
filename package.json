@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@expo/ui": "~58.1.1",
     "expo": "~58.1.2",
     "expo-clipboard": "~58.0.4",
@@ -48,7 +49,8 @@
     "test": "jest",
     "check": "npm run lint && npm run typecheck && npm test && npm run api:test",
     "api": "cd api && go run ./cmd/chaintax-api",
-    "api:test": "cd api && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./..."
+    "api:test": "cd api && test -z \"$(gofmt -l .)\" && go vet ./... && go test ./...",
+    "scan:secrets": "cd api && go run ./cmd/scan-secrets"
   },
   "private": true,
   "engines": {

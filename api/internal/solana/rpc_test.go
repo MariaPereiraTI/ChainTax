@@ -1,6 +1,7 @@
 package solana
 
 import (
+	"chaintax/api/internal/secret"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,7 +23,7 @@ type recordedRequest struct {
 
 func newTestClient(t *testing.T, serverURL string) *RPCClient {
 	t.Helper()
-	client, err := NewRPCClient(RPCClientConfig{URL: serverURL})
+	client, err := NewRPCClient(RPCClientConfig{URL: secret.New(serverURL)})
 	if err != nil {
 		t.Fatalf("NewRPCClient: %v", err)
 	}
@@ -65,7 +66,7 @@ func TestNewRPCClientValidation(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.url, func(t *testing.T) {
-			_, err := NewRPCClient(RPCClientConfig{URL: tc.url})
+			_, err := NewRPCClient(RPCClientConfig{URL: secret.New(tc.url)})
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error = %v, want %v", err, tc.want)
 			}

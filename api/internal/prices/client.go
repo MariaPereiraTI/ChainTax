@@ -1,6 +1,7 @@
 package prices
 
 import (
+	"chaintax/api/internal/secret"
 	"context"
 	"fmt"
 	"io"
@@ -18,11 +19,11 @@ const (
 
 type client struct {
 	baseURL string
-	apiKey  string
+	apiKey  secret.Secret
 	http    *http.Client
 }
 
-func newClient(apiKey string) *client {
+func newClient(apiKey secret.Secret) *client {
 	return &client{
 		baseURL: coinGeckoURL,
 		apiKey:  apiKey,
@@ -49,7 +50,7 @@ func (c *client) get(ctx context.Context, endpoint string, params map[string]str
 	if err != nil {
 		return nil, fmt.Errorf("build request: %w", err)
 	}
-	request.Header.Set(apiKeyHeader, c.apiKey)
+	request.Header.Set(apiKeyHeader, c.apiKey.Reveal())
 	request.Header.Set("Accept", "application/json")
 
 	response, err := c.http.Do(request)

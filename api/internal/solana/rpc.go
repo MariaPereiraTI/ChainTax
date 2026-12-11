@@ -2,6 +2,7 @@ package solana
 
 import (
 	"bytes"
+	"chaintax/api/internal/secret"
 	"context"
 	"encoding/json"
 	"errors"
@@ -53,13 +54,18 @@ type RPCError struct {
 }
 
 // Error implements error.
+//
+// The message comes from the provider, which may fill it with the request it
+// got, so it is cut and stripped of control characters. RPCClient also removes
+// the endpoint from it.
 func (e *RPCError) Error() string {
-	return fmt.Sprintf("json-rpc error %d: %s", e.Code, e.Message)
+	return fmt.Sprintf("json-rpc error %d: %s", e.Code, secret.Clean(e.Message))
 }
 
 // RPCClient calls a Solana JSON-RPC endpoint with retries and a fixed id.
 type RPCClient struct {
-	url              string
+	url              secret.Secret
+	redactor         secret.Redactor
 	httpClient       *http.Client
 	maxResponseBytes int64
 	maxAttempts      int
@@ -71,17 +77,17 @@ type RPCClient struct {
 
 // RPCClientConfig configures NewRPCClient. Zero values use defaults.
 type RPCClientConfig struct {
-	URL        string
+	URL        secret.Secret
 	HTTPClient *http.Client
 }
 
 // NewRPCClient validates the endpoint and returns a client safe for
 // concurrent use. The URL is never included in errors or logs.
 func NewRPCClient(cfg RPCClientConfig) (*RPCClient, error) {
-	if strings.TrimSpace(cfg.URL) == "" {
+	if strings.TrimSpace(cfg.URL.Reveal()) == "" {
 		return nil, ErrMissingRPCURL
 	}
-	parsed, err := url.Parse(cfg.URL)
+	parsed, err := url.Parse(cfg.URL.Reveal())
 	if err != nil || parsed.Host == "" || parsed.User != nil {
 		return nil, ErrInvalidRPCURL
 	}
@@ -95,6 +101,7 @@ func NewRPCClient(cfg RPCClientConfig) (*RPCClient, error) {
 	}
 	return &RPCClient{
 		url:              cfg.URL,
+		redactor:         secret.NewRedactor(secret.URLParts(cfg.URL.Reveal())...),
 		httpClient:       httpClient,
 		maxResponseBytes: MaxResponseBytes,
 		maxAttempts:      DefaultMaxAttempts,
@@ -137,6 +144,7 @@ func (c *RPCClient) call(ctx context.Context, method string, params any) ([]byte
 		if err == nil {
 			return result, nil
 		}
+		err = c.scrub(err)
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, fmt.Errorf("%s: %w", method, ctxErr)
 		}
@@ -153,7 +161,7 @@ func (c *RPCClient) call(ctx context.Context, method string, params any) ([]byte
 }
 
 func (c *RPCClient) do(ctx context.Context, method string, body []byte) ([]byte, time.Duration, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url.Reveal(), bytes.NewReader(body))
 	if err != nil {
 		return nil, 0, fmt.Errorf("%s: build request: %w", method, err)
 	}
@@ -231,6 +239,27 @@ func retryableError(err error) (time.Duration, bool) {
 
 // sanitizeTransportError removes the endpoint from *url.Error before it is
 // propagated or logged.
+// scrubbedError is an error whose text no longer names the endpoint. Unwrap
+// still leads to the original, so errors.Is and errors.As keep working.
+type scrubbedError struct {
+	text string
+	err  error
+}
+
+func (e *scrubbedError) Error() string { return e.text }
+func (e *scrubbedError) Unwrap() error { return e.err }
+
+// scrub removes the endpoint from the text of err. Providers and the network
+// stack both put it in messages: "dial tcp: lookup <host>", or an error
+// message that repeats the request.
+func (c *RPCClient) scrub(err error) error {
+	text := err.Error()
+	if cleaned := c.redactor.Apply(text); cleaned != text {
+		return &scrubbedError{text: cleaned, err: err}
+	}
+	return err
+}
+
 func sanitizeTransportError(err error) error {
 	var urlErr *url.Error
 	if !errors.As(err, &urlErr) {

@@ -1,0 +1,145 @@
+import { View } from 'react-native';
+
+import type { Asset, Fee, TransactionKind, WalletEvent, WalletTransaction } from '@/api/types';
+import {
+  displayLocalTime,
+  displayTokenAmount,
+  displayUsd,
+  localDayAndMonth,
+  shortenAddress,
+  UNAVAILABLE_TEXT,
+} from '@/lib/format';
+
+import { noPriceReasonText, ProofMark, RangeBar } from './proof-mark';
+import { Text } from './text';
+
+const KIND_LABEL: Record<TransactionKind, string> = {
+  swap: 'Swap',
+  payment: 'Payment',
+  receipt: 'Receipt',
+  fee: 'Network fee only',
+  unclassified: 'Unclassified',
+};
+
+export function kindLabel(kind: TransactionKind): string {
+  // A kind added to the API after this app version is shown as not classified.
+  return KIND_LABEL[kind] ?? KIND_LABEL.unclassified;
+}
+
+function assetLabel(asset: Asset): string {
+  return asset.symbol ?? shortenAddress(asset.mint ?? 'unknown');
+}
+
+function signedAmount(event: WalletEvent): string {
+  const amount = displayTokenAmount(event.amount);
+  if (amount === UNAVAILABLE_TEXT) {
+    return `${assetLabel(event.asset)} amount ${UNAVAILABLE_TEXT}`;
+  }
+  const sign = event.direction === 'in' ? '+' : '−';
+  return `${sign}${amount} ${assetLabel(event.asset)}`;
+}
+
+/** The ledger's left column: day and month, or a dash when the network gave no time. */
+function DateColumn({ blockTime }: { blockTime: string | null }) {
+  const date = localDayAndMonth(blockTime);
+  return (
+    <View className="w-11 items-start pt-0.5">
+      {date ? (
+        <>
+          <Text className="font-plex-semibold text-xl leading-6 text-paper">{date.day}</Text>
+          <Text className="text-xs text-faint">{date.month}</Text>
+        </>
+      ) : (
+        <Text className="font-plex-semibold text-xl leading-6 text-faint">–</Text>
+      )}
+    </View>
+  );
+}
+
+function EventLine({ event }: { event: WalletEvent }) {
+  const amountColor = event.direction === 'in' ? 'text-credit' : 'text-debit';
+  const { price } = event;
+
+  return (
+    <View className="gap-1 py-1.5">
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Text selectable className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
+          {signedAmount(event)}
+        </Text>
+        {price.proof_level === 'reference' ? (
+          <Text selectable className="font-plex-medium text-[15px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+            ≈ {displayUsd(price.value_usd?.point)}
+          </Text>
+        ) : null}
+      </View>
+
+      {price.proof_level === 'reference' ? (
+        <View className="flex-row items-center justify-between gap-3">
+          <View className="flex-row items-center gap-2">
+            <RangeBar value={price.value_usd} />
+            <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+              {displayUsd(price.value_usd?.lo)}–{displayUsd(price.value_usd?.hi)}
+            </Text>
+          </View>
+          <ProofMark level="reference" />
+        </View>
+      ) : (
+        <View className="flex-row items-center justify-between gap-3">
+          <Text className="flex-1 text-xs text-muted">{noPriceReasonText(price.reason)}</Text>
+          <ProofMark level="no_price" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+function FeeLine({ fee }: { fee: Fee }) {
+  const value = fee.price.proof_level === 'reference' ? `≈ ${displayUsd(fee.price.value_usd?.point)}` : null;
+  return (
+    <View className="flex-row justify-between gap-3 pt-1">
+      <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
+        Network fee: {displayTokenAmount(fee.amount)} SOL
+      </Text>
+      {value ? (
+        <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
+          {value}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** One transaction as a ledger entry: date column, kind and time, each movement with its proof. */
+export function LedgerEntry({ transaction }: { transaction: WalletTransaction }) {
+  const { kind, block_time: blockTime, succeeded, events, fee, signature } = transaction;
+
+  return (
+    <View className="flex-row gap-3 border-b border-rule bg-ink px-4 py-4">
+      <DateColumn blockTime={blockTime} />
+
+      <View className="flex-1">
+        <View className="flex-row items-baseline justify-between gap-3">
+          <Text className="font-plex-semibold text-base text-paper">{kindLabel(kind)}</Text>
+          <Text className="text-xs text-faint">
+            {blockTime ? displayLocalTime(blockTime) : 'Time unknown'}
+          </Text>
+        </View>
+
+        {!succeeded ? <Text className="mt-0.5 text-xs text-debit">Failed transaction</Text> : null}
+
+        {events.length > 0 ? (
+          <View className="mt-1.5">
+            {events.map((event) => (
+              <EventLine key={event.id} event={event} />
+            ))}
+          </View>
+        ) : null}
+
+        {fee ? <FeeLine fee={fee} /> : null}
+        <Text selectable className="pt-1.5 text-xs text-faint">
+          {shortenAddress(signature, 8)}
+        </Text>
+      </View>
+    </View>
+  );
+}

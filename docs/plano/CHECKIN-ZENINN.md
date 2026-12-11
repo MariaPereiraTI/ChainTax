@@ -71,13 +71,18 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ## Entrega 14/12
 
-### [ ] #032 — [FRONT] Linha do tempo mensal com selos 🟢
+### [ ] #032 — [FRONT] Linha do tempo mensal com selos 🟡
 `priority: critical` · `dias: 11–12/12` · dep: #013 (Wallace), #035 (Santozz-x) · **1 dia**
-- [ ] Eventos agrupados por mês: tipo, ativo, quantidade, valor em USD e selo; Sem preço mostra o motivo
-- [ ] Eventos "não classificados" separados e fora de qualquer total
-- [ ] Período coberto pela leitura (o RPC pode não ter histórico antigo)
-- [ ] Carregar as páginas seguintes pelo `next_cursor`
-- [ ] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
+- [x] Eventos agrupados por mês (no fuso do celular, datas em inglês como o resto da interface): tipo, ativo, quantidade, valor em USD e selo; Sem preço mostra o motivo. Transações sem horário ficam em "Unknown date"
+- [x] Eventos "não classificados" numa seção própria, no fim, fora de qualquer total
+- [x] Período coberto pela leitura no topo da lista
+- [x] Carregar as páginas seguintes pelo `next_cursor`, sem duplicar, com "Try again" e respeitando o `Retry-After`
+- [x] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
+- [x] Validado no celular com os dados de exemplo (duas páginas) em 11/12
+- [x] Testado em 11/12 no celular com a API local (`npm run api`) e uma carteira pública: preços reais com selo Referência, "Sem preço" para token fora da lista, paginação pelo `next_cursor`
+- [ ] Repetir com a carteira da demo e com a API publicada: depende da #044 e da #018 (Wallace)
+- [ ] Mostrar um aviso quando `page.unavailable_count` ou `page.failed_decode_count` for maior que 0
+- ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
 - **Critério de aceite:** a carteira da demo aparece inteira e sem travar o celular
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
@@ -142,6 +147,6 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 | Só se sobrar tempo | #042 | 0,5 |
 | Depois da entrega | #036, #037, #038, #040 | 2,5 + 2 + 2 + 1,5 = 8 |
 
-**Dependências que travam Zeninn:** #013 (PR #3 de Wallace) e #035 (Santozz-x) em 12/12 para a #032 com dados reais, e #018 (API publicada, Wallace) para a integração de 13/12.
+**Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). Falta a #044 (carteira da demo) para fechar a #032 e a #018 (API publicada, Wallace) para a integração de 13/12.
 
 **Quem depende de Zeninn:** ninguém está travado por Zeninn hoje (a chave da CoinGecko foi entregue em 11/12).

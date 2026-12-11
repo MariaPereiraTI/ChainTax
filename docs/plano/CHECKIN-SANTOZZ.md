@@ -96,12 +96,15 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ### [ ] #016 — [BACKEND] Lotes e resultado em faixa
 `priority: high` · dep: #010 e #012 (Wallace), #035 · **2,5 dias**
-- [ ] Aritmética de intervalos; lotes por FIFO e custo médio; resultado de cada venda como faixa
-- [ ] Testes de propriedade: lote nunca negativo, quantidade conservada
+- [x] Aritmética de intervalos; lotes por FIFO e custo médio; resultado de cada venda como faixa (`api/internal/costing`, 11/12)
+- [x] Testes de propriedade: lote nunca negativo, quantidade conservada, e o resultado exato (calculado à parte, em racionais) sempre dentro da faixa
+- Venda sem preço, lote sem preço ou venda maior que o estoque dá **resultado desconhecido com o motivo** (`sale_unpriced`, `lot_unpriced`, `insufficient_lots`); o total soma só as vendas conhecidas e diz quantas ficaram de fora
+- **Ainda não está ligado à API:** o motor recebe movimentos e devolve o livro, mas nenhum endpoint o chama. Quem monta os movimentos a partir dos eventos e dos preços da #035 é a próxima etapa (#045 ou antes)
 
 ### [ ] #019 — [SECURITY] Proteções da API
 `priority: high` · dep: #018 (Wallace) · **1,5 dia**
 - [ ] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
+- Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
 ---
 

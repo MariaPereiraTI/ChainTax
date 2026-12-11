@@ -2,6 +2,7 @@ package solana
 
 import (
 	"bytes"
+	"chaintax/api/internal/secret"
 	"context"
 	"encoding/json"
 	"errors"
@@ -602,7 +603,7 @@ func TestNewReaderValidation(t *testing.T) {
 	if _, err := NewReader(ReaderConfig{}); err == nil {
 		t.Fatal("expected error for missing client and store")
 	}
-	client, err := NewRPCClient(RPCClientConfig{URL: "https://example.invalid"})
+	client, err := NewRPCClient(RPCClientConfig{URL: secret.New("https://example.invalid")})
 	if err != nil {
 		t.Fatal(err)
 	}
