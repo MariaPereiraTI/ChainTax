@@ -430,60 +430,18 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		},
 	}
 
-	var older *time.Time
-	var newer *time.Time
 	for _, record := range result.Transactions {
-		if record.Signature == "" && record.Transaction != nil && len(record.Transaction.Transaction.Signatures) > 0 {
-			record.Signature = record.Transaction.Transaction.Signatures[0]
-		}
-		derived, included, err := engine.Derive(record, address)
+		item, included, err := renderTransaction(record, address, engine)
 		if err != nil {
 			return walletResponse{}, err
 		}
 		if !included {
 			continue
 		}
-
-		item := transactionResponse{
-			Signature: derived.Signature,
-			Slot:      derived.Slot,
-			BlockTime: derived.BlockTime,
-			Succeeded: derived.Succeeded,
-			Kind:      derived.Kind,
-			Events:    make([]eventResponse, 0, len(derived.Events)),
-			RawHash:   derived.RawHash,
-		}
-		for _, event := range derived.Events {
-			item.Events = append(item.Events, eventResponse{
-				ID:             event.ID,
-				Direction:      event.Direction,
-				Asset:          event.Asset,
-				Amount:         event.Amount,
-				InTotals:       event.InTotals,
-				ExcludedReason: excludedReason(event),
-			})
-		}
-		if derived.Fee != nil {
-			item.Fee = &feeResponse{
-				PaidByOwner: true,
-				Amount:      derived.Fee.Amount,
-			}
-		}
 		response.Transactions = append(response.Transactions, item)
-
-		if derived.BlockTime != nil {
-			if older == nil || derived.BlockTime.Before(*older) {
-				older = derived.BlockTime
-			}
-			if newer == nil || derived.BlockTime.After(*newer) {
-				newer = derived.BlockTime
-			}
-		}
 	}
 
-	response.Page.From = older
-	response.Page.To = newer
-
+	response.Page.From, response.Page.To = pageBounds(response.Transactions)
 	if result.Next != nil {
 		cursor, err := encodeCursor(address, result.Next)
 		if err != nil {
@@ -492,6 +450,63 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		response.NextCursor = &cursor
 	}
 	return response, nil
+}
+
+// renderTransaction derives and renders one fetched transaction, without its
+// prices. included is false when the transaction does not touch the owner. The
+// replay uses this same function, so what it rebuilds is rendered exactly as
+// the API rendered it.
+func renderTransaction(record solana.TransactionRecord, address solana.Address, engine *events.Engine) (transactionResponse, bool, error) {
+	if record.Signature == "" && record.Transaction != nil && len(record.Transaction.Transaction.Signatures) > 0 {
+		record.Signature = record.Transaction.Transaction.Signatures[0]
+	}
+	derived, included, err := engine.Derive(record, address)
+	if err != nil || !included {
+		return transactionResponse{}, false, err
+	}
+
+	item := transactionResponse{
+		Signature: derived.Signature,
+		Slot:      derived.Slot,
+		BlockTime: derived.BlockTime,
+		Succeeded: derived.Succeeded,
+		Kind:      derived.Kind,
+		Events:    make([]eventResponse, 0, len(derived.Events)),
+		RawHash:   derived.RawHash,
+	}
+	for _, event := range derived.Events {
+		item.Events = append(item.Events, eventResponse{
+			ID:             event.ID,
+			Direction:      event.Direction,
+			Asset:          event.Asset,
+			Amount:         event.Amount,
+			InTotals:       event.InTotals,
+			ExcludedReason: excludedReason(event),
+		})
+	}
+	if derived.Fee != nil {
+		item.Fee = &feeResponse{
+			PaidByOwner: true,
+			Amount:      derived.Fee.Amount,
+		}
+	}
+	return item, true, nil
+}
+
+// pageBounds returns the oldest and the newest block time of a page.
+func pageBounds(transactions []transactionResponse) (older, newer *time.Time) {
+	for _, item := range transactions {
+		if item.BlockTime == nil {
+			continue
+		}
+		if older == nil || item.BlockTime.Before(*older) {
+			older = item.BlockTime
+		}
+		if newer == nil || item.BlockTime.After(*newer) {
+			newer = item.BlockTime
+		}
+	}
+	return older, newer
 }
 
 func excludedReason(event events.Event) *string {
