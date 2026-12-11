@@ -85,7 +85,7 @@
 - [x] `GET /v1/wallets/{address}/events` conforme o contrato da #003, com `limit` e `cursor` validados antes de chamar o RPC
 - [x] Validação do endereço e erros no formato combinado; endereço nunca inteiro no log
 - [x] Todo evento traz um claim de preço (`no_price` até a #035 de Santozz-x)
-- [ ] Mesclado na `develop`
+- [x] Mesclado na `develop` (PR 3 e PR 5)
 - **Critério de aceite:** o app de Zeninn (#032) monta a linha do tempo só com essa rota
 
 ---
@@ -104,7 +104,7 @@
 - [x] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
 - [x] Informar o período realmente coberto
 - [x] Testes com respostas gravadas, sem rede
-- [ ] `getTokenAccountsByOwner` e eliminação de duplicadas
+- [x] `getTokenAccountsByOwner` e eliminação de duplicadas (cursor com âncora por conta; medição em [`docs/spike-rpc.md`](../spike-rpc.md))
 - [ ] Fixtures reais gravadas da carteira da demo (#044)
 - **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 
@@ -112,6 +112,9 @@
 `priority: critical` · `dia: 12/12` · dep: #013 · **0,5 dia restante**
 - [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1
 - [x] Limite simples de requisições, para a chave da CoinGecko não se esgotar
+- [x] URL do RPC só em HTTPS (`http://` só para loopback), a porta só é anunciada depois de aberta e `HEAD` na rota de saúde, para monitor de uptime *(revisão de 11/12, Santozz-x)*
+- [x] `npm run smoke:api -- <url> [carteira]` confere a API publicada: HTTPS, saúde, formato dos erros e uma página de eventos
+- [ ] **Usar um RPC dedicado no host.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência
 - [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
 - [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
 - [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio
@@ -144,10 +147,11 @@
 `priority: high` · dep: #012 · **1,5 dia**
 - [ ] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez
 
-### [ ] #014 — [BACKEND] Livro-razão com registros encadeados
+### [x] #014 — [BACKEND] Livro-razão com registros encadeados
 `priority: high` · dep: #002 · **2 dias**
-- [ ] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar
-- [ ] Teste: alterar um campo quebra o hash e é detectado
+- [x] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar ([`docs/ledger.md`](../ledger.md))
+- [x] Teste: alterar um campo quebra o hash e é detectado
+- Onde o livro fica e quais registros entram nele vêm da #002 e da #017; o pacote não depende disso
 
 ### [ ] #017 — [BACKEND] Perguntas e respostas
 `priority: high` · dep: #014, #016 (Santozz-x) · **2,5 dias**

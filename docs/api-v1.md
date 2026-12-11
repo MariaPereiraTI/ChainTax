@@ -19,7 +19,7 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 
 ## `GET /v1/health`
 
-Already implemented.
+Already implemented. `GET /healthz` is the same route, and both also answer `HEAD`, which uptime monitors use.
 
 ```json
 { "status": "ok" }
@@ -111,7 +111,8 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
     "to": "2026-12-09T20:01:44Z",
     "history_complete": false,
     "unavailable_count": 0,
-    "failed_decode_count": 0
+    "failed_decode_count": 0,
+    "skipped_token_accounts": 0
   },
   "next_cursor": "4Hq9..."
 }
@@ -187,6 +188,8 @@ Values above are illustrative.
 | `granularity` | string or `null` | `"1h"` in v1. |
 | `queried_at` | time or `null` | When the API called CoinGecko. It is the only field that changes between two identical calls. |
 | `raw_hash` | string or `null` | SHA-256 (lowercase hex) of the raw CoinGecko response body. |
+| `basis` | `"pools"`, only when present | Present **only** when the price comes from liquidity pools (see below). Absent on every other claim, so a claim without it is exactly the v1 claim. |
+| `pools` | array, only when present | Present with `basis`. Every pool the price looked at; see **Prices from pools**. |
 
 **`no_price` reasons.** The app shows a readable text for each code.
 
@@ -200,6 +203,18 @@ Values above are illustrative.
 
 **Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
 
+**Prices from pools (optional, off by default).** When the API runs with `CHAINTAX_POOL_PRICES=1`, a token CoinGecko does not list can be priced from its liquidity pools, instead of being `unsupported_asset`. The rules are fixed and never use one pool on its word:
+
+- A pool is **consulted** only if it already existed when the hour opened and its reserve is at least US$ 5,000. The four deepest are asked for the candle of the trade hour (`/onchain/networks/solana/pools/{address}/ohlcv/hour`).
+- A pool is **dropped** if it traded less than US$ 100 in that hour, or if its point is farther from the median of the pools than 25% of that median.
+- The price needs **at least two pools** that remain. With fewer, the claim is `no_price` with `unsupported_asset`. A failure of the source is `source_unavailable` and never a price from the pools that happened to answer.
+- `point_usd` is the median of the points of the pools that count, and the range is their lowest low and highest high. The trade happened inside the hour, so that range covers it.
+- `source` and `raw_hash` point at the pool list the pools were chosen from. `basis` is `"pools"`.
+
+`pools` lists every pool consulted, deepest first. Each entry has `address`, `reserve_usd` (the reserve when the list was read, not at the trade hour), `volume_usd`, `point_usd`, `lo_usd`, `hi_usd` (all `null` for a pool that made no candle in the hour), `used`, `dropped` (`null` when it counted; otherwise `no_candle`, `low_volume`, `far_from_median` or `not_enough_pools`), and its own `source`, `queried_at` and `raw_hash`.
+
+This is weaker evidence than the aggregated candle: people who spread a token can create several pools that agree. The claim says so by carrying `basis` and the pools, and the thresholds still need calibration. The proof level stays `reference`.
+
 A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00. Prices keep at most 24 fraction digits; a longer one is rounded, outward for the range.
 
 ### Page
@@ -207,16 +222,19 @@ A price is **never** invented, never taken from the current price, and USDC or U
 | Field | Type | Description |
 |---|---|---|
 | `page.from`, `page.to` | time or `null` | Oldest and newest `block_time` in this page. `null` when the page is empty. |
-| `page.history_complete` | boolean | `true` when there is no older transaction to read. |
+| `page.history_complete` | boolean | `true` when there is no older transaction to read and every token account of the wallet was read. |
 | `page.unavailable_count` | integer | Transactions in this page whose raw body the RPC did not return (`result: null`). They are not priced and not counted. |
 | `page.failed_decode_count` | integer | Transactions in this page whose raw body could not be decoded. They are not priced and not counted. |
+| `page.skipped_token_accounts` | integer | Token accounts of the wallet whose history was not read, because one query reads at most 16. Above zero, `history_complete` is `false` even on the last page. |
 | `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
 
 A page can hold fewer than `limit` transactions: when the RPC times out or fails partway through, the API returns what it read, with `history_complete: false` and a `next_cursor` that continues from there. It answers `502` only when nothing could be read.
 
 An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
 
-**Known limitation.** The page is built from `getSignaturesForAddress` for the wallet address itself. SPL token account histories are not scanned yet (#011), so a token receipt into a token account that never appears in a wallet-key transaction can be missing, and `history_complete` describes the wallet-key history only.
+**Which history is read.** A token receipt into an existing token account does not name the wallet, so the page merges the wallet's own signatures with those of its open token accounts (Token and Token-2022), newest slot first. A transaction found in several of them appears once. The token accounts are found on the first page and kept in the cursor, which is why it can be long (a few KB).
+
+**Known limitation.** A token account that was already closed is not returned by the RPC, so a transaction that touched only that account is missing. Measurements are in [`spike-rpc.md`](spike-rpc.md).
 
 **Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
 

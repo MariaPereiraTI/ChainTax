@@ -89,7 +89,7 @@ func referenceClaim(quote *prices.Quote, amount string) (priceClaim, error) {
 	granularity := prices.Granularity
 	queriedAt := quote.QueriedAt
 	rawHash := quote.RawSHA256
-	return priceClaim{
+	claim := priceClaim{
 		ProofLevel: prices.ProofReference,
 		PointUSD:   &point,
 		LoUSD:      &lo,
@@ -109,5 +109,43 @@ func referenceClaim(quote *prices.Quote, amount string) (priceClaim, error) {
 		Granularity:     &granularity,
 		QueriedAt:       &queriedAt,
 		RawHash:         &rawHash,
-	}, nil
+	}
+	if quote.Basis != "" {
+		basis := quote.Basis
+		claim.Basis = &basis
+		claim.Pools = poolClaims(quote.Pools)
+	}
+	return claim, nil
+}
+
+// poolClaims renders the pools a quote looked at, in the order it kept them.
+func poolClaims(pools []prices.PoolEvidence) []poolClaim {
+	text := func(value *decimal.Decimal) *string {
+		if value == nil {
+			return nil
+		}
+		s := value.String()
+		return &s
+	}
+	claims := make([]poolClaim, len(pools))
+	for i, pool := range pools {
+		queriedAt := pool.QueriedAt
+		claims[i] = poolClaim{
+			Address:    pool.Address,
+			ReserveUSD: pool.Reserve.String(),
+			VolumeUSD:  text(pool.Volume),
+			PointUSD:   text(pool.Point),
+			LoUSD:      text(pool.Lo),
+			HiUSD:      text(pool.Hi),
+			Used:       pool.Used,
+			Source:     priceSource{Provider: prices.Provider, Endpoint: pool.Endpoint, Params: pool.Params},
+			QueriedAt:  &queriedAt,
+			RawHash:    pool.RawSHA256,
+		}
+		if pool.Dropped != "" {
+			dropped := pool.Dropped
+			claims[i].Dropped = &dropped
+		}
+	}
+	return claims
 }

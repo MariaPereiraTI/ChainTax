@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { SectionList } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
@@ -6,6 +7,7 @@ import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
+import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
 import { Text } from '@/components/text';
 import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } from '@/components/timeline-parts';
 import { LedgerEntry } from '@/components/ledger-entry';
@@ -35,6 +37,7 @@ export default function WalletTimelineScreen() {
 function WalletTimeline({ address }: { address: string }) {
   const { state, loadMore, reload } = useWalletTimeline(address);
   const { useSampleData } = readApiConfig();
+  const [proofSubject, setProofSubject] = useState<ProofSubject | null>(null);
 
   if (state.status === 'loading') {
     return <TimelineSkeleton text="Reading the wallet history…" />;
@@ -59,38 +62,41 @@ function WalletTimeline({ address }: { address: string }) {
   };
 
   return (
-    <SectionList
-      sections={groupTimeline(state.transactions)}
-      keyExtractor={(transaction) => transaction.signature}
-      renderItem={({ item }) => <LedgerEntry transaction={item} />}
-      renderSectionHeader={({ section }) => <TimelineSectionHeader section={section} />}
-      stickySectionHeadersEnabled
-      ListHeaderComponent={
-        <>
-          {useSampleData ? <SampleDataBanner /> : null}
-          <CoverageNote coverage={state.coverage} />
-          <UnreadableNote count={state.coverage.unreadableCount} />
-        </>
-      }
-      ListEmptyComponent={
-        <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
-      }
-      ListFooterComponent={
-        <>
-          <LoadMoreFooter state={state.loadMore} hasMore={hasMore} onLoadMore={loadMore} />
-          {!hasMore && state.coverage.historyComplete && state.transactions.length > 0 ? (
-            <Text className="px-6 pt-4 text-center text-xs text-faint">
-              No older transactions.
-            </Text>
-          ) : null}
-          <CoinGeckoAttribution />
-        </>
-      }
-      onEndReached={hasMore ? loadMoreOnScroll : undefined}
-      onEndReachedThreshold={0.5}
-      contentContainerClassName="pb-2"
-      contentInsetAdjustmentBehavior="automatic"
-      className="bg-ink"
-    />
+    <>
+      <SectionList
+        sections={groupTimeline(state.transactions)}
+        keyExtractor={(transaction) => transaction.signature}
+        renderItem={({ item }) => <LedgerEntry transaction={item} onExplain={setProofSubject} />}
+        renderSectionHeader={({ section }) => <TimelineSectionHeader section={section} />}
+        stickySectionHeadersEnabled
+        ListHeaderComponent={
+          <>
+            {useSampleData ? <SampleDataBanner /> : null}
+            <CoverageNote coverage={state.coverage} />
+            <UnreadableNote count={state.coverage.unreadableCount} />
+          </>
+        }
+        ListEmptyComponent={
+          <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
+        }
+        ListFooterComponent={
+          <>
+            <LoadMoreFooter state={state.loadMore} hasMore={hasMore} onLoadMore={loadMore} />
+            {!hasMore && state.coverage.historyComplete && state.transactions.length > 0 ? (
+              <Text className="px-6 pt-4 text-center text-xs text-faint">
+                No older transactions.
+              </Text>
+            ) : null}
+            <CoinGeckoAttribution />
+          </>
+        }
+        onEndReached={hasMore ? loadMoreOnScroll : undefined}
+        onEndReachedThreshold={0.5}
+        contentContainerClassName="pb-2"
+        contentInsetAdjustmentBehavior="automatic"
+        className="bg-ink"
+      />
+      <PriceProofSheet subject={proofSubject} onClose={() => setProofSubject(null)} />
+    </>
   );
 }
