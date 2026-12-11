@@ -10,6 +10,8 @@ export interface Coverage {
   from: IsoUtcTime | null;
   to: IsoUtcTime | null;
   historyComplete: boolean;
+  /** Transactions the API listed but could not read or decode: not priced, not counted. */
+  unreadableCount: number;
 }
 
 export type LoadMoreState =
@@ -143,9 +145,14 @@ function firstPageState(page: WalletEventsResponse): ReadyState {
       from: page.page.from,
       to: page.page.to,
       historyComplete: page.page.history_complete,
+      unreadableCount: unreadableIn(page),
     },
     loadMore: { status: 'idle' },
   };
+}
+
+function unreadableIn(page: WalletEventsResponse): number {
+  return page.page.unavailable_count + page.page.failed_decode_count;
 }
 
 function withNextPage(ready: ReadyState, page: WalletEventsResponse): ReadyState {
@@ -158,6 +165,7 @@ function withNextPage(ready: ReadyState, page: WalletEventsResponse): ReadyState
       from: page.page.from ?? ready.coverage.from,
       to: ready.coverage.to ?? page.page.to,
       historyComplete: page.page.history_complete,
+      unreadableCount: ready.coverage.unreadableCount + unreadableIn(page),
     },
     loadMore: { status: 'idle' },
   };

@@ -75,6 +75,7 @@ it('loads the first page and exposes its coverage', async () => {
     from: '2026-11-01T00:00:00Z',
     to: '2026-11-30T00:00:00Z',
     historyComplete: false,
+    unreadableCount: 0,
   });
   expect(fetchMock).toHaveBeenCalledWith(ADDRESS, {}, expect.anything());
 });
@@ -106,8 +107,26 @@ it('appends the next page without duplicates and extends the coverage back in ti
     from: '2026-10-01T00:00:00Z',
     to: '2026-11-30T00:00:00Z',
     historyComplete: true,
+    unreadableCount: 0,
   });
   expect(fetchMock).toHaveBeenLastCalledWith(ADDRESS, { cursor: 'cursor-2' }, expect.anything());
+});
+
+it('adds up the unreadable transactions of every page', async () => {
+  const withUnreadable = (base: WalletEventsResponse, unavailable: number, failed: number) => ({
+    ...base,
+    page: { ...base.page, unavailable_count: unavailable, failed_decode_count: failed },
+  });
+  fetchMock
+    .mockResolvedValueOnce(withUnreadable(FIRST_PAGE, 2, 1))
+    .mockResolvedValueOnce(withUnreadable(SECOND_PAGE, 0, 4));
+  const { result } = await renderHook(() => useWalletTimeline(ADDRESS));
+  await waitFor(() => expect(result.current.state.status).toBe('ready'));
+  expect(readyState(result).coverage.unreadableCount).toBe(3);
+
+  await act(async () => result.current.loadMore());
+
+  await waitFor(() => expect(readyState(result).coverage.unreadableCount).toBe(7));
 });
 
 it('requests the next page only once while it is loading', async () => {
