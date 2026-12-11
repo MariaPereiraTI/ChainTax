@@ -318,7 +318,6 @@ npm run check                 # lint + typecheck + 42 testes Jest + api:test
 
 - Endereço completo, URL do RPC e chaves nunca vão para log, resposta de erro ou commit.
 - O `.env` está no `.gitignore` e não é versionado; o agente não lê nem edita esse arquivo.
-- A chave CoinGecko foi compartilhada fora de canal seguro em 11/12. **Ação: rotacionar no painel.** O valor não está e não deve estar neste repositório.
 - O `.env` local ainda contém `CHAINTAX_DEMO_DEVNET` e `SOLANA_DEVNET_RPC_URL`; são ignorados pelo código e podem ser apagados.
 - O raw store guarda os bytes de **toda** carteira consultada, indexados por SHA-256. Isso é deliberado para prova, mas exige uma política de retenção antes de produção (#8).
 - Testes são offline e não dependem de credencial.
