@@ -1,0 +1,139 @@
+import { readApiConfig, type ApiConfig } from './config';
+import { ApiRequestError } from './errors';
+import { sampleWalletEvents } from './sample-data';
+import type { ApiErrorBody, ApiErrorCode, WalletEventsQuery, WalletEventsResponse } from './types';
+
+/** The API host cuts responses at 30 s; the client waits a little longer before giving up. */
+export const REQUEST_TIMEOUT_MS = 35_000;
+
+const API_ERROR_CODES: readonly ApiErrorCode[] = [
+  'invalid_address',
+  'invalid_cursor',
+  'invalid_limit',
+  'rate_limited',
+  'upstream_unavailable',
+  'internal',
+];
+
+interface RequestOptions {
+  signal?: AbortSignal;
+  config?: ApiConfig;
+  fetchImpl?: typeof fetch;
+}
+
+/** Calls GET /v1/wallets/{address}/events (docs/api-v1.md). */
+export async function fetchWalletEvents(
+  address: string,
+  query: WalletEventsQuery = {},
+  options: RequestOptions = {},
+): Promise<WalletEventsResponse> {
+  const config = options.config ?? readApiConfig();
+  if (config.useSampleData) {
+    return sampleWalletEvents(address);
+  }
+  if (!config.baseUrl) {
+    throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');
+  }
+
+  const url = `${config.baseUrl}/v1/wallets/${encodeURIComponent(address)}/events${buildQueryString(query)}`;
+  const response = await fetchWithTimeout(url, options);
+
+  if (!response.ok) {
+    throw await httpError(response);
+  }
+  return parseWalletEvents(response);
+}
+
+function buildQueryString(query: WalletEventsQuery): string {
+  // Built by hand: React Native's URLSearchParams does not implement every method.
+  const parts: string[] = [];
+  if (query.cursor !== undefined) {
+    parts.push(`cursor=${encodeURIComponent(query.cursor)}`);
+  }
+  if (query.limit !== undefined) {
+    parts.push(`limit=${encodeURIComponent(String(query.limit))}`);
+  }
+  return parts.length > 0 ? `?${parts.join('&')}` : '';
+}
+
+async function fetchWithTimeout(url: string, options: RequestOptions): Promise<Response> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const forwardAbort = () => controller.abort();
+  options.signal?.addEventListener('abort', forwardAbort);
+
+  try {
+    const fetchImpl = options.fetchImpl ?? fetch;
+    return await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+  } catch (error) {
+    if (timedOut) {
+      throw new ApiRequestError('timeout', `request timed out after ${REQUEST_TIMEOUT_MS} ms`);
+    }
+    if (options.signal?.aborted) {
+      throw new ApiRequestError('aborted', 'request aborted by the caller');
+    }
+    throw new ApiRequestError('network', error instanceof Error ? error.message : String(error));
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', forwardAbort);
+  }
+}
+
+async function httpError(response: Response): Promise<ApiRequestError> {
+  const body = await readJson(response);
+  const code = isApiErrorBody(body) ? body.error.code : undefined;
+  return new ApiRequestError('http', `API responded with HTTP ${response.status}`, {
+    status: response.status,
+    code,
+    retryAfterSeconds: parseRetryAfter(response.headers.get('Retry-After')),
+  });
+}
+
+async function parseWalletEvents(response: Response): Promise<WalletEventsResponse> {
+  const body = await readJson(response);
+  if (!isWalletEventsResponse(body)) {
+    throw new ApiRequestError('invalid_response', 'response does not match the v1 contract');
+  }
+  return body;
+}
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function parseRetryAfter(header: string | null): number | undefined {
+  if (header === null || !/^\d+$/.test(header.trim())) {
+    return undefined;
+  }
+  return Number(header.trim());
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isApiErrorBody(value: unknown): value is ApiErrorBody {
+  if (!isRecord(value) || !isRecord(value.error)) {
+    return false;
+  }
+  return API_ERROR_CODES.includes(value.error.code as ApiErrorCode);
+}
+
+/** Shallow check of the top-level shape; the API is trusted for the nested fields. */
+function isWalletEventsResponse(value: unknown): value is WalletEventsResponse {
+  return (
+    isRecord(value) &&
+    typeof value.address === 'string' &&
+    Array.isArray(value.transactions) &&
+    isRecord(value.page) &&
+    (value.next_cursor === null || typeof value.next_cursor === 'string')
+  );
+}

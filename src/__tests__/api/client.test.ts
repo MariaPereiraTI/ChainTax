@@ -1,0 +1,111 @@
+import { fetchWalletEvents } from '@/api/client';
+import type { ApiConfig } from '@/api/config';
+import { ApiRequestError } from '@/api/errors';
+import { sampleWalletEvents } from '@/api/sample-data';
+
+const ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+const LIVE_CONFIG: ApiConfig = { baseUrl: 'https://api.test', useSampleData: false };
+
+function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+async function captureError(promise: Promise<unknown>): Promise<ApiRequestError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof ApiRequestError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('expected the request to fail');
+}
+
+describe('fetchWalletEvents', () => {
+  it('returns synthetic data without calling the network in sample mode', async () => {
+    const fetchImpl = jest.fn();
+    const data = await fetchWalletEvents(ADDRESS, {}, {
+      config: { baseUrl: '', useSampleData: true },
+      fetchImpl,
+    });
+    expect(data.address).toBe(ADDRESS);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('fails with a config error when the API URL is missing', async () => {
+    const error = await captureError(
+      fetchWalletEvents(ADDRESS, {}, { config: { baseUrl: '', useSampleData: false } }),
+    );
+    expect(error.kind).toBe('config');
+  });
+
+  it('calls the v1 events path with the query and returns the body', async () => {
+    const body = sampleWalletEvents(ADDRESS);
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, body));
+
+    const data = await fetchWalletEvents(ADDRESS, { cursor: 'a b', limit: 20 }, { config: LIVE_CONFIG, fetchImpl });
+
+    expect(fetchImpl).toHaveBeenCalledWith(
+      `https://api.test/v1/wallets/${ADDRESS}/events?cursor=a%20b&limit=20`,
+      expect.objectContaining({ headers: { Accept: 'application/json' } }),
+    );
+    expect(data).toEqual(body);
+  });
+
+  it('maps an API error body and the Retry-After header', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(429, { error: { code: 'rate_limited', message: 'slow down' } }, { 'Retry-After': '12' }),
+      );
+
+    const error = await captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error).toMatchObject({ kind: 'http', status: 429, code: 'rate_limited', retryAfterSeconds: 12 });
+  });
+
+  it('ignores an unknown error code instead of trusting it', async () => {
+    const fetchImpl = jest
+      .fn()
+      .mockResolvedValue(jsonResponse(500, { error: { code: 'surprise', message: 'x' } }));
+
+    const error = await captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error).toMatchObject({ kind: 'http', status: 500, code: undefined });
+  });
+
+  it('rejects a 200 body that does not match the contract', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, { hello: 'world' }));
+
+    const error = await captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.kind).toBe('invalid_response');
+  });
+
+  it('reports a network failure', async () => {
+    const fetchImpl = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
+
+    const error = await captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.kind).toBe('network');
+  });
+
+  it('reports a timeout when the API does not answer in time', async () => {
+    jest.useFakeTimers();
+    const fetchImpl: typeof fetch = (_input, init) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+
+    const pending = captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+    jest.runAllTimers();
+    const error = await pending;
+    jest.useRealTimers();
+
+    expect(error.kind).toBe('timeout');
+  });
+});
