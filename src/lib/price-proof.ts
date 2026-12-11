@@ -1,5 +1,5 @@
 import type { PriceClaim, PriceSource } from '@/api/types';
-import { displayLocalDateTime, displayLocalTime, displayUsd, UNAVAILABLE_TEXT } from '@/lib/format';
+import { displayLocalDate, displayLocalDateTime, displayLocalTime, displayUsd, UNAVAILABLE_TEXT } from '@/lib/format';
 
 /** One labelled line of the "Why this number?" explanation. */
 export interface ProofRow {
@@ -47,7 +47,12 @@ function candlePeriod(claim: PriceClaim): string {
   if (!claim.candle) {
     return UNAVAILABLE_TEXT;
   }
-  return `${displayLocalDateTime(claim.candle.open_time)} to ${displayLocalDateTime(claim.candle.close_time)}`;
+  const { open_time: open, close_time: close } = claim.candle;
+  // An hourly candle almost always sits inside one local day: say the date once.
+  if (displayLocalDate(open) === displayLocalDate(close)) {
+    return `${displayLocalDate(open)}, ${displayLocalTime(open)} to ${displayLocalTime(close)}`;
+  }
+  return `${displayLocalDateTime(open)} to ${displayLocalDateTime(close)}`;
 }
 
 /** One sentence that says what the value rests on, before any detail. */
@@ -83,9 +88,9 @@ export function describeReferenceProof(claim: PriceClaim): ProofRow[] {
       value: `${displayUsd(claim.point_usd)}, between ${displayUsd(claim.lo_usd)} and ${displayUsd(claim.hi_usd)}`,
       group: 'evidence',
     },
-    { label: 'Source', value: 'CoinGecko, hourly candle', group: 'evidence' },
     { label: 'Candle', value: candlePeriod(claim), group: 'evidence' },
-    { label: 'Distance from the transaction', value: formatDistance(claim.distance_seconds), group: 'evidence' },
+    { label: 'Source', value: 'CoinGecko, hourly candle', group: 'technical' },
+    { label: 'Distance from the transaction', value: formatDistance(claim.distance_seconds), group: 'technical' },
     { label: 'Request', value: requestLine(claim.source), group: 'technical' },
     { label: 'Queried at', value: displayLocalDateTime(claim.queried_at), group: 'technical' },
     { label: 'Response hash (SHA-256)', value: text(claim.raw_hash), group: 'technical' },

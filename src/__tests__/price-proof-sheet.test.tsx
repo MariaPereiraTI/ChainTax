@@ -20,17 +20,20 @@ test('explains a reference value with the evidence from the claim', async () => 
   expect(screen.getByText('Reference')).toBeOnTheScreen();
   expect(screen.getByText('Range $212.70 to $214.35')).toBeOnTheScreen();
   expect(screen.getByText(/CoinGecko candle, 22 min 5 s from the transaction/)).toBeOnTheScreen();
-  expect(screen.getByText('CoinGecko, hourly candle')).toBeOnTheScreen();
-  expect(screen.getByText('22 min 5 s')).toBeOnTheScreen();
+  expect(screen.getByText('Price per unit')).toBeOnTheScreen();
+  expect(screen.getByText('Candle')).toBeOnTheScreen();
 });
 
 test('keeps the request and the hash folded until asked for', async () => {
   await render(<PriceProofSheet subject={{ title: '−1.5 SOL', claim: swap.events[0].price }} onClose={jest.fn()} />);
   expect(screen.queryByText(/GET \/coins/)).toBeNull();
   expect(screen.queryByText('0'.repeat(64))).toBeNull();
+  expect(screen.queryByText('CoinGecko, hourly candle')).toBeNull();
 
   await fireEvent.press(screen.getByText('Show technical details'));
 
+  expect(screen.getByText('CoinGecko, hourly candle')).toBeOnTheScreen();
+  expect(screen.getByText('22 min 5 s')).toBeOnTheScreen();
   expect(screen.getByText(/GET \/coins\/solana\/ohlc\/range\?/)).toBeOnTheScreen();
   expect(screen.getByText('0'.repeat(64))).toBeOnTheScreen();
   expect(screen.getByText('Hide technical details')).toBeOnTheScreen();

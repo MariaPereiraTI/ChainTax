@@ -55,7 +55,7 @@ describe('describeReferenceProof', () => {
     expect(row(rows, 'Distance from the transaction')).toBe('22 min 5 s');
     expect(row(rows, 'Request')).toContain('GET /coins/solana/ohlc/range?vs_currency=usd');
     expect(row(rows, 'Response hash (SHA-256)')).toBe('0'.repeat(64));
-    expect(row(rows, 'Candle')).toMatch(/ to /);
+    expect(row(rows, 'Candle')).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 2026, .+ to \d{1,2}:\d{2} [AP]M$/);
   });
 
   it('shows a malformed field as unavailable and keeps the other lines', () => {
@@ -99,11 +99,13 @@ describe('rangeLine', () => {
 });
 
 describe('proof row groups', () => {
-  it('keeps the request, query time and hash as technical lines', () => {
+  it('keeps the source, distance, request, query time and hash as technical lines', () => {
     const groups = Object.fromEntries(describeReferenceProof(reference).map((item) => [item.label, item.group]));
 
-    expect(groups['Source']).toBe('evidence');
-    expect(groups['Distance from the transaction']).toBe('evidence');
+    expect(groups['Price per unit']).toBe('evidence');
+    expect(groups['Candle']).toBe('evidence');
+    expect(groups['Source']).toBe('technical');
+    expect(groups['Distance from the transaction']).toBe('technical');
     expect(groups['Request']).toBe('technical');
     expect(groups['Response hash (SHA-256)']).toBe('technical');
   });
