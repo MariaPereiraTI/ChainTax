@@ -32,7 +32,12 @@ function page(
     address: ADDRESS,
     network: 'mainnet-beta',
     transactions: signatures.map(transaction),
-    page: { ...range, history_complete: nextCursor === null },
+    page: {
+      ...range,
+      history_complete: nextCursor === null,
+      unavailable_count: 0,
+      failed_decode_count: 0,
+    },
     next_cursor: nextCursor,
   };
 }
