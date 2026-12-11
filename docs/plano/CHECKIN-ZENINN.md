@@ -74,7 +74,7 @@ Os mesmos do Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Cores dos selos (Referência / Sem preço) e modo escuro com Tailwind
 - [x] Cliente HTTP usando `EXPO_PUBLIC_CHAINTAX_API_URL`, com tempo limite e estados de carregando, erro e vazio
 - [x] Rodapé "Data provided by CoinGecko" com link em toda tela que mostra preço
-- [ ] **Validar no celular pelo Expo Go** que o Tailwind funciona (ainda não testado)
+- [x] **Validar no celular pelo Expo Go** que o Tailwind funciona (validado em 11/12 num Samsung A15, Android 16; corrigido o corte de texto em `font-semibold` com o utilitário `font-strong`)
 - Dados de exemplo: `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA=true` no `.env` mostra dados sintéticos, com uma faixa "Sample data" na tela, até a API do Wallace estar no ar
 - **Critério de aceite:** o app abre no celular e navega com dados falsos rotulados como falsos
 
