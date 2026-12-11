@@ -154,9 +154,10 @@
 - [x] Teste: alterar um campo quebra o hash e é detectado
 - Onde o livro fica e quais registros entram nele vêm da #002 e da #017; o pacote não depende disso
 
-### [ ] #017 — [BACKEND] Perguntas e respostas
+### [x] #017 — [BACKEND] Perguntas e respostas
 `priority: high` · dep: #014, #016 (Santozz-x) · **2,5 dias**
-- [ ] Hipóteses plausíveis, fila ordenada pelo quanto cada resposta estreita a faixa, resposta selada no livro
+- [x] Hipóteses plausíveis, fila ordenada pelo quanto cada resposta estreita a faixa, resposta selada no livro ([`docs/questions.md`](../questions.md); `POST /v1/answers` e `POST /v1/ledger/verify`)
+- A fila de uma carteira na API e a tela de perguntas dependem do motor de custo ligado ao histórico inteiro (#016) e do app (Zeninn)
 
 ### [ ] #020 — [INTEGRATION] Pacote de evidência do Circuit Breaker (fluxo A) 🔒
 `priority: medium` · dep: #014, exemplo real de pacote · **3 dias**
