@@ -72,8 +72,14 @@ func checkPermissions(mode fs.FileMode) error {
 
 // Load reads every record in file order. It decodes strictly and fails on
 // an incomplete last line instead of dropping it.
-func (s *FileStore) Load(ctx context.Context) (records []Record, err error) {
-	file, err := os.Open(s.path)
+func (s *FileStore) Load(ctx context.Context) ([]Record, error) {
+	return ReadFile(ctx, s.path)
+}
+
+// ReadFile reads a ledger file without creating or changing it, for
+// verification.
+func ReadFile(ctx context.Context, path string) (records []Record, err error) {
+	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open ledger file: %w", err)
 	}
