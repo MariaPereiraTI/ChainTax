@@ -83,6 +83,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] Repetir com a carteira da demo e com a API publicada: depende da #044 e da #018 (Wallace)
 - [x] Aviso quando `page.unavailable_count` ou `page.failed_decode_count` for maior que 0: soma as páginas carregadas e diz que essas transações não aparecem nem entram em total. Validado no celular com os dados de exemplo em 11/12 (PR da branch `feature/032b-unreadable-transactions-notice`)
 - ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
+- [x] Primeira página mais rápida (#046): o app pede 8 transações por página em vez de 20 e mostra um esqueleto no formato da lista enquanto carrega. Testado em 11/12 no celular com a API local: primeira página em menos de 1 s com o cache da API quente; uma segunda página fria ainda levou cerca de 20 s na API (PR da branch `feature/046-fast-first-page`)
 - **Critério de aceite:** a carteira da demo aparece inteira e sem travar o celular
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
