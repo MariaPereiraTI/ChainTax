@@ -147,10 +147,11 @@
 `priority: high` · dep: #012 · **1,5 dia**
 - [ ] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez
 
-### [ ] #014 — [BACKEND] Livro-razão com registros encadeados
+### [x] #014 — [BACKEND] Livro-razão com registros encadeados
 `priority: high` · dep: #002 · **2 dias**
-- [ ] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar
-- [ ] Teste: alterar um campo quebra o hash e é detectado
+- [x] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar ([`docs/ledger.md`](../ledger.md))
+- [x] Teste: alterar um campo quebra o hash e é detectado
+- Onde o livro fica e quais registros entram nele vêm da #002 e da #017; o pacote não depende disso
 
 ### [ ] #017 — [BACKEND] Perguntas e respostas
 `priority: high` · dep: #014, #016 (Santozz-x) · **2,5 dias**
