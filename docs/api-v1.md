@@ -2,7 +2,7 @@
 
 This document is the agreement between the mobile app and the ChainTax API (`api/`, Go). The API returns exactly what is described here, and the app relies on nothing else. The TypeScript types for the app are in [`src/api/types.ts`](../src/api/types.ts) and must stay in sync with this file.
 
-Status: **draft for the December 14 delivery** (issue #003). Nothing here is implemented yet except `GET /v1/health`.
+Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /v1/health` and `GET /v1/wallets/{address}/events` with CoinGecko price claims. The app still shows placeholder screens.
 
 ## General rules
 
@@ -67,7 +67,7 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
             "source": {
               "provider": "coingecko",
               "endpoint": "/coins/solana/ohlc/range",
-              "params": { "vs_currency": "usd", "interval": "hourly", "from": "1793714400", "to": "1793718000" }
+              "params": { "vs_currency": "usd", "interval": "hourly", "precision": "full", "from": "1793714400", "to": "1793718000" }
             },
             "candle": { "open_time": "2026-11-03T14:00:00Z", "close_time": "2026-11-03T15:00:00Z" },
             "distance_seconds": 1325,
@@ -109,7 +109,9 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
   "page": {
     "from": "2026-11-03T14:22:05Z",
     "to": "2026-12-09T20:01:44Z",
-    "history_complete": false
+    "history_complete": false,
+    "unavailable_count": 0,
+    "failed_decode_count": 0
   },
   "next_cursor": "4Hq9..."
 }
@@ -128,7 +130,7 @@ Values above are illustrative.
 | `kind` | `swap` \| `payment` \| `receipt` \| `fee` \| `unclassified` | Classification of the owner's net flow (see below). |
 | `events` | Event[] | The owner's net movements, excluding the network fee. Empty for `kind: "fee"`. |
 | `fee` | Fee or `null` | The network fee in SOL. `null` when the owner did not pay it. |
-| `raw_hash` | string | SHA-256 (lowercase hex) of the raw `getTransaction` response body the events were derived from. |
+| `raw_hash` | string | SHA-256 (lowercase hex) of the `result` field of the raw `getTransaction` response the events were derived from. |
 
 **Classification for the delivery.** Any other shape is `unclassified`.
 
@@ -190,13 +192,15 @@ Values above are illustrative.
 
 | `reason` | Meaning | Changes later? |
 |---|---|---|
-| `unsupported_asset` | The asset is not one of the supported assets. | No (until support is added) |
-| `candle_not_closed` | The transaction is in the current hour, whose candle is not closed yet. | Yes, after the hour closes |
+| `unsupported_asset` | CoinGecko does not list the token, so it has no aggregated price. | No (until support is added) |
+| `candle_not_closed` | The candle of the trade hour is not available yet: the hour is still open, or it closed minutes ago and CoinGecko has not published it. | Yes, a few minutes after the hour closes |
 | `missing_block_time` | The RPC returned no block time. | No |
 | `no_data` | CoinGecko returned no candle for that hour. | No |
-| `source_unavailable` | CoinGecko failed or its quota ran out. | Yes, retry later |
+| `source_unavailable` | CoinGecko failed, its quota ran out, the API has no key, or the page's 8 second pricing budget ended. | Yes, retry later |
 
-A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00.
+**Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
+
+A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00. Prices keep at most 24 fraction digits; a longer one is rounded, outward for the range.
 
 ### Page
 
@@ -204,9 +208,15 @@ A price is **never** invented, never taken from the current price, and USDC or U
 |---|---|---|
 | `page.from`, `page.to` | time or `null` | Oldest and newest `block_time` in this page. `null` when the page is empty. |
 | `page.history_complete` | boolean | `true` when there is no older transaction to read. |
+| `page.unavailable_count` | integer | Transactions in this page whose raw body the RPC did not return (`result: null`). They are not priced and not counted. |
+| `page.failed_decode_count` | integer | Transactions in this page whose raw body could not be decoded. They are not priced and not counted. |
 | `next_cursor` | string or `null` | Pass it as `cursor` to get older transactions. `null` on the last page. |
 
+A page can hold fewer than `limit` transactions: when the RPC times out or fails partway through, the API returns what it read, with `history_complete: false` and a `next_cursor` that continues from there. It answers `502` only when nothing could be read.
+
 An address with no history returns `200` with an empty `transactions` list, `history_complete: true` and `next_cursor: null`.
+
+**Known limitation.** The page is built from `getSignaturesForAddress` for the wallet address itself. SPL token account histories are not scanned yet (#011), so a token receipt into a token account that never appears in a wallet-key transaction can be missing, and `history_complete` describes the wallet-key history only.
 
 **Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
 

@@ -74,7 +74,8 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ### [ ] #033b — [BACKEND] Preço de token fora de SOL, USDC e USDT
 `priority: high` · dep: #033 · **0,5 dia**
-- [ ] `/onchain/networks/solana/tokens/{mint}/ohlcv/hour`, rotulado como referência de um único pool (a seleção de pools continua na #034)
+- [ ] Token listado na CoinGecko: id descoberto por `/onchain/networks/solana/tokens/{mint}` e preço pelo candle agregado de `/coins/{id}/ohlc/range`, como o SOL
+- [ ] Token não listado continua **Sem preço**. O preço de um único pool (`/ohlcv/hour`, previsto antes) ficou de fora: um token com liquidez zero devolvia preço, e um airdrop entraria no total em USD. Pools ficam na #034, com seleção
 
 **Se atrasar, cortar nesta ordem:** #033b e o cache por `(ativo, hora)` (o limite de requisições da API segura o consumo da chave). **Não cortar:** a faixa do candle, o Sem preço honesto, a resposta bruta com hash e a chave fora de log.
 

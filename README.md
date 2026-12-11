@@ -13,7 +13,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
-> **Today** the app shows a placeholder screen and the API only answers `GET /v1/health`. What follows is the target, not what works yet.
+> **Today** the app shows a placeholder screen and the API answers `GET /v1/health` and `GET /v1/wallets/{address}/events`. What follows is the target, not what works yet.
 
 Paste a public Solana address. ChainTax:
 
@@ -41,7 +41,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 - Live app: `TODO`
 - 3-minute video: `TODO`
 
-The demo runs **execution on devnet and valuation with mainnet prices**. Every demo screen carries that label.
+The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet.
 
 ---
 
@@ -69,15 +69,10 @@ cp .env.example .env
 
 # CoinGecko API key (Analyst/Pro). Read only by the API, never sent to the app.
 COINGECKO_API_KEY=
-COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
 
 # Solana RPC used to read wallet history (read-only).
 # May contain a credential: it is never printed or written to the ledger.
 SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-
-# Demo mode: read wallet history from devnet, price with mainnet data
-CHAINTAX_DEMO_DEVNET=false
-SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
 
 # Address the API listens on. ":8080" accepts connections from the whole network,
 # which a phone needs during development. Use "127.0.0.1:8080" when it does not.
@@ -97,7 +92,7 @@ CHAINTAX_SNAPSHOT_KEY_PATH=
 ```bash
 npm install
 npm start        # Expo dev server; scan the QR code with Expo Go
-npm run api      # API on :8080 (only GET /v1/health so far)
+npm run api      # API on :8080 (health and wallet events)
 ```
 
 Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](docs/rodar-no-celular.md).
@@ -358,15 +353,15 @@ chaintax replay:
 
 Exit codes match Circuit Breaker's `cbctl verify`. Secrets come from environment variables, never from command-line arguments, and no output prints the RPC URL or a private key.
 
-#### API (planned)
+#### API
 
-Only `GET /v1/health` exists today. The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md).
-
+The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md). Wallet history is live; prices are `no_price` until #035.
 
 | Method and path | Input | Response |
 |---|---|---|
-| `GET /v1/price` | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 | `GET /v1/health` | none | Service status, no internals |
+| `GET /v1/wallets/{address}/events` | `address` (path), `limit` (1–20), `cursor` | Transactions with events, page bounds and `next_cursor` |
+| `GET /v1/price` (planned) | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 
 Fail-closed errors: `404` with `no_price` and the reason when no source is acceptable, `429` with `Retry-After` when the quota runs out.
 
@@ -515,7 +510,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 - Public RPC nodes may not keep old history. The report states its real coverage.
 - Complex DeFi, NFTs, staking and lending are out of scope. They appear as "unclassified" and are excluded from totals.
 - Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. `TODO: supported exchanges`
-- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, CoinGecko calls per wallet, and reading wallet history on devnet.
+- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, and CoinGecko calls per wallet.
 - **Not tax, legal or financial advice.** ChainTax reports facts and ranges in USD. Any tax figure must come from a rule pack signed by a qualified professional.
 
 ## Contributing

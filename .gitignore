@@ -54,3 +54,6 @@ yarn-error.*
 # test coverage and Go build output
 coverage/
 /api/chaintax-api
+
+# raw RPC responses written when running the API from api/
+/api/data/

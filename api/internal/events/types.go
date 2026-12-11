@@ -1,0 +1,116 @@
+// Package events derives the owner's net flows for one Solana transaction and
+// classifies it the way the v1 contract describes. It never guesses: a shape it
+// does not recognise is unclassified and stays out of the totals.
+package events
+
+import (
+	"math/big"
+	"time"
+)
+
+// Transaction kinds from the v1 contract.
+const (
+	KindSwap         = "swap"
+	KindPayment      = "payment"
+	KindReceipt      = "receipt"
+	KindFee          = "fee"
+	KindUnclassified = "unclassified"
+)
+
+// Directions of one event, from the owner's point of view.
+const (
+	DirectionIn  = "in"
+	DirectionOut = "out"
+)
+
+// Asset kinds.
+const (
+	KindNative = "native"
+	KindToken  = "token"
+)
+
+// Native SOL values.
+const (
+	NativeSymbol   = "SOL"
+	NativeDecimals = 9
+)
+
+// Known Solana token mints.
+const (
+	WrappedSOLMint = "So11111111111111111111111111111111111111112"
+	USDCMint       = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+	USDTMint       = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
+)
+
+var knownSymbols = map[string]string{
+	WrappedSOLMint: "wSOL",
+	USDCMint:       "USDC",
+	USDTMint:       "USDT",
+}
+
+// Asset identifies the currency of a flow. Mint and Symbol are null in JSON
+// when they do not apply.
+type Asset struct {
+	Kind     string  `json:"kind"`
+	Mint     *string `json:"mint"`
+	Symbol   *string `json:"symbol"`
+	Decimals int     `json:"decimals"`
+}
+
+// Key returns a stable key used for grouping and conservation checks.
+func (a Asset) Key() string {
+	if a.Kind == KindNative {
+		return NativeSymbol
+	}
+	if a.Mint == nil {
+		return ""
+	}
+	return *a.Mint
+}
+
+// Flow is a signed amount in the asset's smallest unit.
+type Flow struct {
+	Asset  Asset
+	Amount *big.Int
+}
+
+// Event is one movement of an asset for the wallet.
+type Event struct {
+	ID        string `json:"id"`
+	Direction string `json:"direction"`
+	Asset     Asset  `json:"asset"`
+	Amount    string `json:"amount"`
+	InTotals  bool   `json:"in_totals"`
+	flow      Flow
+}
+
+// Fee is the network fee the owner paid, in SOL.
+type Fee struct {
+	Amount string
+	amount *big.Int
+}
+
+// Transaction is one classified transaction about to leave the API.
+type Transaction struct {
+	Signature string
+	Slot      uint64
+	BlockTime *time.Time
+	Succeeded bool
+	Kind      string
+	Events    []Event
+	Fee       *Fee
+	RawHash   string
+}
+
+func nativeAsset() Asset {
+	symbol := NativeSymbol
+	return Asset{Kind: KindNative, Symbol: &symbol, Decimals: NativeDecimals}
+}
+
+func tokenAsset(mint string, decimals int) Asset {
+	asset := Asset{Kind: KindToken, Mint: &mint, Decimals: decimals}
+	if symbol, ok := knownSymbols[mint]; ok {
+		asset.Symbol = &symbol
+	}
+	return asset
+}

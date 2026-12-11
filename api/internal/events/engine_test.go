@@ -1,0 +1,458 @@
+package events
+
+import (
+	"encoding/json"
+	"math/big"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"chaintax/api/internal/decimal"
+	"chaintax/api/internal/solana"
+)
+
+const fixtureOwner = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+
+func ownerAddress(t *testing.T) solana.Address {
+	t.Helper()
+	owner, err := solana.ParseAddress(fixtureOwner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owner
+}
+
+func loadTransaction(t *testing.T, name string) *solana.TransactionResult {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tx solana.TransactionResult
+	if err := json.Unmarshal(data, &tx); err != nil {
+		t.Fatalf("decode %s: %v", name, err)
+	}
+	return &tx
+}
+
+func deriveFixture(t *testing.T, name string) (Transaction, bool) {
+	t.Helper()
+	tx := loadTransaction(t, name)
+	record := solana.TransactionRecord{
+		Signature:   "SIG",
+		Slot:        tx.Slot,
+		RawSHA256:   "hash",
+		Transaction: tx,
+	}
+	if tx.BlockTime != nil {
+		blockTime := time.Unix(*tx.BlockTime, 0).UTC()
+		record.BlockTime = &blockTime
+	}
+	result, included, err := NewEngine().Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatalf("derive %s: %v", name, err)
+	}
+	return result, included
+}
+
+func eventsOfDirection(t *testing.T, events []Event, direction string) []Event {
+	t.Helper()
+	var found []Event
+	for _, event := range events {
+		if event.Direction == direction {
+			found = append(found, event)
+		}
+	}
+	return found
+}
+
+func TestSwap(t *testing.T) {
+	result, included := deriveFixture(t, "swap_usdc_to_sol_synthetic.json")
+	if !included || result.Kind != KindSwap {
+		t.Fatalf("kind = %q, included = %v", result.Kind, included)
+	}
+	if !result.Succeeded {
+		t.Fatal("swap should be succeeded")
+	}
+	if result.BlockTime == nil || !result.BlockTime.Equal(time.Unix(1765300000, 0).UTC()) {
+		t.Fatalf("block time = %v", result.BlockTime)
+	}
+	if len(result.Events) != 2 {
+		t.Fatalf("events = %+v, want 2", result.Events)
+	}
+
+	outs := eventsOfDirection(t, result.Events, DirectionOut)
+	if len(outs) != 1 || outs[0].Asset.Mint == nil || *outs[0].Asset.Mint != USDCMint {
+		t.Fatalf("out = %+v", outs)
+	}
+	if outs[0].Amount != "10.000000" || !outs[0].InTotals {
+		t.Fatalf("out = %+v", outs[0])
+	}
+	ins := eventsOfDirection(t, result.Events, DirectionIn)
+	if len(ins) != 1 || ins[0].Asset.Kind != KindNative || ins[0].Amount != "0.500000000" {
+		t.Fatalf("in = %+v", ins)
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
+	}
+}
+
+func TestPayment(t *testing.T) {
+	result, _ := deriveFixture(t, "payment_sol_synthetic.json")
+	if result.Kind != KindPayment {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 1 || result.Events[0].Direction != DirectionOut || result.Events[0].Amount != "0.100000000" {
+		t.Fatalf("events = %+v", result.Events)
+	}
+}
+
+func TestReceiptFromTokenWithoutOwnerInAccountKeys(t *testing.T) {
+	result, _ := deriveFixture(t, "inflow_token_synthetic.json")
+	if result.Kind != KindReceipt {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 1 {
+		t.Fatalf("events = %+v", result.Events)
+	}
+	event := result.Events[0]
+	if event.Direction != DirectionIn || event.Asset.Mint == nil || *event.Asset.Mint != USDCMint {
+		t.Fatalf("event = %+v", event)
+	}
+	if event.Asset.Symbol == nil || *event.Asset.Symbol != "USDC" || event.Amount != "10.000000" {
+		t.Fatalf("event = %+v", event)
+	}
+	if result.Fee != nil {
+		t.Fatalf("owner did not pay the fee: %+v", result.Fee)
+	}
+}
+
+func TestFeeOnly(t *testing.T) {
+	result, _ := deriveFixture(t, "fee_only_synthetic.json")
+	if result.Kind != KindFee {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 0 {
+		t.Fatalf("events = %+v", result.Events)
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
+	}
+}
+
+func TestFailedTransactionIsFee(t *testing.T) {
+	result, _ := deriveFixture(t, "failed_swap_synthetic.json")
+	if result.Succeeded {
+		t.Fatal("failed transaction reported succeeded")
+	}
+	if result.Kind != KindFee || len(result.Events) != 0 {
+		t.Fatalf("result = %+v", result)
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
+	}
+}
+
+func TestMultiAssetIsUnclassified(t *testing.T) {
+	result, _ := deriveFixture(t, "multi_asset_synthetic.json")
+	if result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 3 {
+		t.Fatalf("events = %+v, want 3", result.Events)
+	}
+	for _, event := range result.Events {
+		if event.InTotals {
+			t.Fatalf("unclassified event entered the totals: %+v", event)
+		}
+	}
+}
+
+func TestMissingDataIsUnclassified(t *testing.T) {
+	result, _ := deriveFixture(t, "missing_data_synthetic.json")
+	if result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 0 {
+		t.Fatalf("events = %+v", result.Events)
+	}
+	if result.Fee == nil {
+		t.Fatal("fee should still be reported")
+	}
+}
+
+func TestDustIsCountedNotHidden(t *testing.T) {
+	result, _ := deriveFixture(t, "dust_inflow_synthetic.json")
+	if result.Kind != KindReceipt {
+		t.Fatalf("kind = %q", result.Kind)
+	}
+	if len(result.Events) != 1 || result.Events[0].Amount != "1" || result.Events[0].Asset.Decimals != 0 {
+		t.Fatalf("events = %+v", result.Events)
+	}
+	if !result.Events[0].InTotals {
+		t.Fatal("a receipt must enter the totals")
+	}
+}
+
+func TestWrapSOLIsUnclassified(t *testing.T) {
+	result, included := deriveFixture(t, "wrap_sol_synthetic.json")
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("kind = %q, included = %v", result.Kind, included)
+	}
+	if len(result.Events) != 2 {
+		t.Fatalf("events = %+v, want native SOL and wSOL", result.Events)
+	}
+	for _, event := range result.Events {
+		if event.InTotals {
+			t.Fatalf("a wrap entered the totals: %+v", event)
+		}
+	}
+	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
+		t.Fatalf("fee = %+v", result.Fee)
+	}
+}
+
+func TestUnrelatedTransactionIsSkipped(t *testing.T) {
+	result, included := deriveFixture(t, "unrelated_synthetic.json")
+	if included {
+		t.Fatalf("unrelated transaction was included: %+v", result)
+	}
+}
+
+func TestUnavailableTransactionIsSkipped(t *testing.T) {
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG"}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if included {
+		t.Fatalf("unavailable transaction was included: %+v", result)
+	}
+}
+
+func TestMissingOwnerIsUnclassified(t *testing.T) {
+	owner := ownerAddress(t)
+	tx := &solana.TransactionResult{
+		Slot: 1,
+		Transaction: solana.Transaction{
+			Message: solana.Message{
+				AccountKeys: []solana.AccountKey{{Pubkey: owner.String(), Signer: true, Writable: true}},
+			},
+		},
+		Meta: &solana.Meta{
+			Err:          json.RawMessage("null"),
+			PreBalances:  []uint64{100},
+			PostBalances: []uint64{100},
+			PreTokenBalances: []solana.TokenBalance{{
+				Mint:          USDCMint,
+				UiTokenAmount: solana.TokenAmount{Amount: "100", Decimals: 6},
+			}},
+		},
+	}
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG", Transaction: tx}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("result = %+v, included = %v", result, included)
+	}
+}
+
+func TestNilMetaIsUnclassified(t *testing.T) {
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{
+		Signature:   "SIG",
+		Transaction: &solana.TransactionResult{Slot: 1},
+	}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("result = %+v, included = %v", result, included)
+	}
+}
+
+func TestEventIDsAreStable(t *testing.T) {
+	engine := NewEngine()
+	tx := loadTransaction(t, "swap_usdc_to_sol_synthetic.json")
+	record := solana.TransactionRecord{Signature: "SIG", Transaction: tx}
+	first, _, err := engine.Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _, err := engine.Derive(record, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first.Events) != 2 {
+		t.Fatalf("events = %+v", first.Events)
+	}
+	if first.Events[0].ID != "SIG:0" || first.Events[1].ID != "SIG:1" {
+		t.Fatalf("ids = %q, %q", first.Events[0].ID, first.Events[1].ID)
+	}
+	for i := range first.Events {
+		if first.Events[i].ID != second.Events[i].ID {
+			t.Fatalf("event %d is not deterministic", i)
+		}
+	}
+}
+
+func TestEventJSONContract(t *testing.T) {
+	result, _ := deriveFixture(t, "swap_usdc_to_sol_synthetic.json")
+	encoded, err := json.Marshal(result.Events[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"id", "direction", "asset", "amount", "in_totals"} {
+		if _, ok := fields[key]; !ok {
+			t.Fatalf("event JSON missing %q: %s", key, encoded)
+		}
+	}
+	if _, ok := fields["flow"]; ok {
+		t.Fatalf("event JSON leaked the internal flow: %s", encoded)
+	}
+
+	native, _ := deriveFixture(t, "payment_sol_synthetic.json")
+	encoded, err = json.Marshal(native.Events[0].Asset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(encoded) || string(encoded) == "" {
+		t.Fatalf("asset JSON = %s", encoded)
+	}
+	var assetFields map[string]json.RawMessage
+	if err := json.Unmarshal(encoded, &assetFields); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(assetFields["mint"]); got != "null" {
+		t.Fatalf("native mint = %s, want null", got)
+	}
+}
+
+// TestConservation checks, for every fixture, that the events plus the fee equal
+// the owner's balance change in each asset.
+func TestConservation(t *testing.T) {
+	fixtures := []string{
+		"swap_usdc_to_sol_synthetic.json",
+		"payment_sol_synthetic.json",
+		"inflow_token_synthetic.json",
+		"fee_only_synthetic.json",
+		"failed_swap_synthetic.json",
+		"multi_asset_synthetic.json",
+		"dust_inflow_synthetic.json",
+		"wrap_sol_synthetic.json",
+	}
+	// missing_data_synthetic.json is excluded on purpose: its invalid token
+	// amount cannot be conserved, which is why it stays unclassified.
+	for _, name := range fixtures {
+		t.Run(name, func(t *testing.T) {
+			result, included := deriveFixture(t, name)
+			if !included {
+				t.Fatal("fixture should touch the owner")
+			}
+			want := rawDeltas(t, loadTransaction(t, name))
+			got := eventDeltas(t, result)
+			for key, value := range want {
+				if value.Sign() == 0 {
+					continue
+				}
+				if got[key] == nil || got[key].Cmp(value) != 0 {
+					t.Fatalf("conservation for %s: events %v, balance change %v", key, got[key], value)
+				}
+			}
+			for key, value := range got {
+				if value.Sign() == 0 {
+					continue
+				}
+				if want[key] == nil {
+					t.Fatalf("event for %s without a balance change", key)
+				}
+			}
+		})
+	}
+}
+
+func rawDeltas(t *testing.T, tx *solana.TransactionResult) map[string]*big.Int {
+	t.Helper()
+	meta := tx.Meta
+	deltas := make(map[string]*big.Int)
+	add := func(key string, amount *big.Int) {
+		if deltas[key] == nil {
+			deltas[key] = new(big.Int)
+		}
+		deltas[key].Add(deltas[key], amount)
+	}
+
+	ownerKey := fixtureOwner
+	for i, key := range tx.Transaction.Message.AccountKeys {
+		if key.Pubkey != ownerKey || i >= len(meta.PreBalances) || i >= len(meta.PostBalances) {
+			continue
+		}
+		add(NativeSymbol, new(big.Int).Sub(
+			new(big.Int).SetUint64(meta.PostBalances[i]),
+			new(big.Int).SetUint64(meta.PreBalances[i]),
+		))
+	}
+	for _, balance := range meta.PreTokenBalances {
+		if balance.Owner == nil || *balance.Owner != ownerKey {
+			continue
+		}
+		amount, ok := new(big.Int).SetString(balance.UiTokenAmount.Amount, 10)
+		if !ok {
+			continue
+		}
+		add(balance.Mint, amount.Neg(amount))
+	}
+	for _, balance := range meta.PostTokenBalances {
+		if balance.Owner == nil || *balance.Owner != ownerKey {
+			continue
+		}
+		amount, ok := new(big.Int).SetString(balance.UiTokenAmount.Amount, 10)
+		if !ok {
+			continue
+		}
+		add(balance.Mint, amount)
+	}
+	return deltas
+}
+
+func eventDeltas(t *testing.T, result Transaction) map[string]*big.Int {
+	t.Helper()
+	deltas := make(map[string]*big.Int)
+	add := func(key string, amount *big.Int) {
+		if deltas[key] == nil {
+			deltas[key] = new(big.Int)
+		}
+		deltas[key].Add(deltas[key], amount)
+	}
+
+	for _, event := range result.Events {
+		value, err := decimal.Parse(event.Amount)
+		if err != nil {
+			t.Fatalf("event amount %q: %v", event.Amount, err)
+		}
+		units, err := value.ToUnits(event.Asset.Decimals)
+		if err != nil {
+			t.Fatalf("event amount %q: %v", event.Amount, err)
+		}
+		if event.Direction == DirectionOut {
+			units.Neg(units)
+		}
+		add(event.Asset.Key(), units)
+	}
+	if result.Fee != nil {
+		value, err := decimal.Parse(result.Fee.Amount)
+		if err != nil {
+			t.Fatalf("fee amount %q: %v", result.Fee.Amount, err)
+		}
+		units, err := value.ToUnits(NativeDecimals)
+		if err != nil {
+			t.Fatalf("fee amount %q: %v", result.Fee.Amount, err)
+		}
+		add(NativeSymbol, units.Neg(units))
+	}
+	return deltas
+}
