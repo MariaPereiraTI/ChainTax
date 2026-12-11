@@ -12,7 +12,7 @@
 
 ## ⚠️ Urgente (hoje, 11/12)
 
-- [ ] **Passar a chave da CoinGecko a Santozz-x e a Wallace por canal privado** (nunca por issue, PR ou chat público). Cada um guarda a chave só no `.env` local; Wallace também a coloca nas variáveis de ambiente do host (#018).
+- [x] **Passar a chave da CoinGecko a Santozz-x e a Wallace por canal privado** (entregue em 11/12) (nunca por issue, PR ou chat público). Cada um guarda a chave só no `.env` local; Wallace também a coloca nas variáveis de ambiente do host (#018).
 - [ ] **Revisar o PR #3 de Wallace** (#010 a #013 e #018) para ser mesclado hoje: Santozz-x depende dele para começar a #033.
 - [ ] **Decidir a trilha e a plataforma.** O listing da Consumer Apps manda app Android nativo para a Seeker Mobile Apps. Perguntar aos organizadores se um app React Native conta como nativo; na dúvida, entregar a versão web (#041).
 
