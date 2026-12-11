@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { fetchWalletEvents } from '@/api/client';
 import { ApiRequestError } from '@/api/errors';
 import type { WalletEventsResponse, WalletTransaction } from '@/api/types';
-import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
+import { PAGE_SIZE, useWalletTimeline } from '@/hooks/use-wallet-timeline';
 
 jest.mock('@/api/client', () => ({ fetchWalletEvents: jest.fn() }));
 
@@ -77,7 +77,7 @@ it('loads the first page and exposes its coverage', async () => {
     historyComplete: false,
     unreadableCount: 0,
   });
-  expect(fetchMock).toHaveBeenCalledWith(ADDRESS, {}, expect.anything());
+  expect(fetchMock).toHaveBeenCalledWith(ADDRESS, { limit: PAGE_SIZE }, expect.anything());
 });
 
 it('shows the error of a failed first page and starts over on reload', async () => {
@@ -109,7 +109,7 @@ it('appends the next page without duplicates and extends the coverage back in ti
     historyComplete: true,
     unreadableCount: 0,
   });
-  expect(fetchMock).toHaveBeenLastCalledWith(ADDRESS, { cursor: 'cursor-2' }, expect.anything());
+  expect(fetchMock).toHaveBeenLastCalledWith(ADDRESS, { cursor: 'cursor-2', limit: PAGE_SIZE }, expect.anything());
 });
 
 it('adds up the unreadable transactions of every page', async () => {
