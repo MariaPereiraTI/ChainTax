@@ -47,7 +47,7 @@ func (s *Service) coinID(ctx context.Context, mint *string) (string, Reason) {
 	if !mintPattern.MatchString(*mint) {
 		return "", ReasonUnsupportedAsset
 	}
-	if s.client.apiKey == "" {
+	if s.client.apiKey.IsZero() {
 		return "", ReasonSourceUnavailable
 	}
 	id, reason := s.coins.get(ctx, *mint, func(ctx context.Context) (string, Reason) {

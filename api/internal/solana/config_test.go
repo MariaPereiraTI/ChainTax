@@ -17,8 +17,8 @@ func TestConfigFromEnv(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.RPCURL != "https://example.invalid/rpc" {
-		t.Fatalf("RPCURL = %q", config.RPCURL)
+	if config.RPCURL.Reveal() != "https://example.invalid/rpc" {
+		t.Fatalf("RPCURL = %q", config.RPCURL.Reveal())
 	}
 }
 
@@ -29,8 +29,8 @@ func TestConfigFromEnvRPCURLAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.RPCURL != "https://alias.invalid/rpc" {
-		t.Fatalf("RPCURL = %q, want the alias value", config.RPCURL)
+	if config.RPCURL.Reveal() != "https://alias.invalid/rpc" {
+		t.Fatalf("RPCURL = %q, want the alias value", config.RPCURL.Reveal())
 	}
 
 	t.Setenv(EnvRPCURL, "https://canonical.invalid/rpc")
@@ -38,7 +38,7 @@ func TestConfigFromEnvRPCURLAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if config.RPCURL != "https://canonical.invalid/rpc" {
-		t.Fatalf("RPCURL = %q, want %s to win", config.RPCURL, EnvRPCURL)
+	if config.RPCURL.Reveal() != "https://canonical.invalid/rpc" {
+		t.Fatalf("RPCURL = %q, want %s to win", config.RPCURL.Reveal(), EnvRPCURL)
 	}
 }

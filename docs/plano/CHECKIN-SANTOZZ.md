@@ -102,6 +102,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 ### [ ] #019 — [SECURITY] Proteções da API
 `priority: high` · dep: #018 (Wallace) · **1,5 dia**
 - [ ] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
+- Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
 ---
 

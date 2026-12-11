@@ -2,6 +2,7 @@ package prices
 
 import (
 	"bytes"
+	"chaintax/api/internal/secret"
 	"context"
 	"log/slog"
 	"net/http"
@@ -62,7 +63,7 @@ func newHarness(t *testing.T, handler http.HandlerFunc, customize ...func(*Confi
 	}
 	h.store = store
 	config := Config{
-		APIKey: testKey,
+		APIKey: secret.New(testKey),
 		Store:  store,
 		Logger: slog.New(slog.NewTextHandler(h.logs, nil)),
 		Now:    func() time.Time { return queryTime },
@@ -228,7 +229,7 @@ func TestPriceWithoutCallingTheSource(t *testing.T) {
 		{name: "missing block time", mint: &bonkMint, at: nil, want: ReasonMissingBlockTime},
 		{name: "candle still open", at: &inCurrentHour, now: queryTime.Add(20 * time.Minute), want: ReasonCandleNotClosed},
 		{name: "time in the future", at: &later, want: ReasonCandleNotClosed},
-		{name: "no API key", at: &tradeTime, want: ReasonSourceUnavailable, custom: func(c *Config) { c.APIKey = "" }},
+		{name: "no API key", at: &tradeTime, want: ReasonSourceUnavailable, custom: func(c *Config) { c.APIKey = secret.Secret{} }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -532,14 +533,14 @@ func TestPriceStopsWaitingWhenTheCallerGivesUp(t *testing.T) {
 }
 
 func TestNewRequiresAStore(t *testing.T) {
-	if _, err := New(Config{APIKey: testKey}); err == nil {
+	if _, err := New(Config{APIKey: secret.New(testKey)}); err == nil {
 		t.Fatal("expected an error without a raw store")
 	}
 }
 
 func TestKeyFromEnv(t *testing.T) {
 	t.Setenv(EnvAPIKey, "  "+testKey+"  ")
-	if got := KeyFromEnv(); got != testKey {
+	if got := KeyFromEnv(); got.Reveal() != testKey {
 		t.Fatalf("key = %q", got)
 	}
 }

@@ -1,6 +1,7 @@
 package prices
 
 import (
+	"chaintax/api/internal/secret"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -28,8 +29,8 @@ const (
 )
 
 // KeyFromEnv reads the CoinGecko key. It may be empty.
-func KeyFromEnv() string {
-	return strings.TrimSpace(os.Getenv(EnvAPIKey))
+func KeyFromEnv() secret.Secret {
+	return secret.New(strings.TrimSpace(os.Getenv(EnvAPIKey)))
 }
 
 // RawStore keeps the exact response bytes, so a claim can be audited later.
@@ -41,7 +42,7 @@ type RawStore interface {
 type Config struct {
 	// APIKey is the CoinGecko Pro key. Without it every supported asset is
 	// source_unavailable.
-	APIKey string
+	APIKey secret.Secret
 	Store  RawStore
 	Logger *slog.Logger
 	// Now is injectable for tests; it defaults to time.Now.
@@ -106,7 +107,7 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 
 // candle returns a closed candle from the cache or from CoinGecko.
 func (s *Service) candle(ctx context.Context, key candleKey) (candle, Reason) {
-	if s.client.apiKey == "" {
+	if s.client.apiKey.IsZero() {
 		return candle{}, ReasonSourceUnavailable
 	}
 	return s.candles.get(ctx, key, func(ctx context.Context) (candle, Reason) {
