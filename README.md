@@ -397,7 +397,7 @@ Fail-closed errors: `404` with `no_price` and the reason when no source is accep
 
 ## Using it together with Circuit Breaker
 
-[Circuit Breaker](`TODO: link`) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
+[Circuit Breaker](https://github.com/Santozz-x/circuit-breaker) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
 
 | Capability | Side | State |
 |---|---|---|
