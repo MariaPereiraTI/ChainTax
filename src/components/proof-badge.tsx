@@ -19,13 +19,13 @@ export function ProofBadge({ price }: { price: PriceClaim }) {
   if (price.proof_level === 'reference') {
     return (
       <View className="rounded-full bg-sky-500/15 px-2 py-0.5">
-        <Text className="text-xs font-semibold text-sky-300">Reference</Text>
+        <Text className="text-xs font-strong text-sky-300">Reference</Text>
       </View>
     );
   }
   return (
     <View className="rounded-full bg-amber-500/15 px-2 py-0.5">
-      <Text className="text-xs font-semibold text-amber-300">No price</Text>
+      <Text className="text-xs font-strong text-amber-300">No price</Text>
     </View>
   );
 }

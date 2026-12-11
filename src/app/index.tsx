@@ -62,7 +62,7 @@ export default function AddressEntryScreen() {
           accessibilityRole="button"
           className="rounded-lg border border-slate-700 px-3 py-3 active:bg-slate-800"
           onPress={pasteFromClipboard}>
-          <Text className="text-sm font-semibold text-sky-400">Paste</Text>
+          <Text className="text-sm font-strong text-sky-400">Paste</Text>
         </Pressable>
       </View>
       {error ? (
@@ -75,7 +75,7 @@ export default function AddressEntryScreen() {
         accessibilityRole="button"
         className="mt-6 items-center rounded-lg bg-sky-500 py-3.5 active:bg-sky-600"
         onPress={submit}>
-        <Text className="text-base font-semibold text-slate-950">View timeline</Text>
+        <Text className="text-base font-strong text-slate-950">View timeline</Text>
       </Pressable>
 
       <Text className="mt-8 text-xs leading-5 text-slate-500">

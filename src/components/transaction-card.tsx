@@ -60,7 +60,7 @@ export function TransactionCard({ transaction }: { transaction: WalletTransactio
   return (
     <View className="mx-4 my-1.5 rounded-xl bg-slate-900 p-4">
       <View className="flex-row items-center justify-between">
-        <Text className="text-base font-semibold text-white">{KIND_LABEL[kind]}</Text>
+        <Text className="text-base font-strong text-white">{KIND_LABEL[kind]}</Text>
         <Text className="text-xs text-slate-400">
           {blockTime ? formatLocalDateTime(blockTime) : 'Time unknown'}
         </Text>
