@@ -69,7 +69,6 @@ cp .env.example .env
 
 # CoinGecko API key (Analyst/Pro). Read only by the API, never sent to the app.
 COINGECKO_API_KEY=
-COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
 
 # Solana RPC used to read wallet history (read-only).
 # May contain a credential: it is never printed or written to the ledger.

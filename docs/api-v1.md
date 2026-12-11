@@ -193,7 +193,7 @@ Values above are illustrative.
 | `reason` | Meaning | Changes later? |
 |---|---|---|
 | `unsupported_asset` | The asset is not one of the supported assets. | No (until support is added) |
-| `candle_not_closed` | The transaction is in the current hour, whose candle is not closed yet. | Yes, after the hour closes |
+| `candle_not_closed` | The candle of the trade hour is not available yet: the hour is still open, or it closed minutes ago and CoinGecko has not published it. | Yes, a few minutes after the hour closes |
 | `missing_block_time` | The RPC returned no block time. | No |
 | `no_data` | CoinGecko returned no candle for that hour. | No |
 | `source_unavailable` | CoinGecko failed or its quota ran out. | Yes, retry later |
