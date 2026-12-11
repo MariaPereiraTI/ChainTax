@@ -5,10 +5,11 @@ import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
 import { SampleDataBanner } from '@/components/sample-data-banner';
-import { InfoMessage, LoadingMessage } from '@/components/screen-message';
+import { InfoMessage } from '@/components/screen-message';
 import { Text } from '@/components/text';
 import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } from '@/components/timeline-parts';
 import { LedgerEntry } from '@/components/ledger-entry';
+import { TimelineSkeleton } from '@/components/timeline-skeleton';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
 import { shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
@@ -36,7 +37,7 @@ function WalletTimeline({ address }: { address: string }) {
   const { useSampleData } = readApiConfig();
 
   if (state.status === 'loading') {
-    return <LoadingMessage text="Reading the wallet history…" />;
+    return <TimelineSkeleton text="Reading the wallet history…" />;
   }
   if (state.status === 'error') {
     return (
