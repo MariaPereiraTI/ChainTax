@@ -157,20 +157,22 @@ func (r *Reader) FetchTransaction(ctx context.Context, signature string) (Transa
 	return record, nil
 }
 
-// QueryOptions narrows one wallet page. Before is the signature the page
-// starts after, newest first; empty means the newest transaction.
+// QueryOptions narrows one wallet page. A nil Cursor starts at the newest
+// transaction.
 type QueryOptions struct {
 	Limit  int
-	Before string
+	Cursor *Cursor
 }
 
-// Query lists at most opts.Limit signatures after opts.Before, fetches them
-// with four workers and reports coverage. Decode failures are counted and do
-// not abort the query.
+// Query reads one page of the wallet history. The history is the wallet's own
+// signatures plus those of its token accounts, because a token receipt into an
+// existing token account does not list the wallet address. The first page
+// discovers the token accounts; later pages read the ones in the cursor.
 //
-// The reader keeps the RPC order (newest first) instead of sorting: the page
-// cursor is a single signature, so reordering same-slot transactions would
-// make the next page repeat or skip entries.
+// Sources are merged newest slot first, each keeping its RPC order, and a
+// signature found in several sources is returned once. The page fetches the
+// transactions with the worker pool and reports coverage. Decode failures are
+// counted and do not abort the query.
 //
 // When the query budget runs out or the RPC fails after some transactions were
 // fetched, Query returns that prefix with Coverage.Truncated set instead of
@@ -185,15 +187,23 @@ func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) 
 	ctx, cancel := context.WithTimeout(ctx, r.queryTimeout)
 	defer cancel()
 
-	infos, err := r.ListSignatures(ctx, address, ListOptions{Limit: limit + 1, Before: opts.Before})
+	var current Cursor
+	if opts.Cursor != nil {
+		current = *opts.Cursor
+	} else {
+		first, err := r.firstPageCursor(ctx, address)
+		if err != nil {
+			return QueryResult{}, err
+		}
+		current = first
+	}
+
+	pages, err := r.listSources(ctx, current.Sources, limit)
 	if err != nil {
 		return QueryResult{}, err
 	}
-	truncated := len(infos) > limit
-	if truncated {
-		infos = infos[:limit]
-	}
-	infos = dedupeSignatures(infos)
+	steps := mergePages(pages, limit, current)
+	infos := emittedInfos(steps)
 
 	records, failed, done, err := r.fetchAll(ctx, infos)
 	if err != nil {
@@ -202,17 +212,20 @@ func (r *Reader) Query(ctx context.Context, address Address, opts QueryOptions) 
 		if caller.Err() != nil {
 			return QueryResult{}, err
 		}
-		truncated = true
 	}
 	records, failed = keepPrefix(records, failed, done)
 	if err != nil && len(records) == 0 {
 		return QueryResult{}, err
 	}
 
+	next := nextCursor(pages, steps, len(records), current)
+	coverage := buildCoverage(records, failed, next != nil)
+	coverage.SkippedTokenAccounts = current.SkippedTokenAccounts
 	return QueryResult{
 		Address:      address,
 		Transactions: records,
-		Coverage:     buildCoverage(records, failed, truncated),
+		Coverage:     coverage,
+		Next:         next,
 	}, nil
 }
 
@@ -295,22 +308,9 @@ func withSignatureFallback(record TransactionRecord, info SignatureInfo) Transac
 	return record
 }
 
-func dedupeSignatures(infos []SignatureInfo) []SignatureInfo {
-	seen := make(map[string]struct{}, len(infos))
-	unique := infos[:0]
-	for _, info := range infos {
-		if _, ok := seen[info.Signature]; ok {
-			continue
-		}
-		seen[info.Signature] = struct{}{}
-		unique = append(unique, info)
-	}
-	return unique
-}
-
 // keepPrefix drops everything after the first fetch that did not finish. A
-// partial page can only use a contiguous prefix of the RPC order, because the
-// next page continues from one signature and a hole would be lost.
+// partial page can only use a contiguous prefix of the merge order, because the
+// next page resumes after the last kept signature and a hole would be lost.
 func keepPrefix(records []TransactionRecord, failed []bool, done []bool) ([]TransactionRecord, []bool) {
 	length := 0
 	for length < len(done) && done[length] {

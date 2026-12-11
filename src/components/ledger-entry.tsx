@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 
 import type { Asset, Fee, TransactionKind, WalletEvent, WalletTransaction } from '@/api/types';
 import {
@@ -9,7 +10,9 @@ import {
   shortenAddress,
   UNAVAILABLE_TEXT,
 } from '@/lib/format';
+import { colors } from '@/theme/colors';
 
+import type { ProofSubject } from './price-proof-sheet';
 import { noPriceReasonText, ProofMark, RangeBar } from './proof-mark';
 import { Text } from './text';
 
@@ -46,28 +49,58 @@ function DateColumn({ blockTime }: { blockTime: string | null }) {
     <View className="w-11 items-start pt-0.5">
       {date ? (
         <>
-          <Text className="font-plex-semibold text-xl leading-6 text-paper">{date.day}</Text>
+          <Text className="font-plex-semibold text-lg leading-6 text-muted">{date.day}</Text>
           <Text className="text-xs text-faint">{date.month}</Text>
         </>
       ) : (
-        <Text className="font-plex-semibold text-xl leading-6 text-faint">–</Text>
+        <Text className="font-plex-semibold text-lg leading-6 text-faint">–</Text>
       )}
     </View>
   );
 }
 
-function EventLine({ event }: { event: WalletEvent }) {
+type ExplainHandler = (subject: ProofSubject) => void;
+
+interface TappableProps {
+  subject: ProofSubject;
+  onExplain?: ExplainHandler;
+  className: string;
+  /** Extra touch area for rows that are shorter than the 44pt minimum. */
+  hitSlop?: number;
+  children: ReactNode;
+}
+
+/** Opens "Why this number?" for what it wraps. Without a handler it is a plain view. */
+function Tappable({ subject, onExplain, className, hitSlop, children }: TappableProps) {
+  if (!onExplain) {
+    return <View className={className}>{children}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Shows where this value comes from"
+      hitSlop={hitSlop}
+      android_ripple={{ color: `${colors.brass}2a` }}
+      className={`${className} active:bg-leaf`}
+      onPress={() => onExplain(subject)}>
+      {children}
+    </Pressable>
+  );
+}
+
+function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: ExplainHandler }) {
+  const subject = { title: signedAmount(event), claim: event.price };
   const amountColor = event.direction === 'in' ? 'text-credit' : 'text-debit';
   const { price } = event;
 
   return (
-    <View className="gap-1 py-1.5">
+    <Tappable subject={subject} onExplain={onExplain} className="min-h-11 justify-center gap-1 py-2">
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text selectable className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
-          {signedAmount(event)}
+        <Text className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
+          {subject.title}
         </Text>
         {price.proof_level === 'reference' ? (
-          <Text selectable className="font-plex-medium text-[15px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="font-plex-medium text-[15px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
             ≈ {displayUsd(price.value_usd?.point)}
           </Text>
         ) : null}
@@ -89,14 +122,15 @@ function EventLine({ event }: { event: WalletEvent }) {
           <ProofMark level="no_price" />
         </View>
       )}
-    </View>
+    </Tappable>
   );
 }
 
-function FeeLine({ fee }: { fee: Fee }) {
+function FeeLine({ fee, onExplain }: { fee: Fee; onExplain?: ExplainHandler }) {
   const value = fee.price.proof_level === 'reference' ? `≈ ${displayUsd(fee.price.value_usd?.point)}` : null;
+  const subject = { title: `Network fee ${displayTokenAmount(fee.amount)} SOL`, claim: fee.price };
   return (
-    <View className="flex-row justify-between gap-3 pt-1">
+    <Tappable subject={subject} onExplain={onExplain} hitSlop={12} className="flex-row justify-between gap-3 pt-2">
       <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
         Network fee: {displayTokenAmount(fee.amount)} SOL
       </Text>
@@ -105,12 +139,18 @@ function FeeLine({ fee }: { fee: Fee }) {
           {value}
         </Text>
       ) : null}
-    </View>
+    </Tappable>
   );
 }
 
 /** One transaction as a ledger entry: date column, kind and time, each movement with its proof. */
-export function LedgerEntry({ transaction }: { transaction: WalletTransaction }) {
+export function LedgerEntry({
+  transaction,
+  onExplain,
+}: {
+  transaction: WalletTransaction;
+  onExplain?: ExplainHandler;
+}) {
   const { kind, block_time: blockTime, succeeded, events, fee, signature } = transaction;
 
   return (
@@ -125,18 +165,18 @@ export function LedgerEntry({ transaction }: { transaction: WalletTransaction })
           </Text>
         </View>
 
-        {!succeeded ? <Text className="mt-0.5 text-xs text-debit">Failed transaction</Text> : null}
+        {!succeeded ? <Text className="mt-1 text-xs text-debit">Failed transaction</Text> : null}
 
         {events.length > 0 ? (
-          <View className="mt-1.5">
+          <View className="mt-1">
             {events.map((event) => (
-              <EventLine key={event.id} event={event} />
+              <EventLine key={event.id} event={event} onExplain={onExplain} />
             ))}
           </View>
         ) : null}
 
-        {fee ? <FeeLine fee={fee} /> : null}
-        <Text selectable className="pt-1.5 text-xs text-faint">
+        {fee ? <FeeLine fee={fee} onExplain={onExplain} /> : null}
+        <Text selectable className="pt-1 text-xs text-faint">
           {shortenAddress(signature, 8)}
         </Text>
       </View>

@@ -105,9 +105,14 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
 
-### [ ] #042 — [FRONT] "Por que este número?" (versão curta)
-`priority: high` · dep: #035 (Santozz-x) · **0,5 dia**
-- [ ] Ao tocar num valor: endpoint, horário do candle, distância, hash e resposta bruta (a #037 continua sendo a cadeia completa)
+### [x] #042 — [FRONT] "Por que este número?" (versão curta) 🟡
+`priority: high` · dep: #035 (Santozz-x) · **0,5 dia** · feito em 11/12, em revisão no PR da branch `feature/042-why-this-number`
+- [x] Ao tocar num valor (a perna inteira ou a taxa de rede), abre uma folha com o valor, a faixa, o selo e uma frase de veredito; fonte, vela, distância, requisição, hora da consulta e hash vêm do claim da API e ficam recolhidos em "Show technical details"
+- [x] Sem preço: explica o motivo e que o movimento não entra em nenhum total
+- [x] Campo malformado aparece como "unavailable" sem esconder o resto; testado no celular com os dados de exemplo
+- [ ] Resposta bruta inteira: a API v1 só devolve o hash dela, sem rota para buscar o conteúdo (fica para a #037, com Santozz-x)
+- [ ] Conferir a folha com a API real e a carteira da demo (#044, #018)
+- Polimento de design da lista e da folha feito junto (alvo de toque de 44 pt, hierarquia dos valores, ritmo 4/8)
 
 **Se atrasar, cortar nesta ordem:** #042, o agrupamento por mês e a paginação da #032, e o modo escuro. **Não cortar:** o selo de prova, a faixa do candle, o Sem preço honesto e a atribuição à CoinGecko.
 
@@ -147,7 +152,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | Entrega 14/12 (o que falta) | urgentes de hoje, #032, #045, #039 | 0,25 + 1 + 1 + 1 = **3,25** |
 | Se a decisão for web | #041 | **+0,5** |
-| Só se sobrar tempo | #042 | 0,5 |
+| Só se sobrar tempo | #042 (feita, falta o PR e a conferência com a API real) | 0,5 |
 | Depois da entrega | #036, #037, #038, #040 | 2,5 + 2 + 2 + 1,5 = 8 |
 
 **Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). Falta a #044 (carteira da demo) para fechar a #032 e a #018 (API publicada, Wallace) para a integração de 13/12.
