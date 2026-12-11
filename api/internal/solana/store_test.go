@@ -3,6 +3,9 @@ package solana
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -94,5 +97,48 @@ func TestFileStorePutIsIdempotent(t *testing.T) {
 func TestNewFileStoreRejectsEmptyDir(t *testing.T) {
 	if _, err := NewFileStore(""); err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestOpenFileStoreNeverCreatesTheDirectory(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "typo")
+	if _, err := OpenFileStore(missing); err == nil {
+		t.Fatal("a missing directory must be an error")
+	}
+	if _, err := os.Stat(missing); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("OpenFileStore created the directory: %v", err)
+	}
+	if _, err := OpenFileStore(""); err == nil {
+		t.Fatal("an empty path must be an error")
+	}
+
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenFileStore(file); err == nil {
+		t.Fatal("a file is not a store")
+	}
+}
+
+func TestOpenFileStoreReadsWhatWasStored(t *testing.T) {
+	dir := t.TempDir()
+	writer, err := NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := []byte(`{"a":1}`)
+	key := SHA256Hex(body)
+	if err := writer.Put(context.Background(), key, body); err != nil {
+		t.Fatal(err)
+	}
+
+	reader, err := OpenFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := reader.Get(context.Background(), key)
+	if err != nil || string(got) != string(body) {
+		t.Fatalf("got %q, %v", got, err)
 	}
 }
