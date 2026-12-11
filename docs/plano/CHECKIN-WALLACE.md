@@ -146,8 +146,9 @@
 
 ### [ ] #014 — [BACKEND] Livro-razão com registros encadeados
 `priority: high` · dep: #002 · **2 dias**
-- [ ] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar
-- [ ] Teste: alterar um campo quebra o hash e é detectado
+- [x] Envelope único, JCS (RFC 8785) + SHA-256 + `prev_hash`, só de anexar ([`docs/ledger.md`](../ledger.md))
+- [x] Teste: alterar um campo quebra o hash e é detectado
+- [ ] Ligar o livro à API ou ao app (depende da #002)
 
 ### [ ] #017 — [BACKEND] Perguntas e respostas
 `priority: high` · dep: #014, #016 (Santozz-x) · **2,5 dias**
