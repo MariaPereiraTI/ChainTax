@@ -67,7 +67,7 @@ Returns the wallet's transactions, newest first, one page at a time, each with t
             "source": {
               "provider": "coingecko",
               "endpoint": "/coins/solana/ohlc/range",
-              "params": { "vs_currency": "usd", "interval": "hourly", "from": "1793714400", "to": "1793718000" }
+              "params": { "vs_currency": "usd", "interval": "hourly", "precision": "full", "from": "1793714400", "to": "1793718000" }
             },
             "candle": { "open_time": "2026-11-03T14:00:00Z", "close_time": "2026-11-03T15:00:00Z" },
             "distance_seconds": 1325,
@@ -192,13 +192,15 @@ Values above are illustrative.
 
 | `reason` | Meaning | Changes later? |
 |---|---|---|
-| `unsupported_asset` | The asset is not one of the supported assets. | No (until support is added) |
+| `unsupported_asset` | CoinGecko does not list the token, so it has no aggregated price. | No (until support is added) |
 | `candle_not_closed` | The candle of the trade hour is not available yet: the hour is still open, or it closed minutes ago and CoinGecko has not published it. | Yes, a few minutes after the hour closes |
 | `missing_block_time` | The RPC returned no block time. | No |
 | `no_data` | CoinGecko returned no candle for that hour. | No |
 | `source_unavailable` | CoinGecko failed, its quota ran out, the API has no key, or the page's 8 second pricing budget ended. | Yes, retry later |
 
-A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00.
+**Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
+
+A price is **never** invented, never taken from the current price, and USDC or USDT are never assumed to be worth exactly US$ 1.00. Prices keep at most 24 fraction digits; a longer one is rounded, outward for the range.
 
 ### Page
 
