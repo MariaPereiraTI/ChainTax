@@ -130,6 +130,10 @@ export interface PageInfo {
   from: IsoUtcTime | null;
   to: IsoUtcTime | null;
   history_complete: boolean;
+  /** Transactions listed in the page whose raw body could not be read. */
+  unavailable_count: number;
+  /** Transactions listed in the page whose raw body failed to decode. */
+  failed_decode_count: number;
 }
 
 export interface WalletEventsResponse {
