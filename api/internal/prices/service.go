@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -23,8 +22,6 @@ const (
 	// publishGrace is how long a closed hour may still be missing at the
 	// source before the lack of a candle is treated as permanent.
 	publishGrace = 15 * time.Minute
-	// maxCachedCandles bounds memory; the cache restarts when it fills up.
-	maxCachedCandles = 10_000
 	// maxConcurrentRequests keeps a page with many hours from hitting the
 	// source all at once.
 	maxConcurrentRequests = 8
@@ -57,21 +54,9 @@ type Service struct {
 	store  RawStore
 	logger *slog.Logger
 	now    func() time.Time
-	// slots holds one token per request in flight.
-	slots chan struct{}
 
-	mu      sync.Mutex
-	cache   map[candleKey]candle
-	pending map[candleKey]*fetch
-}
-
-// fetch is one request in flight, shared by everyone asking for its candle.
-type fetch struct {
-	done chan struct{}
-	// waiters counts the callers still waiting; it is guarded by Service.mu.
-	waiters int
-	candle  candle
-	reason  Reason
+	candles *shared[candleKey, candle]
+	coins   *shared[string, string]
 }
 
 // New validates its dependencies and fills defaults.
@@ -87,14 +72,14 @@ func New(cfg Config) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
+	slots := make(chan struct{}, maxConcurrentRequests)
 	return &Service{
 		client:  newClient(cfg.APIKey),
 		store:   cfg.Store,
 		logger:  logger,
 		now:     now,
-		slots:   make(chan struct{}, maxConcurrentRequests),
-		cache:   make(map[candleKey]candle),
-		pending: make(map[candleKey]*fetch),
+		candles: newShared[candleKey, candle](slots),
+		coins:   newShared[string, string](slots),
 	}, nil
 }
 
@@ -104,9 +89,9 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 	if at == nil {
 		return noPrice(ReasonMissingBlockTime)
 	}
-	coin, supported := coinID(mint)
-	if !supported {
-		return noPrice(ReasonUnsupportedAsset)
+	coin, reason := s.coinID(ctx, mint)
+	if reason != "" {
+		return noPrice(reason)
 	}
 	key := keyAt(coin, *at)
 	if s.now().Before(key.closeTime()) {
@@ -119,75 +104,25 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 	return Claim{Quote: found.quote(*at)}
 }
 
-// candle returns a closed candle from the cache or from CoinGecko, making one
-// request however many callers want it.
+// candle returns a closed candle from the cache or from CoinGecko.
 func (s *Service) candle(ctx context.Context, key candleKey) (candle, Reason) {
 	if s.client.apiKey == "" {
 		return candle{}, ReasonSourceUnavailable
 	}
-
-	s.mu.Lock()
-	if cached, ok := s.cache[key]; ok {
-		s.mu.Unlock()
-		return cached, ""
-	}
-	inFlight, ok := s.pending[key]
-	if !ok {
-		inFlight = &fetch{done: make(chan struct{})}
-		s.pending[key] = inFlight
-		// A request already sent outlives a caller that gives up, so it
-		// still fills the cache for the others.
-		go s.run(context.WithoutCancel(ctx), key, inFlight)
-	}
-	inFlight.waiters++
-	s.mu.Unlock()
-
-	select {
-	case <-inFlight.done:
-		return inFlight.candle, inFlight.reason
-	case <-ctx.Done():
-		s.mu.Lock()
-		inFlight.waiters--
-		s.mu.Unlock()
-		return candle{}, ReasonSourceUnavailable
-	}
+	return s.candles.get(ctx, key, func(ctx context.Context) (candle, Reason) {
+		return s.load(ctx, key)
+	})
 }
 
-func (s *Service) run(ctx context.Context, key candleKey, inFlight *fetch) {
-	// Time spent waiting for a slot does not count against the request.
-	s.slots <- struct{}{}
-	defer func() { <-s.slots }()
-	if s.abandoned(key, inFlight) {
-		return
-	}
-	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
-	defer cancel()
-	inFlight.candle, inFlight.reason = s.load(ctx, key)
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if inFlight.reason == "" {
-		if len(s.cache) >= maxCachedCandles {
-			clear(s.cache)
-		}
-		s.cache[key] = inFlight.candle
-	}
-	delete(s.pending, key)
-	close(inFlight.done)
+// keep stores a response under its SHA-256, before anything reads it.
+func (s *Service) keep(ctx context.Context, raw []byte) (string, error) {
+	hash := sha256Hex(raw)
+	return hash, s.store.Put(ctx, hash, raw)
 }
 
-// abandoned drops a request that reached its turn with nobody left waiting, so
-// a slow source cannot leave a backlog ahead of new callers.
-func (s *Service) abandoned(key candleKey, inFlight *fetch) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if inFlight.waiters > 0 {
-		return false
-	}
-	inFlight.reason = ReasonSourceUnavailable
-	delete(s.pending, key)
-	close(inFlight.done)
-	return true
+func sha256Hex(raw []byte) string {
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:])
 }
 
 // load asks CoinGecko, stores the response and only then reads it.
@@ -198,9 +133,8 @@ func (s *Service) load(ctx context.Context, key candleKey) (candle, Reason) {
 	}
 	queriedAt := s.now().UTC().Truncate(time.Second)
 
-	sum := sha256.Sum256(raw)
-	hash := hex.EncodeToString(sum[:])
-	if err := s.store.Put(ctx, hash, raw); err != nil {
+	hash, err := s.keep(ctx, raw)
+	if err != nil {
 		return s.unavailable(key, err)
 	}
 

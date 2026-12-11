@@ -29,6 +29,9 @@ var (
 	usdcMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 	wsolMint = "So11111111111111111111111111111111111111112"
 	bonkMint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+	// otherMint is a well formed address CoinGecko does not list.
+	otherMint = "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH"
+	badMint   = "../../coins/list"
 
 	candleClose = time.Unix(recordedClose, 0).UTC()
 	candleOpen  = candleClose.Add(-time.Hour)
@@ -125,7 +128,7 @@ func TestPriceBuildsClaimFromTheTradeHourCandle(t *testing.T) {
 	if request.URL.Path != "/coins/solana/ohlc/range" {
 		t.Fatalf("path = %q", request.URL.Path)
 	}
-	wantParams := map[string]string{"vs_currency": "usd", "interval": "hourly", "from": "1796911200", "to": "1796914800"}
+	wantParams := map[string]string{"vs_currency": "usd", "interval": "hourly", "precision": "full", "from": "1796911200", "to": "1796914800"}
 	for name, value := range wantParams {
 		if got := request.URL.Query().Get(name); got != value {
 			t.Fatalf("query %s = %q, want %q", name, got, value)
@@ -138,7 +141,7 @@ func TestPriceBuildsClaimFromTheTradeHourCandle(t *testing.T) {
 		t.Fatal("the key must not travel in the URL")
 	}
 
-	if quote.Point.String() != "60.2" || quote.Lo.String() != "59.69" || quote.Hi.String() != "60.53" {
+	if quote.Point.String() != "60.20158074293" || quote.Lo.String() != "59.689557134701374" || quote.Hi.String() != "60.52651912344985" {
 		t.Fatalf("point=%s lo=%s hi=%s", quote.Point, quote.Lo, quote.Hi)
 	}
 	if !quote.OpenTime.Equal(candleOpen) || !quote.CloseTime.Equal(candleClose) {
@@ -171,10 +174,10 @@ func TestPricePointIsTheNearerEndOfTheCandle(t *testing.T) {
 		point    string
 		distance time.Duration
 	}{
-		{name: "on the hour uses the open", offset: 0, point: "60.2", distance: 0},
-		{name: "half past is a tie and uses the open", offset: 30 * time.Minute, point: "60.2", distance: 30 * time.Minute},
-		{name: "after half past uses the close", offset: 31 * time.Minute, point: "59.69", distance: 29 * time.Minute},
-		{name: "last second uses the close", offset: time.Hour - time.Second, point: "59.69", distance: time.Second},
+		{name: "on the hour uses the open", offset: 0, point: "60.20158074293", distance: 0},
+		{name: "half past is a tie and uses the open", offset: 30 * time.Minute, point: "60.20158074293", distance: 30 * time.Minute},
+		{name: "after half past uses the close", offset: 31 * time.Minute, point: "59.689557134701374", distance: 29 * time.Minute},
+		{name: "last second uses the close", offset: time.Hour - time.Second, point: "59.689557134701374", distance: time.Second},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -192,7 +195,7 @@ func TestPriceUsesTheMeasuredStablecoinValue(t *testing.T) {
 
 	quote := requireQuote(t, h.service.Price(context.Background(), &usdcMint, &tradeTime))
 
-	if quote.Point.String() != "0.999806" {
+	if quote.Point.String() != "0.9998064145625499" {
 		t.Fatalf("point = %s, a stablecoin must not be assumed to be 1.00", quote.Point)
 	}
 	if quote.Endpoint != "/coins/usd-coin/ohlc/range" {
@@ -221,7 +224,7 @@ func TestPriceWithoutCallingTheSource(t *testing.T) {
 		want   Reason
 		custom func(*Config)
 	}{
-		{name: "unsupported asset", mint: &bonkMint, at: &tradeTime, want: ReasonUnsupportedAsset},
+		{name: "not a mint address", mint: &badMint, at: &tradeTime, want: ReasonUnsupportedAsset},
 		{name: "missing block time", mint: &bonkMint, at: nil, want: ReasonMissingBlockTime},
 		{name: "candle still open", at: &inCurrentHour, now: queryTime.Add(20 * time.Minute), want: ReasonCandleNotClosed},
 		{name: "time in the future", at: &later, want: ReasonCandleNotClosed},
@@ -284,7 +287,7 @@ func TestPriceWhenTheSourceFails(t *testing.T) {
 		{name: "short row", handler: serveText(http.StatusOK, `[[1796914800000,60.2]]`)},
 		{name: "low above high", handler: serveText(http.StatusOK, `[[1796914800000,60,59,61,60]]`)},
 		{name: "negative price", handler: serveText(http.StatusOK, `[[1796914800000,-1,-1,-1,-1]]`)},
-		{name: "exponent notation", handler: serveText(http.StatusOK, `[[1796914800000,6e1,6e1,6e1,6e1]]`)},
+		{name: "absurd exponent", handler: serveText(http.StatusOK, `[[1796914800000,6e999,6e999,6e999,6e999]]`)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -426,9 +429,9 @@ func waitFor(t *testing.T, what string, condition func() bool) {
 }
 
 func (h *harness) pending() int {
-	h.service.mu.Lock()
-	defer h.service.mu.Unlock()
-	return len(h.service.pending)
+	h.service.candles.mu.Lock()
+	defer h.service.candles.mu.Unlock()
+	return len(h.service.candles.pending)
 }
 
 // blockedHarness serves empty responses only after release is called.
@@ -496,9 +499,9 @@ func TestPriceKeepsAQueuedRequestSomeoneStillWaitsFor(t *testing.T) {
 	go func() { left <- h.service.Price(ctx, nil, &at) }()
 	go func() { stayed <- h.service.Price(context.Background(), nil, &at) }()
 	waitFor(t, "both callers to queue", func() bool {
-		h.service.mu.Lock()
-		defer h.service.mu.Unlock()
-		queued := h.service.pending[key]
+		h.service.candles.mu.Lock()
+		defer h.service.candles.mu.Unlock()
+		queued := h.service.candles.pending[key]
 		return queued != nil && queued.waiters == 2
 	})
 	giveUp()
