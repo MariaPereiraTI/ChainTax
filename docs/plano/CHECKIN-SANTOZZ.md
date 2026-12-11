@@ -17,11 +17,11 @@
 | #033b token listado fora de SOL, USDC e USDT | ✅ mesclado | PR #10 |
 | #019 proteções da API | ✅ mesclado | PR #13 |
 | #016 lotes e resultado em faixa | ✅ motor mesclado, **não ligado à API** | PR #14 |
-| #034 preço por pools (cauda longa) | 🟡 PR aberto, **desligado por padrão** | `feature/034-pool-prices` |
-| #015 replay | ⬜ depende da #014 (Wallace) | — |
-| #045 integração como juiz | 🔒 depende da API publicada (#018) e da carteira da demo (#044) | — |
+| #034 preço por pools (cauda longa) | ✅ mesclado, **desligado por padrão**; o app explica o preço por pools | PR #15 e `feature/034b-app-pool-prices` |
+| #015 replay | 🟢 desbloqueada: a #014 (ledger) foi mesclada | PR #20 |
+| #045 integração como juiz | 🔒 falta a carteira da demo (#044); a API já foi publicada por Wallace, mas precisa de RPC dedicado | PR #22 |
 
-Também revisados e mesclados por Santozz-x: PR #11 (documentação do host local, #018) e PR #12 (linha do tempo mensal, #032). A `develop` passou em `npm run check`, nos testes Go com `-race`, no `npm audit` (22 moderate, 0 high ou critical) e no `scan:secrets`. **Não rodado:** `govulncheck`.
+Também revisados e mesclados por Santozz-x: PR #11 (documentação do host local, #018) e PR #12 (linha do tempo mensal, #032). Depois: #18 (RPC só em HTTPS, log verdadeiro, `HEAD` na saúde, `npm run smoke:api`), #19 ("Por que esse número?"), #20 (ledger, #014), #21 (contas de token, #011), #22, #23, #24, #25 (decisão #002), #26 (#012b), #27 (pacote Android), #28 (#017) e #29 (teste instável de `prices`). O PR #17 foi fechado sem mesclar: não trazia nada que a `develop` não tivesse e levaria a `main` a uma versão antiga. A `develop` passou em `npm run check`, nos testes Go com `-race`, no `npm audit` (22 moderate, 0 high ou critical) e no `scan:secrets`. **Não rodado:** `govulncheck`.
 
 ---
 
@@ -98,7 +98,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ## Depois da entrega (backlog)
 
-### [x] #034 — [BACKEND] Preço de tokens de cauda longa (pools onchain) *(PR aberto em 11/12, **desligado por padrão**)*
+### [x] #034 — [BACKEND] Preço de tokens de cauda longa (pools onchain) *(mesclado em 11/12 no PR #15, **desligado por padrão**)*
 `priority: high` · dep: #033 · **2,5 dias**
 - [x] Endpoints onchain da CoinGecko (rede `solana`): lista de pools do token e OHLCV horário de cada pool. O preço do token e os trades não são usados (ver `is_anomalous` abaixo)
 - [x] Seleção de pool por regra fixa, com constantes nomeadas em `api/internal/prices/pools.go`: reserva atual mínima de US$ 5.000, pool criado antes da abertura da hora, volume mínimo de US$ 100 naquela hora, descarte de preço a mais de 25% da mediana (limite inclusive) e **mínimo de 2 pools que concordam**, porque com um só não há como testar contra a mediana. No máximo os 4 pools de maior reserva
@@ -106,10 +106,12 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] Testes adversariais: pool manipulado (10×), reserva absurda, dois pools que discordam, um pool só, pool sem liquidez, pool nascido depois da hora, pool quieto, limite exato; mais a comparação com um cálculo independente (Python, `Decimal` exato) sobre dados reais gravados e sobre a CoinGecko ao vivo, com resultado idêntico
 - [x] **`is_anomalous` ficou de fora, de propósito:** só existe nos trades das últimas 24 h, então não dá para reproduzir para uma hora antiga. A reserva também é a de agora e não a da hora; por isso a lista de pools é guardada com SHA-256 e o claim cita a lista e cada pool consultado
 - **Desligado por padrão** (`CHAINTAX_POOL_PRICES=1` liga). O contrato v1 diz que o preço de um único pool nunca é usado; ligar muda o que a API precifica, então é **decisão do time** antes de ligar no host. Quando ligado, o claim ganha os campos opcionais `basis: "pools"` e `pools` (cada pool com reserva, volume, números da hora, se contou e por que não); sem eles, o claim é idêntico ao da v1
+- [x] **App:** a folha "Why this number?" diz que o preço vem de pools ("2 of 3 liquidity pools … weaker evidence"), lista cada pool e por que um não contou, e não chama o preço de candle agregado. Sem isso, ligar a variável faria o app afirmar uma origem errada
+- [ ] **Antes de ligar no host** (decisão do time): conferir com o time a mudança da promessa da v1, calibrar os limiares com mais tokens e testar no celular um preço por pools (nada disso foi feito em aparelho real)
 - **Limite conhecido:** pools criados por quem espalha o token e que concordam entre si ainda passariam pela regra. Por isso o claim diz que veio de pools, e os limiares ainda precisam de calibração com mais tokens
 
-### [ ] #015 — [BACKEND] Replay
-`priority: high` · dep: #014 (Wallace) · **1,5 dia**
+### [ ] #015 — [BACKEND] Replay 🟢
+`priority: high` · dep: #014 (mesclada, PR #20) · **1,5 dia**
 - [ ] Recalcular a partir das respostas brutas guardadas, sem rede e sem IA; sair com 0, 1 ou 2
 
 ### [x] #016 — [BACKEND] Lotes e resultado em faixa *(PR #14, mesclado em 11/12)*
@@ -132,7 +134,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 |---|---|---|
 | Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
-| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#016 e #019 mesclados, #034 em PR; falta a #015) |
+| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#016, #019 e #034 mesclados; falta a #015) |
 
 **Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API publicada (#018) para a integração de 13/12.
 

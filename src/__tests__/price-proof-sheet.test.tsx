@@ -63,3 +63,19 @@ test('closes from the button', async () => {
 
   expect(onClose).toHaveBeenCalled();
 });
+
+test('tells the user a price from liquidity pools is weaker evidence', async () => {
+  const claim = {
+    ...swap.events[0].price,
+    basis: 'pools',
+    pools: [
+      { address: 'A'.repeat(44), reserve_usd: '9000', volume_usd: '500', point_usd: '0.5', lo_usd: '0.4', hi_usd: '0.6', used: true, dropped: null, source: null, queried_at: null, raw_hash: null },
+      { address: 'B'.repeat(44), reserve_usd: '8000', volume_usd: '400', point_usd: '0.51', lo_usd: '0.4', hi_usd: '0.6', used: true, dropped: null, source: null, queried_at: null, raw_hash: null },
+    ],
+  } as unknown as typeof swap.events[0]['price'];
+  await render(<PriceProofSheet subject={{ title: '+100 TOKEN', claim }} onClose={jest.fn()} />);
+
+  expect(screen.getByText(/2 of 2 liquidity pools/)).toBeOnTheScreen();
+  expect(screen.getByText('Pools counted')).toBeOnTheScreen();
+  expect(screen.queryByText(/CoinGecko candle/)).toBeNull();
+});
