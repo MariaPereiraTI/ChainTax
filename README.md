@@ -395,7 +395,8 @@ Fail-closed errors: `404` with `no_price` and the reason when no source is accep
 | Executor that signs the transfer and records its signature | Circuit Breaker | Not built yet |
 | Evidence bundle export (`cbctl export`) | Circuit Breaker | Planned |
 | `REVIEW` verdict and `fiscal_context` policy rule | Circuit Breaker | Planned |
-| Bundle verifier and snapshot issuer | ChainTax | Planned |
+| Bundle verifier (`verify-bundle`) | ChainTax | Built on an assumed format until `cbctl export` exists ([`docs/circuit-breaker.md`](docs/circuit-breaker.md)) |
+| Snapshot issuer | ChainTax | Planned |
 
 ### Flow A: Circuit Breaker proves, ChainTax consumes
 

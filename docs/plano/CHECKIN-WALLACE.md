@@ -161,7 +161,7 @@
 ### [ ] #020 — [INTEGRATION] Pacote de evidência do Circuit Breaker (fluxo A) 🔒
 `priority: medium` · dep: #014, exemplo real de pacote · **3 dias**
 - [ ] 🔒 Obter um pacote de exemplo com o responsável pelo Circuit Breaker
-- [ ] Verificador próprio; o que bate vira Comprovado, o que não confere aparece e nunca some
+- [x] Verificador próprio; o que bate vira Comprovado, o que não confere aparece e nunca some ([`docs/circuit-breaker.md`](../circuit-breaker.md)); o formato é suposto até haver um pacote real
 
 **Passaram para Santozz-x em 11/12:** #015 (replay), #016 (lotes e resultado em faixa) e #019 (proteções da API).
 
