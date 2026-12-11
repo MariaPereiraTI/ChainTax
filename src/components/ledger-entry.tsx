@@ -1,4 +1,5 @@
-import { View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 
 import type { Asset, Fee, TransactionKind, WalletEvent, WalletTransaction } from '@/api/types';
 import {
@@ -10,6 +11,7 @@ import {
   UNAVAILABLE_TEXT,
 } from '@/lib/format';
 
+import type { ProofSubject } from './price-proof-sheet';
 import { noPriceReasonText, ProofMark, RangeBar } from './proof-mark';
 import { Text } from './text';
 
@@ -56,7 +58,32 @@ function DateColumn({ blockTime }: { blockTime: string | null }) {
   );
 }
 
-function EventLine({ event }: { event: WalletEvent }) {
+type ExplainHandler = (subject: ProofSubject) => void;
+
+/** A row that opens "Why this number?". Without a handler it is a plain row. */
+interface ProofRowProps {
+  subject: ProofSubject;
+  onExplain?: ExplainHandler;
+  children: ReactNode;
+}
+
+function ProofRow({ subject, onExplain, children }: ProofRowProps) {
+  if (!onExplain) {
+    return <View className="flex-row items-center justify-between gap-3">{children}</View>;
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Why this number? ${subject.title}`}
+      className="min-h-9 flex-row items-center justify-between gap-3 active:opacity-60"
+      onPress={() => onExplain(subject)}>
+      {children}
+    </Pressable>
+  );
+}
+
+function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: ExplainHandler }) {
+  const subject = { title: signedAmount(event), claim: event.price };
   const amountColor = event.direction === 'in' ? 'text-credit' : 'text-debit';
   const { price } = event;
 
@@ -74,7 +101,7 @@ function EventLine({ event }: { event: WalletEvent }) {
       </View>
 
       {price.proof_level === 'reference' ? (
-        <View className="flex-row items-center justify-between gap-3">
+        <ProofRow subject={subject} onExplain={onExplain}>
           <View className="flex-row items-center gap-2">
             <RangeBar value={price.value_usd} />
             <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
@@ -82,21 +109,22 @@ function EventLine({ event }: { event: WalletEvent }) {
             </Text>
           </View>
           <ProofMark level="reference" />
-        </View>
+        </ProofRow>
       ) : (
-        <View className="flex-row items-center justify-between gap-3">
+        <ProofRow subject={subject} onExplain={onExplain}>
           <Text className="flex-1 text-xs text-muted">{noPriceReasonText(price.reason)}</Text>
           <ProofMark level="no_price" />
-        </View>
+        </ProofRow>
       )}
     </View>
   );
 }
 
-function FeeLine({ fee }: { fee: Fee }) {
+function FeeLine({ fee, onExplain }: { fee: Fee; onExplain?: ExplainHandler }) {
   const value = fee.price.proof_level === 'reference' ? `≈ ${displayUsd(fee.price.value_usd?.point)}` : null;
+  const subject = { title: `Network fee ${displayTokenAmount(fee.amount)} SOL`, claim: fee.price };
   return (
-    <View className="flex-row justify-between gap-3 pt-1">
+    <ProofRow subject={subject} onExplain={onExplain}>
       <Text className="text-xs text-faint" style={{ fontVariant: ['tabular-nums'] }}>
         Network fee: {displayTokenAmount(fee.amount)} SOL
       </Text>
@@ -105,12 +133,18 @@ function FeeLine({ fee }: { fee: Fee }) {
           {value}
         </Text>
       ) : null}
-    </View>
+    </ProofRow>
   );
 }
 
 /** One transaction as a ledger entry: date column, kind and time, each movement with its proof. */
-export function LedgerEntry({ transaction }: { transaction: WalletTransaction }) {
+export function LedgerEntry({
+  transaction,
+  onExplain,
+}: {
+  transaction: WalletTransaction;
+  onExplain?: ExplainHandler;
+}) {
   const { kind, block_time: blockTime, succeeded, events, fee, signature } = transaction;
 
   return (
@@ -130,12 +164,12 @@ export function LedgerEntry({ transaction }: { transaction: WalletTransaction })
         {events.length > 0 ? (
           <View className="mt-1.5">
             {events.map((event) => (
-              <EventLine key={event.id} event={event} />
+              <EventLine key={event.id} event={event} onExplain={onExplain} />
             ))}
           </View>
         ) : null}
 
-        {fee ? <FeeLine fee={fee} /> : null}
+        {fee ? <FeeLine fee={fee} onExplain={onExplain} /> : null}
         <Text selectable className="pt-1.5 text-xs text-faint">
           {shortenAddress(signature, 8)}
         </Text>
