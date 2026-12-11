@@ -682,6 +682,33 @@ func TestForwardedHeaderOnlyWhenTrusted(t *testing.T) {
 	}
 }
 
+func TestForwardedHeaderUsesTheLastLine(t *testing.T) {
+	now := time.Unix(1765300000, 0).UTC()
+	handler := newTestServer(t, &fakeReader{}, func(config *Config) {
+		config.RateLimitPerMinute = 1
+		config.TrustedProxyHeader = "X-Forwarded-For"
+		config.Now = func() time.Time { return now }
+	})
+
+	// A proxy may add its own header line instead of appending to the client's.
+	request := func(forged string) int {
+		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		req.RemoteAddr = "198.51.100.7:5555"
+		req.Header.Add("X-Forwarded-For", forged)
+		req.Header.Add("X-Forwarded-For", "203.0.113.9")
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, req)
+		return recorder.Code
+	}
+
+	if code := request("10.0.0.1"); code != http.StatusOK {
+		t.Fatalf("first request = %d, want 200", code)
+	}
+	if code := request("10.0.0.2"); code != http.StatusTooManyRequests {
+		t.Fatalf("a forged first line must not open a new bucket, got %d", code)
+	}
+}
+
 func TestForwardedHeaderUsesTheLastValue(t *testing.T) {
 	now := time.Unix(1765300000, 0).UTC()
 	handler := newTestServer(t, &fakeReader{}, func(config *Config) {
