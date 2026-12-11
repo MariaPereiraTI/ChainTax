@@ -12,7 +12,7 @@
 
 ## ⚠️ Urgente (hoje, 11/12)
 
-- [ ] **#044 carteira da demo.** Ainda não foi iniciada e todo o time testa com ela: Santozz-x nos preços, Zeninn no app e Wallace nas fixtures reais da #011.
+- [ ] **#044 carteira da demo.** Endereço registrado em [`docs/demo-wallet.json`](../demo-wallet.json); falta financiar a carteira e fazer as transações. Todo o time testa com ela: Santozz-x nos preços, Zeninn no app e Wallace nas fixtures reais da #011.
 - [ ] **Ajustar e mesclar o PR #3** (#010 a #013 e #018) depois da revisão. Santozz-x começa a #033 em cima do `Decimal` e a #035 em cima do endpoint, então eles precisam estar na `develop` hoje.
 
 ## Padrões obrigatórios
@@ -92,9 +92,11 @@
 
 ## Entrega 14/12
 
-### [ ] #044 — [QA] Carteira da demo 🟢
-`priority: critical` · `dia: 11/12` · **0,25 dia** · **ainda não iniciada**
-- [ ] Escolher uma carteira da mainnet, de preferência do time, só para leitura, com trocas entre SOL e USDC e pelo menos um token fora da lista
+### [ ] #044 — [QA] Carteira da demo 🟡
+`priority: critical` · `dia: 11/12` · **0,25 dia** · **endereço registrado em 11/12; faltam as transações**
+- [x] Escolher a carteira da mainnet e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
+- [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e o RPC direto mostra 0 assinaturas e saldo 0 na mainnet e na devnet. **A carteira ainda não tem histórico**
+- [ ] **Financiar a carteira e fazer as transações da demo** (trocas entre SOL e USDC e pelo menos um token fora da lista). Só quem tem a chave faz isso; nada disso foi feito ainda
 - **Critério de aceite:** o endereço está registrado no repositório e todos testam com ele
 
 ### [ ] #011 — [BACKEND] Leitura da Solana por RPC 🟡
