@@ -2,14 +2,16 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"chaintax/api/internal/events"
@@ -27,6 +29,9 @@ const (
 	maxPageLimit     = solana.MaxTransactionsPerQuery
 	// networkMainnet is the only network the API reads.
 	networkMainnet = "mainnet-beta"
+	// maxCursorLength bounds the encoded cursor: every source of a wallet
+	// with MaxTokenAccountsPerQuery token accounts and a full boundary fit.
+	maxCursorLength = 12 << 10
 )
 
 var (
@@ -161,7 +166,7 @@ func (s *Server) walletEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	result, err := s.reader.Query(r.Context(), address, solana.QueryOptions{Limit: limit, Before: cursor})
+	result, err := s.reader.Query(r.Context(), address, solana.QueryOptions{Limit: limit, Cursor: cursor})
 	if err != nil {
 		s.writeReaderError(w, r, err)
 		return
@@ -208,31 +213,101 @@ func pageLimit(r *http.Request) (int, error) {
 	return value, nil
 }
 
-// pageCursor decodes the opaque cursor into the signature the page starts
-// after. The address is inside the cursor so it cannot be replayed on another
-// wallet.
-func pageCursor(r *http.Request, address solana.Address) (string, error) {
+// cursorWire is the JSON inside the opaque cursor. Keys are short because the
+// cursor travels in the query string, one source per address still being read.
+type cursorWire struct {
+	Wallet             string      `json:"w"`
+	Sources            [][2]string `json:"s"`
+	BoundarySlot       uint64      `json:"bs,omitempty"`
+	BoundarySignatures []string    `json:"b,omitempty"`
+	Skipped            int         `json:"k,omitempty"`
+}
+
+// pageCursor decodes the opaque cursor. The wallet is inside it so it cannot
+// be replayed on another wallet, and every address and signature is parsed so
+// a forged cursor never reaches the RPC.
+func pageCursor(r *http.Request, address solana.Address) (*solana.Cursor, error) {
 	raw := r.URL.Query().Get("cursor")
 	if raw == "" {
-		return "", nil
+		return nil, nil
+	}
+	if len(raw) > maxCursorLength {
+		return nil, errInvalidCursor
 	}
 	decoded, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return "", errInvalidCursor
+		return nil, errInvalidCursor
 	}
-	parts := strings.SplitN(string(decoded), ":", 2)
-	if len(parts) != 2 || parts[0] != address.String() {
-		return "", errInvalidCursor
+	decoder := json.NewDecoder(bytes.NewReader(decoded))
+	decoder.DisallowUnknownFields()
+	var wire cursorWire
+	if err := decoder.Decode(&wire); err != nil || decoder.More() {
+		return nil, errInvalidCursor
 	}
-	signature, err := solana.ParseSignature(parts[1])
+	if wire.Wallet != address.String() || wire.Skipped < 0 {
+		return nil, errInvalidCursor
+	}
+	sources, err := cursorSources(wire.Sources)
 	if err != nil {
-		return "", errInvalidCursor
+		return nil, err
 	}
-	return signature, nil
+	if len(wire.BoundarySignatures) > solana.MaxBoundarySignatures {
+		return nil, errInvalidCursor
+	}
+	for _, signature := range wire.BoundarySignatures {
+		if _, err := solana.ParseSignature(signature); err != nil {
+			return nil, errInvalidCursor
+		}
+	}
+	return &solana.Cursor{
+		Sources:              sources,
+		BoundarySlot:         wire.BoundarySlot,
+		BoundarySignatures:   wire.BoundarySignatures,
+		SkippedTokenAccounts: wire.Skipped,
+	}, nil
 }
 
-func encodeCursor(address solana.Address, signature string) string {
-	return base64.RawURLEncoding.EncodeToString([]byte(address.String() + ":" + signature))
+func cursorSources(pairs [][2]string) ([]solana.CursorSource, error) {
+	if len(pairs) == 0 || len(pairs) > solana.MaxCursorSources {
+		return nil, errInvalidCursor
+	}
+	sources := make([]solana.CursorSource, 0, len(pairs))
+	seen := make(map[solana.Address]struct{}, len(pairs))
+	for _, pair := range pairs {
+		source, err := solana.ParseAddress(pair[0])
+		if err != nil {
+			return nil, errInvalidCursor
+		}
+		if _, duplicate := seen[source]; duplicate {
+			return nil, errInvalidCursor
+		}
+		seen[source] = struct{}{}
+		if pair[1] != "" {
+			if _, err := solana.ParseSignature(pair[1]); err != nil {
+				return nil, errInvalidCursor
+			}
+		}
+		sources = append(sources, solana.CursorSource{Address: source, Before: pair[1]})
+	}
+	return sources, nil
+}
+
+func encodeCursor(address solana.Address, cursor *solana.Cursor) (string, error) {
+	wire := cursorWire{
+		Wallet:             address.String(),
+		Sources:            make([][2]string, 0, len(cursor.Sources)),
+		BoundarySlot:       cursor.BoundarySlot,
+		BoundarySignatures: cursor.BoundarySignatures,
+		Skipped:            cursor.SkippedTokenAccounts,
+	}
+	for _, source := range cursor.Sources {
+		wire.Sources = append(wire.Sources, [2]string{source.Address.String(), source.Before})
+	}
+	encoded, err := json.Marshal(wire)
+	if err != nil {
+		return "", fmt.Errorf("encode cursor: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(encoded), nil
 }
 
 type healthResponse struct {
@@ -264,7 +339,10 @@ type eventResponse struct {
 	Asset     events.Asset `json:"asset"`
 	Amount    string       `json:"amount"`
 	InTotals  bool         `json:"in_totals"`
-	Price     priceClaim   `json:"price"`
+	// ExcludedReason says why an event is out of the totals; null when it
+	// counts.
+	ExcludedReason *string    `json:"excluded_reason"`
+	Price          priceClaim `json:"price"`
 }
 
 type feeResponse struct {
@@ -274,11 +352,12 @@ type feeResponse struct {
 }
 
 type pageResponse struct {
-	From              *time.Time `json:"from"`
-	To                *time.Time `json:"to"`
-	HistoryComplete   bool       `json:"history_complete"`
-	UnavailableCount  int        `json:"unavailable_count"`
-	FailedDecodeCount int        `json:"failed_decode_count"`
+	From                 *time.Time `json:"from"`
+	To                   *time.Time `json:"to"`
+	HistoryComplete      bool       `json:"history_complete"`
+	UnavailableCount     int        `json:"unavailable_count"`
+	FailedDecodeCount    int        `json:"failed_decode_count"`
+	SkippedTokenAccounts int        `json:"skipped_token_accounts"`
 }
 
 // priceClaim mirrors the contract's PriceClaim: a reference claim carries the
@@ -344,9 +423,10 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		Network:      networkMainnet,
 		Transactions: make([]transactionResponse, 0, len(result.Transactions)),
 		Page: pageResponse{
-			HistoryComplete:   !result.Coverage.Truncated,
-			UnavailableCount:  result.Coverage.UnavailableCount,
-			FailedDecodeCount: result.Coverage.FailedDecodeCount,
+			HistoryComplete:      !result.Coverage.Truncated && result.Coverage.SkippedTokenAccounts == 0,
+			UnavailableCount:     result.Coverage.UnavailableCount,
+			FailedDecodeCount:    result.Coverage.FailedDecodeCount,
+			SkippedTokenAccounts: result.Coverage.SkippedTokenAccounts,
 		},
 	}
 
@@ -375,11 +455,12 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 		}
 		for _, event := range derived.Events {
 			item.Events = append(item.Events, eventResponse{
-				ID:        event.ID,
-				Direction: event.Direction,
-				Asset:     event.Asset,
-				Amount:    event.Amount,
-				InTotals:  event.InTotals,
+				ID:             event.ID,
+				Direction:      event.Direction,
+				Asset:          event.Asset,
+				Amount:         event.Amount,
+				InTotals:       event.InTotals,
+				ExcludedReason: excludedReason(event),
 			})
 		}
 		if derived.Fee != nil {
@@ -403,16 +484,20 @@ func buildResponse(address solana.Address, result solana.QueryResult, engine *ev
 	response.Page.From = older
 	response.Page.To = newer
 
-	if result.Coverage.Truncated && len(result.Transactions) > 0 {
-		last := result.Transactions[len(result.Transactions)-1]
-		signature := last.Signature
-		if signature == "" && last.Transaction != nil && len(last.Transaction.Transaction.Signatures) > 0 {
-			signature = last.Transaction.Transaction.Signatures[0]
+	if result.Next != nil {
+		cursor, err := encodeCursor(address, result.Next)
+		if err != nil {
+			return walletResponse{}, err
 		}
-		if signature != "" {
-			cursor := encodeCursor(address, signature)
-			response.NextCursor = &cursor
-		}
+		response.NextCursor = &cursor
 	}
 	return response, nil
+}
+
+func excludedReason(event events.Event) *string {
+	if event.ExcludedReason == "" {
+		return nil
+	}
+	reason := event.ExcludedReason
+	return &reason
 }

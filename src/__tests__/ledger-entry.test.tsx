@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { sampleWalletEvents } from '@/api/sample-data';
 import { LedgerEntry } from '@/components/ledger-entry';
@@ -81,4 +81,39 @@ test('shows a dash in the date column when the network gave no time', async () =
 
   expect(screen.getByText('–')).toBeOnTheScreen();
   expect(screen.getByText('Time unknown')).toBeOnTheScreen();
+});
+
+describe('explaining a value', () => {
+  it('opens the proof of an event with its amount and price claim', async () => {
+    const onExplain = jest.fn();
+    await render(<LedgerEntry transaction={swap} onExplain={onExplain} />);
+
+    await fireEvent.press(screen.getByText('−1.5 SOL'));
+
+    expect(onExplain).toHaveBeenCalledWith({ title: '−1.5 SOL', claim: swap.events[0].price });
+  });
+
+  it('opens the reason of an event without a price', async () => {
+    const onExplain = jest.fn();
+    await render(<LedgerEntry transaction={receipt} onExplain={onExplain} />);
+
+    await fireEvent.press(screen.getByText('Asset not supported yet'));
+
+    expect(onExplain).toHaveBeenCalledWith(expect.objectContaining({ claim: receipt.events[0].price }));
+  });
+
+  it('opens the proof of the network fee', async () => {
+    const onExplain = jest.fn();
+    await render(<LedgerEntry transaction={swap} onExplain={onExplain} />);
+
+    await fireEvent.press(screen.getByText(/Network fee: 0\.000005 SOL/));
+
+    expect(onExplain).toHaveBeenCalledWith({ title: 'Network fee 0.000005 SOL', claim: swap.fee?.price });
+  });
+
+  it('shows no tappable rows when nothing handles the tap', async () => {
+    await render(<LedgerEntry transaction={swap} />);
+
+    expect(screen.queryByRole('button')).toBeNull();
+  });
 });

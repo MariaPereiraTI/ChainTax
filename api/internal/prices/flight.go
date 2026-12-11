@@ -87,6 +87,13 @@ func (s *shared[K, V]) run(ctx context.Context, key K, inFlight *fetch[V], load 
 	close(inFlight.done)
 }
 
+// hasPending reports whether a request for any key is still in flight or queued.
+func (s *shared[K, V]) hasPending() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.pending) > 0
+}
+
 // abandoned drops a request that reached its turn with nobody left waiting, so
 // a slow source cannot leave a backlog ahead of new callers.
 func (s *shared[K, V]) abandoned(key K, inFlight *fetch[V]) bool {

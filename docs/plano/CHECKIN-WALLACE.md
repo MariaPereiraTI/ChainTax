@@ -104,7 +104,7 @@
 - [x] No máximo 20 transações por página, tempo limite e novas tentativas respeitando o `Retry-After` do `429`
 - [x] Informar o período realmente coberto
 - [x] Testes com respostas gravadas, sem rede
-- [ ] `getTokenAccountsByOwner` e eliminação de duplicadas
+- [x] `getTokenAccountsByOwner` e eliminação de duplicadas (cursor com âncora por conta; medição em [`docs/spike-rpc.md`](../spike-rpc.md))
 - [ ] Fixtures reais gravadas da carteira da demo (#044)
 - **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 
@@ -138,14 +138,15 @@
 
 ## Depois da entrega (backlog)
 
-### [ ] #002 — [DECISÃO] Onde fica o livro-razão
+### [x] #002 — [DECISÃO] Onde fica o livro-razão
 `priority: high` · **0,5 dia**
-- [ ] Sem persistência, servidor ou aparelho; o que a API guarda sobre endereços e por quanto tempo
-- [ ] Registrar em `docs/README.md` e atualizar a seção de privacidade do README
+- [x] Sem persistência, servidor ou aparelho; o que a API guarda sobre endereços e por quanto tempo: livro no aparelho, API sela e verifica sem guardar, brutos e logs por até 30 dias
+- [x] Registrar em `docs/README.md` e atualizar a seção de privacidade do README
 
-### [ ] #012b — [BACKEND] Casos especiais de eventos
+### [x] #012b — [BACKEND] Casos especiais de eventos
 `priority: high` · dep: #012 · **1,5 dia**
-- [ ] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez
+- [x] Aluguel de conta, wrap/unwrap de SOL, taxa de transação falha, troca com vários saltos, depósito de liquidez: fixture sintética para cada um, sem ganho ou perda indevidos (RF-03); `excluded_reason` em [`api-v1.md`](../api-v1.md)
+- Fixtures reais desses casos dependem da carteira da demo (#044)
 
 ### [x] #014 — [BACKEND] Livro-razão com registros encadeados
 `priority: high` · dep: #002 · **2 dias**

@@ -5,6 +5,7 @@ import (
 	"math/big"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -163,7 +164,7 @@ func TestMultiAssetIsUnclassified(t *testing.T) {
 		t.Fatalf("events = %+v, want 3", result.Events)
 	}
 	for _, event := range result.Events {
-		if event.InTotals {
+		if event.InTotals || event.ExcludedReason != ExcludedUnclassified {
 			t.Fatalf("unclassified event entered the totals: %+v", event)
 		}
 	}
@@ -195,21 +196,127 @@ func TestDustIsCountedNotHidden(t *testing.T) {
 	}
 }
 
-func TestWrapSOLIsUnclassified(t *testing.T) {
-	result, included := deriveFixture(t, "wrap_sol_synthetic.json")
-	if !included || result.Kind != KindUnclassified {
-		t.Fatalf("kind = %q, included = %v", result.Kind, included)
+// eventSummary renders events as "direction amount symbol-or-mint reason" for
+// compact comparisons.
+func eventSummary(events []Event) []string {
+	summary := make([]string, 0, len(events))
+	for _, event := range events {
+		name := event.Asset.Key()
+		if event.Asset.Symbol != nil {
+			name = *event.Asset.Symbol
+		}
+		line := event.Direction + " " + event.Amount + " " + name
+		if event.ExcludedReason != "" {
+			line += " (" + event.ExcludedReason + ")"
+		}
+		summary = append(summary, line)
 	}
-	if len(result.Events) != 2 {
-		t.Fatalf("events = %+v, want native SOL and wSOL", result.Events)
+	return summary
+}
+
+const bonkMint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
+
+func TestSpecialCases(t *testing.T) {
+	cases := []struct {
+		fixture string
+		kind    string
+		events  []string
+	}{
+		{
+			// Without separating rent this was a swap of SOL for BONK.
+			fixture: "receipt_opens_account_synthetic.json",
+			kind:    KindReceipt,
+			events:  []string{"in 1.00000 " + bonkMint, "out 0.002039280 SOL (account_rent)"},
+		},
+		{
+			fixture: "receipt_rent_paid_by_sender_synthetic.json",
+			kind:    KindReceipt,
+			events:  []string{"in 1.00000 " + bonkMint},
+		},
+		{
+			// Without separating rent the refund was a SOL receipt.
+			fixture: "close_account_synthetic.json",
+			kind:    KindFee,
+			events:  []string{"in 0.002039280 SOL (account_rent)"},
+		},
+		{
+			fixture: "unwrap_close_synthetic.json",
+			kind:    KindFee,
+			events: []string{
+				"in 0.002039280 SOL (account_rent)",
+				"out 0.500000000 wSOL (sol_wrap)",
+				"in 0.500000000 SOL (sol_wrap)",
+			},
+		},
+		{
+			fixture: "wrap_sol_synthetic.json",
+			kind:    KindFee,
+			events:  []string{"out 1.000000000 SOL (sol_wrap)", "in 1.000000000 wSOL (sol_wrap)"},
+		},
+		{
+			// Only the first and the last asset matter; the hop through the
+			// owner's wSOL account nets to zero.
+			fixture: "multi_hop_swap_synthetic.json",
+			kind:    KindSwap,
+			events:  []string{"out 10.000000 USDC", "in 50.00000 " + bonkMint, "out 0.002039280 SOL (account_rent)"},
+		},
+		{
+			fixture: "liquidity_deposit_synthetic.json",
+			kind:    KindUnclassified,
+			events: []string{
+				"out 150.000000 USDC (liquidity)",
+				"out 1.000000000 SOL (liquidity)",
+				"in 0.012345678 8HoQnePLqPj4M7PUDzfw8e3Ymdwgc7NLGnaTUapubyvu (liquidity)",
+			},
+		},
+		{
+			// A failed transaction moves nothing: only its fee is charged.
+			fixture: "failed_swap_synthetic.json",
+			kind:    KindFee,
+			events:  []string{},
+		},
 	}
-	for _, event := range result.Events {
-		if event.InTotals {
-			t.Fatalf("a wrap entered the totals: %+v", event)
+	for _, tc := range cases {
+		t.Run(tc.fixture, func(t *testing.T) {
+			result, included := deriveFixture(t, tc.fixture)
+			if !included {
+				t.Fatal("fixture should touch the owner")
+			}
+			if result.Kind != tc.kind {
+				t.Fatalf("kind = %q, want %q", result.Kind, tc.kind)
+			}
+			if got := eventSummary(result.Events); !slices.Equal(got, tc.events) {
+				t.Fatalf("events =\n%q\nwant\n%q", got, tc.events)
+			}
+		})
+	}
+}
+
+func TestExcludedEventsCarryAReason(t *testing.T) {
+	entries, err := os.ReadDir("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		result, _ := deriveFixture(t, entry.Name())
+		for _, event := range result.Events {
+			if event.InTotals != (event.ExcludedReason == "") {
+				t.Fatalf("%s: event %+v", entry.Name(), event)
+			}
 		}
 	}
-	if result.Fee == nil || result.Fee.Amount != "0.000005000" {
-		t.Fatalf("fee = %+v", result.Fee)
+}
+
+func TestRentIsNotTakenFromAnUnrelatedFlow(t *testing.T) {
+	tx := loadTransaction(t, "close_account_synthetic.json")
+	// The refund went elsewhere: the owner's SOL only paid the fee.
+	tx.Meta.PostBalances[0] = tx.Meta.PreBalances[0] - tx.Meta.Fee
+	result, _, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG", Transaction: tx}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Kind != KindFee || len(result.Events) != 0 {
+		t.Fatalf("kind = %q, events = %q", result.Kind, eventSummary(result.Events))
 	}
 }
 
@@ -344,6 +451,12 @@ func TestConservation(t *testing.T) {
 		"multi_asset_synthetic.json",
 		"dust_inflow_synthetic.json",
 		"wrap_sol_synthetic.json",
+		"receipt_opens_account_synthetic.json",
+		"receipt_rent_paid_by_sender_synthetic.json",
+		"close_account_synthetic.json",
+		"unwrap_close_synthetic.json",
+		"multi_hop_swap_synthetic.json",
+		"liquidity_deposit_synthetic.json",
 	}
 	// missing_data_synthetic.json is excluded on purpose: its invalid token
 	// amount cannot be conserved, which is why it stays unclassified.

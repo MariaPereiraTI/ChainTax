@@ -76,7 +76,32 @@ func newHarness(t *testing.T, handler http.HandlerFunc, customize ...func(*Confi
 		t.Fatal(err)
 	}
 	h.service.client.baseURL = server.URL
+	// Runs after the test's own cleanups (which release a blocked handler) and
+	// before the temp directory is removed: a request still in flight writes its
+	// raw response into that directory, and removing it at the same time fails.
+	t.Cleanup(func() { h.waitUntilIdle(t) })
 	return h
+}
+
+// waitUntilIdle waits for every request the service started to finish.
+func (h *harness) waitUntilIdle(t *testing.T) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for h.busy() {
+		if time.Now().After(deadline) {
+			t.Errorf("a request is still in flight after the test")
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func (h *harness) busy() bool {
+	s := h.service
+	if len(s.candles.slots) > 0 {
+		return true
+	}
+	return s.candles.hasPending() || s.coins.hasPending() || s.pools.hasPending() || s.poolCandles.hasPending()
 }
 
 func serveFile(t *testing.T, path string) http.HandlerFunc {

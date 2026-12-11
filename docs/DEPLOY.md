@@ -174,10 +174,9 @@ fixa: um túnel nomeado do Cloudflare com domínio próprio, ou um domínio
 estático do ngrok. Mantenha o processo do túnel aberto: se a máquina dormir ou
 reiniciar, a API e o túnel caem.
 
-Para subir o túnel no logon, registre outra tarefa apontando para um script que
-execute `cloudflared tunnel --url http://127.0.0.1:8080 --no-autoupdate` e grava
-a saída em `%LOCALAPPDATA%\ChainTax\tunnel.log`. A URL sai desse log; se o
-`cloudflared` reiniciar, a URL muda e o app precisa ser recompilado com a nova.
+Para subir o túnel no logon, use a tarefa `ChainTax Tunnel` em
+[Manter no ar](#manter-no-ar). A URL sai de `%LOCALAPPDATA%\ChainTax\tunnel.log`;
+se o `cloudflared` reiniciar, a URL muda e o app precisa ser recompilado com a nova.
 
 ## Conferir a API publicada
 
@@ -217,7 +216,10 @@ if (-not (Test-Path '.env')) {
     $env:SOLANA_RPC_URL = 'https://api.mainnet-beta.solana.com'
     $env:CHAINTAX_API_ADDR = ':8080'
 }
-& (Join-Path $install 'chaintax-api.exe') *>> (Join-Path $install 'api.log')
+$exe = Join-Path $install 'chaintax-api.exe'
+$log = Join-Path $install 'api.log'
+# cmd mantém o log em UTF-8; o redirecionamento do PowerShell 5.1 grava UTF-16.
+& cmd.exe /c "`"$exe`" >> `"$log`" 2>&1"
 exit $LASTEXITCODE
 ```
 
@@ -226,20 +228,47 @@ Registre e inicie a tarefa:
 ```powershell
 $root = 'C:\caminho\para\ChainTax-main\ChainTax-main'
 $install = Join-Path $env:LOCALAPPDATA 'ChainTax'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
-  -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$install\run-api.ps1`"" `
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+  -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$install\run-api.ps1`"" `
   -WorkingDirectory $root
 Register-ScheduledTask -TaskName 'ChainTax API' -Action $action `
   -Trigger (New-ScheduledTaskTrigger -AtLogOn) -RunLevel Limited -Force
 Start-ScheduledTask -TaskName 'ChainTax API'
 ```
 
+**Por que `conhost --headless`.** Com o Windows Terminal como terminal
+padrão (o padrão do Windows 11), `-WindowStyle Hidden` não esconde nada: a
+tarefa abre uma aba, e fechá-la encerra a API com o código `0xC000013A`
+(`LastTaskResult 3221225786`). O `conhost --headless` dá um console sem janela.
+
+O túnel usa o mesmo cuidado:
+
+```powershell
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' `
+  -Argument "--headless `"$install\cloudflared.exe`" tunnel --url http://127.0.0.1:8080 --no-autoupdate --logfile `"$install\tunnel.log`""
+Register-ScheduledTask -TaskName 'ChainTax Tunnel' -Action $action `
+  -Trigger (New-ScheduledTaskTrigger -AtLogOn) -RunLevel Limited -Force
+Start-ScheduledTask -TaskName 'ChainTax Tunnel'
+```
+
 O script carrega `.env` quando ele existe; sem `.env`, usa o RPC público da
 mainnet, que é lento e limitado e não serve para a demonstração. Para trocar a
 configuração, edite `.env`, reinicie a tarefa
 (`Stop-ScheduledTask`/`Start-ScheduledTask`) e confira
-`$env:LOCALAPPDATA\ChainTax\api.log`. Desative a suspensão da máquina nas
-Opções de Energia. Para remover: `Unregister-ScheduledTask -TaskName 'ChainTax API'`.
+`$env:LOCALAPPDATA\ChainTax\api.log`. Para remover: `Unregister-ScheduledTask -TaskName 'ChainTax API'`.
+
+**Suspensão.** Na suspensão (Modern Standby, eventos 506 e 507 do
+Kernel-Power no log do sistema) a rede cai e a API sai do ar, mesmo com os
+processos vivos. Desative a suspensão na tomada:
+
+```powershell
+powercfg /change standby-timeout-ac 0
+powercfg /change hibernate-timeout-ac 0
+```
+
+Para voltar ao normal, troque `0` pelos minutos de antes
+(`powercfg /query SCHEME_CURRENT SUB_SLEEP` mostra os valores atuais).
 
 ## Logs de acesso
 
@@ -260,6 +289,52 @@ O limite é uma janela fixa de um minuto por IP. Ao estourar, a API responde
 `429` com `Retry-After` em segundos. A contagem vale para todas as rotas, a
 `/v1/health` inclusive. Um proxy reverso pode impor um limite menor; mantenha
 os dois coerentes.
+
+## Retenção
+
+A API guarda respostas brutas e o log por **até 30 dias** (decisão #002 em
+[`README.md`](README.md#onde-fica-o-livro-razão-002)). As respostas do RPC
+contêm o endereço e o histórico da carteira. Uma resposta apagada é buscada e
+guardada de novo no próximo pedido igual.
+
+Windows: crie `%LOCALAPPDATA%\ChainTax\cleanup.ps1` (troque o caminho do
+repositório):
+
+```powershell
+$root = 'C:\caminho\para\ChainTax-main\ChainTax-main'
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+$limit = (Get-Date).AddDays(-30)
+Get-ChildItem (Join-Path $root 'data\raw') -Filter *.json -File |
+  Where-Object LastWriteTime -lt $limit | Remove-Item
+$log = Get-Item (Join-Path $install 'api.log') -ErrorAction SilentlyContinue
+if ($log -and $log.CreationTime -lt $limit) {
+    # The API holds the log open: stop it, drop the log and start again.
+    Stop-ScheduledTask -TaskName 'ChainTax API'
+    Remove-Item $log.FullName
+    Start-ScheduledTask -TaskName 'ChainTax API'
+}
+```
+
+E registre a limpeza para rodar todo dia:
+
+```powershell
+$install = Join-Path $env:LOCALAPPDATA 'ChainTax'
+$action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+  -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$install\cleanup.ps1`""
+Register-ScheduledTask -TaskName 'ChainTax cleanup' -Action $action `
+  -Trigger (New-ScheduledTaskTrigger -Daily -At 4am) -RunLevel Limited -Force
+```
+
+Docker, uma vez por dia (cron do host):
+
+```bash
+docker run --rm -v chaintax-raw:/raw alpine \
+  find /raw -name '*.json' -type f -mtime +30 -delete
+```
+
+O driver de log padrão do Docker (`json-file`) limita por tamanho, não por
+idade. Recrie o container ao menos a cada 30 dias (o que apaga o log dele) ou
+envie o log a um coletor com retenção de 30 dias.
 
 ## Atualizar e reverter
 

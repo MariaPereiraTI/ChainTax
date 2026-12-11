@@ -24,8 +24,44 @@ Quando estes documentos discordarem do README, valem estas decisões.
 | 2026-12-09 | Licença MIT |
 | 2026-12-09 | Entrega em 14/12/2026; funcionalidades congeladas no fim de 13/12. Circuit Breaker, faixas, perguntas e livro-razão ficam para depois |
 | 2026-12-09 | GitFlow (`main`, `develop`, `feature/*`, `release/*`, `hotfix/*`), com código e commits em inglês |
+| 2026-12-11 | O livro-razão fica no aparelho. A API sela e verifica registros sem guardá-los e apaga respostas brutas e logs com mais de 30 dias (#002, [detalhes abaixo](#onde-fica-o-livro-razão-002)) |
 
-Ainda em aberto: a trilha e a plataforma da entrega (app ou web), onde o livro-razão fica (servidor ou aparelho), autenticação e limite de requisições da API, e a retenção de endereços de carteira.
+Ainda em aberto: a trilha e a plataforma da entrega (app ou web) e a autenticação da API.
+
+## Onde fica o livro-razão (#002)
+
+Decisão de 11/12/2026, aprovada no merge do PR da #002. Ela parte do que o
+documento técnico já recomendava (§14, local-first) e do RNF-03 (o histórico e
+as respostas do usuário não ficam num servidor), ajustados à decisão de 08/12:
+o motor é uma API, então o endereço chega ao servidor.
+
+**O livro fica no aparelho.** O app guarda a cadeia de registros (as respostas
+seladas da #017 e, depois, os pacotes da #020). A API não tem conta, não guarda
+livro e não liga um endereço a uma pessoa.
+
+**A API sela e verifica sem guardar.** O app não calcula nada, então o hash
+também vem da API: o app manda o rascunho e o `prev_hash` do seu último
+registro, e a API devolve o registro selado (pacote `api/internal/ledger`,
+`Seal`). Para conferir o livro, o app manda a cadeia e a API responde com
+`Verify`. Nada disso é gravado no servidor.
+
+**O que a API guarda sobre endereços, e por quanto tempo:**
+
+| Dado | Tem o endereço? | Onde | Quanto tempo |
+|---|---|---|---|
+| Respostas brutas do RPC (`CHAINTAX_RAW_STORE_DIR`) | Sim, e o histórico da carteira | Disco do host, diretório 0700 | Até 30 dias, depois apagadas |
+| Respostas brutas da CoinGecko | Não | Mesmo diretório | Até 30 dias, como as outras |
+| Log de acesso (`api.log`) | Abreviado (4 + 4 caracteres), com o IP | Disco do host | Até 30 dias |
+| Limite de requisições | Não; guarda o IP | Memória | Um minuto |
+| Livro, respostas do usuário | Não chegam ao servidor | Aparelho | Enquanto o usuário quiser |
+
+As respostas brutas existem para auditar o `raw_hash` de uma resposta da API;
+30 dias cobrem a avaliação (resultado em 22/12) com folga. Depois disso, o
+mesmo pedido busca e guarda de novo. A limpeza está em
+[`DEPLOY.md`](DEPLOY.md#retenção).
+
+**Consequência:** perder o aparelho perde o livro. A exportação cifrada do
+livro (§14) é o caminho para backup e para o contador, e fica para depois.
 
 ## Arquivos citados que não estão neste repositório
 

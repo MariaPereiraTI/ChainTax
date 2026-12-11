@@ -14,7 +14,7 @@
 
 - [x] **Passar a chave da CoinGecko a Santozz-x e a Wallace por canal privado** (entregue em 11/12) (nunca por issue, PR ou chat público). Cada um guarda a chave só no `.env` local; Wallace também a coloca nas variáveis de ambiente do host (#018).
 - [x] ~~Revisar o PR #3 de Wallace~~: a revisão passou para Santozz-x em 11/12.
-- [ ] **Decidir a trilha e a plataforma.** O listing da Consumer Apps manda app Android nativo para a Seeker Mobile Apps. Perguntar aos organizadores se um app React Native conta como nativo; na dúvida, entregar a versão web (#041).
+- [x] ~~Decidir a trilha e a plataforma.~~ Decidido em 11/12 por Zeninn: o app React Native vale como nativo, então a entrega é o app Android (sem versão web). A #041 deixa de valer.
 
 ## Padrões obrigatórios
 
@@ -83,6 +83,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] Repetir com a carteira da demo e com a API publicada: depende da #044 e da #018 (Wallace)
 - [x] Aviso quando `page.unavailable_count` ou `page.failed_decode_count` for maior que 0: soma as páginas carregadas e diz que essas transações não aparecem nem entram em total. Validado no celular com os dados de exemplo em 11/12 (PR da branch `feature/032b-unreadable-transactions-notice`)
 - ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
+- [x] Primeira página mais rápida (#046): o app pede 8 transações por página em vez de 20 e mostra um esqueleto no formato da lista enquanto carrega. Testado em 11/12 no celular com a API local: primeira página em menos de 1 s com o cache da API quente; uma segunda página fria ainda levou cerca de 20 s na API (PR da branch `feature/046-fast-first-page`)
 - **Critério de aceite:** a carteira da demo aparece inteira e sem travar o celular
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
@@ -97,7 +98,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
-### [ ] #041 — [FRONT] Versão web publicada *(só se a decisão for web)*
+### ~~#041 — [FRONT] Versão web publicada~~ *(cancelada em 11/12: a decisão foi entregar o app React Native)*
 `priority: critical` · `dia: 12/12` · dep: #030, #018 (Wallace) · **0,5 dia**
 - [ ] Gerar e publicar a versão web do app (o `expo export` para web já funciona; revisar `web.output` no `app.json`)
 - [ ] CORS na API liberando só a origem da versão web (combinar com Wallace)
@@ -105,9 +106,14 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
 
-### [ ] #042 — [FRONT] "Por que este número?" (versão curta)
-`priority: high` · dep: #035 (Santozz-x) · **0,5 dia**
-- [ ] Ao tocar num valor: endpoint, horário do candle, distância, hash e resposta bruta (a #037 continua sendo a cadeia completa)
+### [x] #042 — [FRONT] "Por que este número?" (versão curta) 🟡
+`priority: high` · dep: #035 (Santozz-x) · **0,5 dia** · feito em 11/12, em revisão no PR da branch `feature/042-why-this-number`
+- [x] Ao tocar num valor (a perna inteira ou a taxa de rede), abre uma folha com o valor, a faixa, o selo e uma frase de veredito; fonte, vela, distância, requisição, hora da consulta e hash vêm do claim da API e ficam recolhidos em "Show technical details"
+- [x] Sem preço: explica o motivo e que o movimento não entra em nenhum total
+- [x] Campo malformado aparece como "unavailable" sem esconder o resto; testado no celular com os dados de exemplo
+- [ ] Resposta bruta inteira: a API v1 só devolve o hash dela, sem rota para buscar o conteúdo (fica para a #037, com Santozz-x)
+- [ ] Conferir a folha com a API real e a carteira da demo (#044, #018)
+- Polimento de design da lista e da folha feito junto (alvo de toque de 44 pt, hierarquia dos valores, ritmo 4/8)
 
 **Se atrasar, cortar nesta ordem:** #042, o agrupamento por mês e a paginação da #032, e o modo escuro. **Não cortar:** o selo de prova, a faixa do candle, o Sem preço honesto e a atribuição à CoinGecko.
 
@@ -132,7 +138,10 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### [ ] #040 — [DEVOPS] Build distribuível do app
 `priority: medium` · dep: #030 · **1,5 dia**
-- [ ] Ícone e splash próprios (atualizar o `NOTICE`), `android.package` e `ios.bundleIdentifier`, APK via EAS Build
+- [x] Ícone e splash próprios (atualizar o `NOTICE`), `android.package` e `ios.bundleIdentifier` (`com.chaintax.app`), perfil `preview` no `eas.json` para APK. Configurado em 11/12 (PR da branch `feature/040-android-build`)
+- [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
+- [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
+- [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
 
@@ -144,7 +153,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | Entrega 14/12 (o que falta) | urgentes de hoje, #032, #045, #039 | 0,25 + 1 + 1 + 1 = **3,25** |
 | Se a decisão for web | #041 | **+0,5** |
-| Só se sobrar tempo | #042 | 0,5 |
+| Só se sobrar tempo | #042 (feita, falta o PR e a conferência com a API real) | 0,5 |
 | Depois da entrega | #036, #037, #038, #040 | 2,5 + 2 + 2 + 1,5 = 8 |
 
 **Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). Falta a #044 (carteira da demo) para fechar a #032 e a #018 (API publicada, Wallace) para a integração de 13/12.
