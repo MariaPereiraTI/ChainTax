@@ -2,15 +2,26 @@
 @import 'uniwind';
 
 /*
- * Semibold labels. Some Android builds (seen on Samsung One UI) measure
- * synthetic 600-weight text narrower than it renders, which clips the last
- * characters or words. The real medium face avoids the mismatch.
+ * Ledger theme: the app reads like an accounting book. Ledger-green paper, ruled lines between
+ * entries, brass for the marks that carry proof and for actions.
  */
-@utility font-strong {
-  font-weight: 600;
+@theme {
+  --color-ink: #0f1f1a; /* page */
+  --color-leaf: #142a21; /* inputs and raised surfaces */
+  --color-rule: #24402f; /* ledger lines */
+  --color-paper: #e8efe9; /* primary text */
+  --color-muted: #9db3a6; /* secondary text */
+  --color-faint: #7d948a; /* tertiary text, still 4.5:1 on ink */
+  --color-brass: #d4b35a; /* proof marks and actions */
+  --color-brass-deep: #b8963f; /* pressed actions */
+  --color-credit: #86d3a8; /* money in */
+  --color-debit: #e8907e; /* money out, failures */
 
-  @variant android {
-    font-family: sans-serif-medium;
-    font-weight: 400;
-  }
+  /*
+   * IBM Plex Sans, one file per weight. Real faces instead of synthetic bold also avoid the
+   * Android clipping of 600-weight text seen on Samsung One UI.
+   */
+  --font-plex: 'IBMPlexSans_400Regular';
+  --font-plex-medium: 'IBMPlexSans_500Medium';
+  --font-plex-semibold: 'IBMPlexSans_600SemiBold';
 }

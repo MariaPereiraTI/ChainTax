@@ -1,10 +1,12 @@
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 
 import { userMessageFor } from '@/api/errors';
 import type { Coverage, LoadMoreState } from '@/hooks/use-wallet-timeline';
 import { displayLocalDate } from '@/lib/format';
 import type { TimelineSection } from '@/lib/timeline';
 import { colors } from '@/theme/colors';
+
+import { Text } from './text';
 
 const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
   month: null,
@@ -15,11 +17,11 @@ const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
 export function TimelineSectionHeader({ section }: { section: TimelineSection }) {
   const note = SECTION_NOTE[section.kind];
   return (
-    <View className="bg-slate-950 px-4 pb-1 pt-4">
-      <Text accessibilityRole="header" className="text-sm font-strong uppercase tracking-wide text-slate-300">
+    <View className="border-b border-rule bg-ink px-4 pb-2 pt-5">
+      <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
         {section.title}
       </Text>
-      {note ? <Text className="mt-0.5 text-xs text-slate-500">{note}</Text> : null}
+      {note ? <Text className="mt-0.5 text-xs leading-5 text-muted">{note}</Text> : null}
     </View>
   );
 }
@@ -30,10 +32,10 @@ export function CoverageNote({ coverage }: { coverage: Coverage }) {
     return null;
   }
   const period = `${displayLocalDate(coverage.from)} to ${displayLocalDate(coverage.to)}`;
-  const status = coverage.historyComplete ? 'full history' : 'older history not loaded yet';
+  const status = coverage.historyComplete ? 'This is the full history.' : 'Older history loads as you scroll.';
   return (
-    <Text className="px-4 pt-2 text-xs text-slate-400">
-      Covering {period} · {status}
+    <Text className="px-4 pt-3 text-xs leading-5 text-muted">
+      Covering {period}. {status}
     </Text>
   );
 }
@@ -48,14 +50,14 @@ export function LoadMoreFooter({ state, hasMore, onLoadMore }: LoadMoreFooterPro
   if (state.status === 'loading') {
     return (
       <View className="items-center py-4">
-        <ActivityIndicator accessibilityLabel="Loading older transactions" color={colors.accent} />
+        <ActivityIndicator accessibilityLabel="Loading older transactions" color={colors.brass} />
       </View>
     );
   }
   if (state.status === 'error') {
     return (
       <View className="items-center gap-2 px-6 py-4">
-        <Text className="text-center text-xs text-rose-300">{userMessageFor(state.error)}</Text>
+        <Text className="text-center text-xs text-debit">{userMessageFor(state.error)}</Text>
         <FooterButton label="Try again" disabled={state.retryBlocked} onPress={onLoadMore} />
       </View>
     );
@@ -82,9 +84,9 @@ function FooterButton({ label, disabled = false, onPress }: FooterButtonProps) {
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      className={`rounded-lg border px-4 py-2 ${disabled ? 'border-slate-800' : 'border-slate-700 active:bg-slate-800'}`}
+      className={`rounded-md border px-4 py-2 ${disabled ? 'border-rule opacity-50' : 'border-brass active:bg-leaf'}`}
       onPress={onPress}>
-      <Text className={`text-sm font-strong ${disabled ? 'text-slate-600' : 'text-sky-400'}`}>{label}</Text>
+      <Text className="font-plex-medium text-sm text-brass">{label}</Text>
     </Pressable>
   );
 }

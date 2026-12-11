@@ -73,6 +73,26 @@ export function formatLocalDate(isoTime: string): string {
   return parseTime(isoTime).toLocaleDateString(DISPLAY_LOCALE, { dateStyle: 'medium' });
 }
 
+/** Formats an RFC 3339 UTC time as a local time of day, e.g. "11:22 AM". Throws when the time is invalid. */
+export function formatLocalTime(isoTime: string): string {
+  return parseTime(isoTime).toLocaleTimeString(DISPLAY_LOCALE, { timeStyle: 'short' });
+}
+
+/** Day of month and short month name in local time, for the ledger's date column. */
+export function localDayAndMonth(isoTime: string | null): { day: string; month: string } | null {
+  if (isoTime === null) {
+    return null;
+  }
+  const date = new Date(isoTime);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return {
+    day: String(date.getDate()),
+    month: date.toLocaleDateString(DISPLAY_LOCALE, { month: 'short' }),
+  };
+}
+
 function parseTime(isoTime: string): Date {
   const date = new Date(isoTime);
   if (Number.isNaN(date.getTime())) {
@@ -105,3 +125,4 @@ export const displayUsd = forDisplay(formatUsd);
 export const displayTokenAmount = forDisplay(formatTokenAmount);
 export const displayLocalDateTime = forDisplay(formatLocalDateTime);
 export const displayLocalDate = forDisplay(formatLocalDate);
+export const displayLocalTime = forDisplay(formatLocalTime);

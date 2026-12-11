@@ -1,13 +1,14 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { SectionList, Text } from 'react-native';
+import { SectionList } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
+import { Text } from '@/components/text';
 import { CoverageNote, LoadMoreFooter, TimelineSectionHeader } from '@/components/timeline-parts';
-import { TransactionCard } from '@/components/transaction-card';
+import { LedgerEntry } from '@/components/ledger-entry';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
 import { shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
@@ -60,7 +61,7 @@ function WalletTimeline({ address }: { address: string }) {
     <SectionList
       sections={groupTimeline(state.transactions)}
       keyExtractor={(transaction) => transaction.signature}
-      renderItem={({ item }) => <TransactionCard transaction={item} />}
+      renderItem={({ item }) => <LedgerEntry transaction={item} />}
       renderSectionHeader={({ section }) => <TimelineSectionHeader section={section} />}
       stickySectionHeadersEnabled
       ListHeaderComponent={
@@ -76,8 +77,8 @@ function WalletTimeline({ address }: { address: string }) {
         <>
           <LoadMoreFooter state={state.loadMore} hasMore={hasMore} onLoadMore={loadMore} />
           {!hasMore && state.coverage.historyComplete && state.transactions.length > 0 ? (
-            <Text className="px-6 pt-3 text-center text-xs text-slate-500">
-              This is the full history available from the network.
+            <Text className="px-6 pt-4 text-center text-xs text-faint">
+              No older transactions.
             </Text>
           ) : null}
           <CoinGeckoAttribution />
@@ -86,6 +87,8 @@ function WalletTimeline({ address }: { address: string }) {
       onEndReached={hasMore ? loadMoreOnScroll : undefined}
       onEndReachedThreshold={0.5}
       contentContainerClassName="pb-2"
+      contentInsetAdjustmentBehavior="automatic"
+      className="bg-ink"
     />
   );
 }
