@@ -1,6 +1,6 @@
 import { sampleWalletEvents } from '@/api/sample-data';
 import type { PriceClaim } from '@/api/types';
-import { describeReferenceProof, formatDistance, requestLine } from '@/lib/price-proof';
+import { describeReferenceProof, formatDistance, rangeLine, requestLine, verdictLine } from '@/lib/price-proof';
 
 const [swap] = sampleWalletEvents('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v').transactions;
 const reference = swap.events[0].price;
@@ -67,5 +67,44 @@ describe('describeReferenceProof', () => {
     expect(row(rows, 'Response hash (SHA-256)')).toBe('unavailable');
     expect(row(rows, 'Distance from the transaction')).toBe('unavailable');
     expect(row(rows, 'Source')).toBe('CoinGecko, hourly candle');
+  });
+});
+
+describe('verdictLine', () => {
+  it('says which candle the value rests on and how far it is from the transaction', () => {
+    expect(verdictLine(reference)).toMatch(/^Priced from the .+ to .+ CoinGecko candle, 22 min 5 s from the transaction\.$/);
+  });
+
+  it('drops the distance when it is malformed', () => {
+    const broken = { ...reference, distance_seconds: -1 } as unknown as PriceClaim;
+
+    expect(verdictLine(broken)).toMatch(/CoinGecko candle\.$/);
+  });
+
+  it('falls back to a plain sentence without a candle', () => {
+    const broken = { ...reference, candle: null } as unknown as PriceClaim;
+
+    expect(verdictLine(broken)).toBe('Priced from an hourly CoinGecko candle.');
+  });
+});
+
+describe('rangeLine', () => {
+  it('shows both ends when they differ', () => {
+    expect(rangeLine({ lo: '212.700000', hi: '214.350000' })).toBe('$212.70 to $214.35');
+  });
+
+  it('is empty when both ends show the same amount', () => {
+    expect(rangeLine({ lo: '0.000709', hi: '0.000715' })).toBeNull();
+  });
+});
+
+describe('proof row groups', () => {
+  it('keeps the request, query time and hash as technical lines', () => {
+    const groups = Object.fromEntries(describeReferenceProof(reference).map((item) => [item.label, item.group]));
+
+    expect(groups['Source']).toBe('evidence');
+    expect(groups['Distance from the transaction']).toBe('evidence');
+    expect(groups['Request']).toBe('technical');
+    expect(groups['Response hash (SHA-256)']).toBe('technical');
   });
 });

@@ -1,10 +1,12 @@
 import type { PriceClaim, PriceSource } from '@/api/types';
-import { displayLocalDateTime, displayUsd, UNAVAILABLE_TEXT } from '@/lib/format';
+import { displayLocalDateTime, displayLocalTime, displayUsd, UNAVAILABLE_TEXT } from '@/lib/format';
 
 /** One labelled line of the "Why this number?" explanation. */
 export interface ProofRow {
   label: string;
   value: string;
+  /** Evidence is shown at once; technical lines (request, hash) stay folded until asked for. */
+  group: 'evidence' | 'technical';
 }
 
 const SECONDS_PER_MINUTE = 60;
@@ -48,6 +50,28 @@ function candlePeriod(claim: PriceClaim): string {
   return `${displayLocalDateTime(claim.candle.open_time)} to ${displayLocalDateTime(claim.candle.close_time)}`;
 }
 
+/** One sentence that says what the value rests on, before any detail. */
+export function verdictLine(claim: PriceClaim): string {
+  if (!claim.candle) {
+    return 'Priced from an hourly CoinGecko candle.';
+  }
+  const from = displayLocalTime(claim.candle.open_time);
+  const to = displayLocalTime(claim.candle.close_time);
+  const distance = formatDistance(claim.distance_seconds);
+  const away = distance === UNAVAILABLE_TEXT ? '' : `, ${distance} from the transaction`;
+  return `Priced from the ${from} to ${to} CoinGecko candle${away}.`;
+}
+
+/**
+ * "$212.70 to $214.35", or null when both ends show the same amount (a network fee is a
+ * fraction of a cent, and "$0.00 to $0.00" says nothing).
+ */
+export function rangeLine(value: { lo: string; hi: string } | null | undefined): string | null {
+  const low = displayUsd(value?.lo);
+  const high = displayUsd(value?.hi);
+  return low === high ? null : `${low} to ${high}`;
+}
+
 /**
  * The evidence behind a reference price, from the claim the API sent: nothing is computed or
  * guessed here. A malformed field shows as "unavailable" instead of hiding the whole proof.
@@ -57,12 +81,13 @@ export function describeReferenceProof(claim: PriceClaim): ProofRow[] {
     {
       label: 'Price per unit',
       value: `${displayUsd(claim.point_usd)}, between ${displayUsd(claim.lo_usd)} and ${displayUsd(claim.hi_usd)}`,
+      group: 'evidence',
     },
-    { label: 'Source', value: 'CoinGecko, hourly candle' },
-    { label: 'Candle', value: candlePeriod(claim) },
-    { label: 'Distance from the transaction', value: formatDistance(claim.distance_seconds) },
-    { label: 'Request', value: requestLine(claim.source) },
-    { label: 'Queried at', value: displayLocalDateTime(claim.queried_at) },
-    { label: 'Response hash (SHA-256)', value: text(claim.raw_hash) },
+    { label: 'Source', value: 'CoinGecko, hourly candle', group: 'evidence' },
+    { label: 'Candle', value: candlePeriod(claim), group: 'evidence' },
+    { label: 'Distance from the transaction', value: formatDistance(claim.distance_seconds), group: 'evidence' },
+    { label: 'Request', value: requestLine(claim.source), group: 'technical' },
+    { label: 'Queried at', value: displayLocalDateTime(claim.queried_at), group: 'technical' },
+    { label: 'Response hash (SHA-256)', value: text(claim.raw_hash), group: 'technical' },
   ];
 }
