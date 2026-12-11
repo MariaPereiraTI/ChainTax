@@ -10,6 +10,7 @@ import {
   shortenAddress,
   UNAVAILABLE_TEXT,
 } from '@/lib/format';
+import { colors } from '@/theme/colors';
 
 import type { ProofSubject } from './price-proof-sheet';
 import { noPriceReasonText, ProofMark, RangeBar } from './proof-mark';
@@ -79,7 +80,8 @@ function Tappable({ subject, onExplain, className, hitSlop, children }: Tappable
       accessibilityRole="button"
       accessibilityHint="Shows where this value comes from"
       hitSlop={hitSlop}
-      className={className}
+      android_ripple={{ color: `${colors.brass}2a` }}
+      className={`${className} active:bg-leaf`}
       onPress={() => onExplain(subject)}>
       {children}
     </Pressable>
