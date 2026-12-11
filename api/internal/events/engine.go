@@ -100,11 +100,10 @@ func (e *Engine) Derive(record solana.TransactionRecord, owner solana.Address) (
 	if result.Fee != nil {
 		economic.add(nativeAsset(), result.Fee.amount)
 	}
-	flows := economic.sorted()
 
 	if missingData || (nilOwner && len(tokenDeltas) == 0) {
 		result.Kind = KindUnclassified
-		events, err := buildEvents(result.Signature, flows, false)
+		events, err := buildEvents(result.Signature, []eventGroup{{flows: economic.sorted(), reason: ExcludedUnclassified}})
 		if err != nil {
 			return Transaction{}, false, err
 		}
@@ -112,34 +111,137 @@ func (e *Engine) Derive(record solana.TransactionRecord, owner solana.Address) (
 		return result, true, nil
 	}
 
-	outs, ins := splitDirections(flows)
-	switch {
-	case containsNativeAndWrappedSOL(flows):
-		// Wrapping or unwrapping SOL is not a trade: the same SOL changes
-		// account. Counting it as a swap would put value in the totals.
-		result.Kind = KindUnclassified
-	case len(outs) == 0 && len(ins) == 0:
-		if result.Fee != nil {
-			result.Kind = KindFee
-		} else {
-			result.Kind = KindUnclassified
-		}
-	case len(outs) == 1 && len(ins) == 0:
-		result.Kind = KindPayment
-	case len(outs) == 0 && len(ins) == 1:
-		result.Kind = KindReceipt
-	case len(outs) == 1 && len(ins) == 1 && outs[0].Asset.Key() != ins[0].Asset.Key():
-		result.Kind = KindSwap
-	default:
-		result.Kind = KindUnclassified
-	}
+	rent := separateRent(economic, accountRent(tx, meta, ownerIndex, ownerKey))
+	wrap := separateWrap(economic)
+	flows := economic.sorted()
+	kind, reason := classify(flows, result.Fee != nil)
+	result.Kind = kind
 
-	events, err := buildEvents(result.Signature, flows, result.Kind != KindUnclassified)
+	events, err := buildEvents(result.Signature, []eventGroup{
+		{flows: flows, reason: reason},
+		{flows: rent, reason: ExcludedAccountRent},
+		{flows: wrap, reason: ExcludedSOLWrap},
+	})
 	if err != nil {
 		return Transaction{}, false, err
 	}
 	result.Events = events
 	return result, true, nil
+}
+
+// classify names the owner's economic flows, with rent and wraps already
+// taken out. reason is empty when the flows count in the totals.
+func classify(flows []Flow, feePaid bool) (kind, reason string) {
+	outs, ins := splitDirections(flows)
+	switch {
+	case len(outs) == 0 && len(ins) == 0:
+		if feePaid {
+			return KindFee, ""
+		}
+		return KindUnclassified, ""
+	case len(outs) == 1 && len(ins) == 0:
+		return KindPayment, ""
+	case len(outs) == 0 && len(ins) == 1:
+		return KindReceipt, ""
+	case len(outs) == 1 && len(ins) == 1 && outs[0].Asset.Key() != ins[0].Asset.Key():
+		return KindSwap, ""
+	case isLiquidityShape(outs, ins):
+		return KindUnclassified, ExcludedLiquidity
+	default:
+		return KindUnclassified, ExcludedUnclassified
+	}
+}
+
+// isLiquidityShape reports several assets one way and a single unknown token
+// the other, as a pool deposit or withdrawal looks. A known asset (USDC,
+// USDT, wrapped SOL) is never a pool token. It is a shape, not a proof, so
+// those events stay out of the totals.
+func isLiquidityShape(outs, ins []Flow) bool {
+	single := func(flows []Flow) bool {
+		return len(flows) == 1 && flows[0].Asset.Kind == KindToken && flows[0].Asset.Symbol == nil
+	}
+	return (len(outs) >= 2 && single(ins)) || (single(outs) && len(ins) >= 2)
+}
+
+// accountRent is the owner's net SOL locked in token accounts the
+// transaction opened (negative) or refunded from accounts it closed
+// (positive). For a wrapped SOL account only the part above its token
+// balance is rent.
+func accountRent(tx *solana.TransactionResult, meta *solana.Meta, ownerIndex int, owner string) *big.Int {
+	net := new(big.Int)
+	for index := range tx.Transaction.Message.AccountKeys {
+		if index == ownerIndex || index >= len(meta.PreBalances) || index >= len(meta.PostBalances) {
+			continue
+		}
+		pre, post := meta.PreBalances[index], meta.PostBalances[index]
+		switch {
+		case pre == 0 && post > 0:
+			if balance, ok := ownerTokenBalance(meta.PostTokenBalances, index, owner); ok {
+				net.Sub(net, lamportsAbove(post, balance))
+			}
+		case pre > 0 && post == 0:
+			if balance, ok := ownerTokenBalance(meta.PreTokenBalances, index, owner); ok {
+				net.Add(net, lamportsAbove(pre, balance))
+			}
+		}
+	}
+	return net
+}
+
+// ownerTokenBalance finds the owner's token balance at an account index.
+func ownerTokenBalance(balances []solana.TokenBalance, index int, owner string) (solana.TokenBalance, bool) {
+	for _, balance := range balances {
+		if balance.AccountIndex == index && balance.Owner != nil && *balance.Owner == owner {
+			return balance, true
+		}
+	}
+	return solana.TokenBalance{}, false
+}
+
+// lamportsAbove is an account's lamports minus the wrapped SOL it holds.
+func lamportsAbove(lamports uint64, balance solana.TokenBalance) *big.Int {
+	rent := new(big.Int).SetUint64(lamports)
+	if balance.Mint != WrappedSOLMint {
+		return rent
+	}
+	wrapped, ok := new(big.Int).SetString(balance.UiTokenAmount.Amount, 10)
+	if !ok || wrapped.Sign() < 0 || wrapped.Cmp(rent) > 0 {
+		return new(big.Int)
+	}
+	return rent.Sub(rent, wrapped)
+}
+
+// separateRent moves rent out of the owner's SOL flow when that flow covers
+// it, so a deposit is never read as a payment. Otherwise someone else paid
+// or received it and nothing is moved.
+func separateRent(economic *flowSet, rent *big.Int) []Flow {
+	if rent.Sign() == 0 {
+		return nil
+	}
+	native := economic.amount(NativeSymbol)
+	if native.Sign() != rent.Sign() || native.CmpAbs(rent) < 0 {
+		return nil
+	}
+	economic.add(nativeAsset(), new(big.Int).Neg(rent))
+	return []Flow{{Asset: nativeAsset(), Amount: new(big.Int).Set(rent)}}
+}
+
+// separateWrap moves a SOL flow matched exactly by the opposite wrapped SOL
+// flow out of the economic flows: wrapping is the same SOL changing form. A
+// partial match is not separated, because splitting it would be a guess.
+func separateWrap(economic *flowSet) []Flow {
+	native := economic.amount(NativeSymbol)
+	wrapped := economic.amount(WrappedSOLMint)
+	if native.Sign() == 0 || native.Sign() == wrapped.Sign() || native.CmpAbs(wrapped) != 0 {
+		return nil
+	}
+	wrappedAsset := economic.assets[WrappedSOLMint]
+	economic.add(nativeAsset(), new(big.Int).Neg(native))
+	economic.add(wrappedAsset, new(big.Int).Neg(wrapped))
+	return []Flow{
+		{Asset: nativeAsset(), Amount: native},
+		{Asset: wrappedAsset, Amount: wrapped},
+	}
 }
 
 type tokenDelta struct {
@@ -217,48 +319,44 @@ func splitDirections(flows []Flow) (outs, ins []Flow) {
 	return outs, ins
 }
 
-// containsNativeAndWrappedSOL reports a wrap or unwrap: native SOL and its
-// wrapped token moving in the same transaction.
-func containsNativeAndWrappedSOL(flows []Flow) bool {
-	var native, wrapped bool
-	for _, flow := range flows {
-		switch flow.Asset.Key() {
-		case NativeSymbol:
-			native = true
-		case WrappedSOLMint:
-			wrapped = true
-		}
-	}
-	return native && wrapped
+// eventGroup is a set of flows that share one treatment. reason is empty
+// for flows that count in the totals.
+type eventGroup struct {
+	flows  []Flow
+	reason string
 }
 
-// buildEvents renders flows in a stable order. Out flows come first, so the
-// "{signature}:{index}" ids never depend on map iteration.
-func buildEvents(signature string, flows []Flow, inTotals bool) ([]Event, error) {
-	ordered := append([]Flow(nil), flows...)
-	sort.SliceStable(ordered, func(i, j int) bool {
-		left, right := ordered[i], ordered[j]
-		if directionRank(left) != directionRank(right) {
-			return directionRank(left) < directionRank(right)
-		}
-		return left.Asset.Key() < right.Asset.Key()
-	})
-
-	events := make([]Event, 0, len(ordered))
-	for index, flow := range ordered {
-		magnitude := new(big.Int).Abs(flow.Amount)
-		amount, err := formatAmount(magnitude, flow.Asset.Decimals)
-		if err != nil {
-			return nil, fmt.Errorf("event %s:%d: %w", signature, index, err)
-		}
-		events = append(events, Event{
-			ID:        fmt.Sprintf("%s:%d", signature, index),
-			Direction: directionOf(flow.Amount),
-			Asset:     flow.Asset,
-			Amount:    amount,
-			InTotals:  inTotals,
-			flow:      Flow{Asset: flow.Asset, Amount: new(big.Int).Set(flow.Amount)},
+// buildEvents renders the groups in order, each in a stable order: out flows
+// first, then by asset. The "{signature}:{index}" ids never depend on map
+// iteration.
+func buildEvents(signature string, groups []eventGroup) ([]Event, error) {
+	events := []Event{}
+	for _, group := range groups {
+		ordered := append([]Flow(nil), group.flows...)
+		sort.SliceStable(ordered, func(i, j int) bool {
+			left, right := ordered[i], ordered[j]
+			if directionRank(left) != directionRank(right) {
+				return directionRank(left) < directionRank(right)
+			}
+			return left.Asset.Key() < right.Asset.Key()
 		})
+		for _, flow := range ordered {
+			index := len(events)
+			magnitude := new(big.Int).Abs(flow.Amount)
+			amount, err := formatAmount(magnitude, flow.Asset.Decimals)
+			if err != nil {
+				return nil, fmt.Errorf("event %s:%d: %w", signature, index, err)
+			}
+			events = append(events, Event{
+				ID:             fmt.Sprintf("%s:%d", signature, index),
+				Direction:      directionOf(flow.Amount),
+				Asset:          flow.Asset,
+				Amount:         amount,
+				InTotals:       group.reason == "",
+				ExcludedReason: group.reason,
+				flow:           Flow{Asset: flow.Asset, Amount: new(big.Int).Set(flow.Amount)},
+			})
+		}
 	}
 	return events, nil
 }
@@ -315,6 +413,14 @@ func (s *flowSet) add(asset Asset, amount *big.Int) {
 	}
 	value.Add(value, amount)
 	s.amounts[key] = value
+}
+
+// amount returns a copy of the net amount of one asset, zero when absent.
+func (s *flowSet) amount(key string) *big.Int {
+	if value, ok := s.amounts[key]; ok {
+		return new(big.Int).Set(value)
+	}
+	return new(big.Int)
 }
 
 func (s *flowSet) clone() *flowSet {

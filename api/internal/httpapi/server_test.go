@@ -184,7 +184,10 @@ type eventPayload struct {
 	Asset     assetPayload `json:"asset"`
 	Amount    string       `json:"amount"`
 	InTotals  bool         `json:"in_totals"`
-	Price     pricePayload `json:"price"`
+	// ExcludedReason is a pointer so a missing key and null differ only in
+	// the raw body, which TestWalletEventsPayment checks.
+	ExcludedReason *string      `json:"excluded_reason"`
+	Price          pricePayload `json:"price"`
 }
 
 type feePayload struct {
@@ -313,8 +316,11 @@ func TestWalletEventsPayment(t *testing.T) {
 	if event.ID != "sig-payment:0" || event.Direction != events.DirectionOut {
 		t.Fatalf("event = %+v", event)
 	}
-	if event.Amount != "0.100000000" || !event.InTotals {
+	if event.Amount != "0.100000000" || !event.InTotals || event.ExcludedReason != nil {
 		t.Fatalf("event = %+v", event)
+	}
+	if !strings.Contains(recorder.Body.String(), `"excluded_reason":null`) {
+		t.Fatalf("body has no null excluded_reason: %s", recorder.Body.String())
 	}
 	if event.Asset.Kind != events.KindNative || event.Asset.Symbol == nil || *event.Asset.Symbol != "SOL" {
 		t.Fatalf("asset = %+v", event.Asset)
@@ -837,5 +843,33 @@ func TestHealthAnswersHead(t *testing.T) {
 				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 			}
 		})
+	}
+}
+
+func TestWalletEventsReportAccountRent(t *testing.T) {
+	query := paymentQuery(t, testOwner)
+	meta := query.Transactions[0].Transaction.Meta
+	// The owner opens its own USDC account and receives 1 USDC into it.
+	meta.PreBalances = []uint64{1000000000, 0}
+	meta.PostBalances = []uint64{1000000000 - 5000 - 2039280, 2039280}
+	owner := testOwner
+	meta.PostTokenBalances = []solana.TokenBalance{{
+		AccountIndex:  1,
+		Mint:          events.USDCMint,
+		Owner:         &owner,
+		UiTokenAmount: solana.TokenAmount{Amount: "1000000", Decimals: 6},
+	}}
+	handler := newTestServer(t, &fakeReader{result: query})
+	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, body %s", recorder.Code, recorder.Body.String())
+	}
+	tx := decodeResponse(t, recorder).Transactions[0]
+	if tx.Kind != events.KindReceipt || len(tx.Events) != 2 {
+		t.Fatalf("transaction = %+v", tx)
+	}
+	rent := tx.Events[1]
+	if rent.InTotals || rent.ExcludedReason == nil || *rent.ExcludedReason != events.ExcludedAccountRent || rent.Amount != "0.002039280" {
+		t.Fatalf("rent event = %+v", rent)
 	}
 }
