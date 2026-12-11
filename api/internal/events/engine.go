@@ -114,6 +114,10 @@ func (e *Engine) Derive(record solana.TransactionRecord, owner solana.Address) (
 
 	outs, ins := splitDirections(flows)
 	switch {
+	case containsNativeAndWrappedSOL(flows):
+		// Wrapping or unwrapping SOL is not a trade: the same SOL changes
+		// account. Counting it as a swap would put value in the totals.
+		result.Kind = KindUnclassified
 	case len(outs) == 0 && len(ins) == 0:
 		if result.Fee != nil {
 			result.Kind = KindFee
@@ -211,6 +215,21 @@ func splitDirections(flows []Flow) (outs, ins []Flow) {
 		}
 	}
 	return outs, ins
+}
+
+// containsNativeAndWrappedSOL reports a wrap or unwrap: native SOL and its
+// wrapped token moving in the same transaction.
+func containsNativeAndWrappedSOL(flows []Flow) bool {
+	var native, wrapped bool
+	for _, flow := range flows {
+		switch flow.Asset.Key() {
+		case NativeSymbol:
+			native = true
+		case WrappedSOLMint:
+			wrapped = true
+		}
+	}
+	return native && wrapped
 }
 
 // buildEvents renders flows in a stable order. Out flows come first, so the
