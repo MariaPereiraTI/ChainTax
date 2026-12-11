@@ -13,7 +13,9 @@ npm install
 
 O Node 21 não funciona com o Expo 58. Rode `nvm use` em todo terminal novo antes dos comandos `npm`.
 
-O arquivo `.env` ainda não é necessário: o app atual não faz chamadas de rede próprias.
+O app chama a API em `EXPO_PUBLIC_CHAINTAX_API_URL`. Copie `.env.example` para
+`.env` e ajuste essa URL antes de iniciar o Expo. Variáveis `EXPO_PUBLIC_*`
+entram no bundle do app: depois de alterar, reinicie com `npx expo start -c`.
 
 ## 2. Instalar o Expo Go no celular
 
@@ -46,6 +48,29 @@ Você deve ver uma tela escura com o título **ChainTax**. Edite `src/app/index.
 
 Teclas úteis no terminal do `npm start`: `r` recarrega o app, `m` abre o menu de desenvolvedor, `Ctrl+C` encerra.
 
+## 4. Apontar o app para a API
+
+Em outro terminal, suba a API com `npm run api` e escolha a URL:
+
+**Mesma rede Wi-Fi:**
+
+```dotenv
+EXPO_PUBLIC_CHAINTAX_API_URL=http://<IP-do-computador>:8080
+```
+
+Use o IP do computador, não `localhost`: no celular, `localhost` é o próprio
+celular. A API precisa escutar em `:8080` e o firewall precisa liberar a porta.
+
+**Fora da rede, com HTTPS:**
+
+```dotenv
+EXPO_PUBLIC_CHAINTAX_API_URL=https://<url-do-túnel>
+```
+
+O túnel e a configuração de `cloudflared` estão em
+[`docs/DEPLOY.md`](DEPLOY.md#expor-na-internet-com-https). Depois de mudar a URL,
+reinicie o Expo com `npx expo start -c`.
+
 ## Se o celular não conectar
 
 ### Opção A: túnel
@@ -59,10 +84,25 @@ npx expo start --tunnel
 
 ### Opção B: liberar a porta no firewall
 
-Rode em um terminal do sistema (Konsole ou similar), **não** no terminal do VS Code, que está isolado pelo Flatpak:
+No Windows, em um PowerShell **como administrador**:
+
+```powershell
+New-NetFirewallRule -DisplayName "Expo 8081" -Direction Inbound `
+  -Protocol TCP -LocalPort 8081 -Action Allow -Profile Private
+New-NetFirewallRule -DisplayName "ChainTax API 8080" -Direction Inbound `
+  -Protocol TCP -LocalPort 8080 -Action Allow -Profile Private
+```
+
+Se a rede estiver classificada como **Pública**, a regra `Private` não vale.
+Prefira o túnel a abrir portas em uma rede pública. Para remover depois:
+`Remove-NetFirewallRule -DisplayName "ChainTax API 8080"`.
+
+No Linux com `firewalld`, rode em um terminal do sistema (Konsole ou similar),
+**não** no terminal do VS Code, que está isolado pelo Flatpak:
 
 ```bash
 sudo firewall-cmd --add-port=8081/tcp   # vale até reiniciar
+sudo firewall-cmd --add-port=8080/tcp
 ```
 
 ### Opção C: cabo USB (só Android)
@@ -86,7 +126,7 @@ Se `adb devices` vier vazio dentro do VS Code, rode os mesmos comandos em um ter
 
 - O Expo Go só tem os módulos nativos que já vêm nele. Se o projeto passar a usar uma biblioteca com código nativo próprio, será preciso um **development build** (`npx eas-cli@latest build --profile development`, na nuvem, ou `npx expo run:android`, local, que exige um JDK).
 - Sempre instale bibliotecas com `npx expo install <pacote>`, que escolhe a versão compatível com o SDK.
-- No celular, `localhost` é o próprio celular. Quando o app passar a chamar a API (`npm run api`), `EXPO_PUBLIC_CHAINTAX_API_URL` precisará apontar para o IP do computador.
+- No celular, `localhost` é o próprio celular. Com `npm run api`, `EXPO_PUBLIC_CHAINTAX_API_URL` aponta para o IP do computador (mesma rede) ou para a URL HTTPS do túnel (fora da rede).
 
 ## Antes de cada commit
 

@@ -79,6 +79,13 @@ SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
 # The API loads this file (.env) itself; variables already set in the shell win.
 CHAINTAX_API_ADDR=:8080
 
+# Requests per minute per client IP. Set to 0 to disable the limit.
+CHAINTAX_RATE_LIMIT_PER_MINUTE=30
+
+# Forwarded header written by the reverse proxy with the real client IP.
+# Leave empty when the API is reachable directly.
+CHAINTAX_TRUSTED_PROXY_HEADER=
+
 # API used by the mobile app. Not a secret. On a phone, use the computer's IP, not localhost.
 EXPO_PUBLIC_CHAINTAX_API_URL=http://localhost:8080
 
@@ -97,7 +104,9 @@ npm run api      # API on :8080 (health and wallet events)
 
 Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](docs/rodar-no-celular.md).
 
-**(planned)** Paste a Solana address and wait for the timeline. Today the app only shows a placeholder screen.
+Paste a Solana address and wait for the timeline. The app reads the API at
+`EXPO_PUBLIC_CHAINTAX_API_URL`; on a phone, use the computer's LAN IP or the
+HTTPS tunnel URL, not `localhost`.
 
 The API loads `.env` by itself (variables already set in your shell win).
 
