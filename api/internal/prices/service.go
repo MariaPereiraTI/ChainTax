@@ -45,6 +45,10 @@ type Config struct {
 	APIKey secret.Secret
 	Store  RawStore
 	Logger *slog.Logger
+	// PoolPrices lets a token CoinGecko does not list be priced from several
+	// liquid pools that agree. It is off by default: the v1 contract has so far
+	// priced only what CoinGecko lists.
+	PoolPrices bool
 	// Now is injectable for tests; it defaults to time.Now.
 	Now func() time.Time
 }
@@ -58,6 +62,10 @@ type Service struct {
 
 	candles *shared[candleKey, candle]
 	coins   *shared[string, string]
+
+	poolPrices  bool
+	pools       *shared[string, poolList]
+	poolCandles *shared[poolKey, poolCandle]
 }
 
 // New validates its dependencies and fills defaults.
@@ -81,6 +89,10 @@ func New(cfg Config) (*Service, error) {
 		now:     now,
 		candles: newShared[candleKey, candle](slots),
 		coins:   newShared[string, string](slots),
+
+		poolPrices:  cfg.PoolPrices,
+		pools:       newShared[string, poolList](slots),
+		poolCandles: newShared[poolKey, poolCandle](slots),
 	}, nil
 }
 
@@ -91,6 +103,9 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 		return noPrice(ReasonMissingBlockTime)
 	}
 	coin, reason := s.coinID(ctx, mint)
+	if reason == ReasonUnsupportedAsset && s.poolPrices && mint != nil && mintPattern.MatchString(*mint) {
+		return s.priceFromPools(ctx, *mint, *at)
+	}
 	if reason != "" {
 		return noPrice(reason)
 	}

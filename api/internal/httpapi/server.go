@@ -294,6 +294,26 @@ type priceClaim struct {
 	Granularity     *string      `json:"granularity"`
 	QueriedAt       *time.Time   `json:"queried_at"`
 	RawHash         *string      `json:"raw_hash"`
+	// Basis and Pools appear only on a price built from liquidity pools, so an
+	// aggregated claim keeps exactly the fields of v1.
+	Basis *string     `json:"basis,omitempty"`
+	Pools []poolClaim `json:"pools,omitempty"`
+}
+
+// poolClaim is one pool a pool-based price looked at, with the pool's own
+// numbers for the hour and whether they counted.
+type poolClaim struct {
+	Address    string      `json:"address"`
+	ReserveUSD string      `json:"reserve_usd"`
+	VolumeUSD  *string     `json:"volume_usd"`
+	PointUSD   *string     `json:"point_usd"`
+	LoUSD      *string     `json:"lo_usd"`
+	HiUSD      *string     `json:"hi_usd"`
+	Used       bool        `json:"used"`
+	Dropped    *string     `json:"dropped"`
+	Source     priceSource `json:"source"`
+	QueriedAt  *time.Time  `json:"queried_at"`
+	RawHash    string      `json:"raw_hash"`
 }
 
 type valueUSD struct {

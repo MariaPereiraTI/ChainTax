@@ -30,6 +30,7 @@ deles aparece numa consulta válida.
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado que o host documenta (`X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` no túnel da Cloudflare). Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
+| `CHAINTAX_POOL_PRICES` | não | desligado | `1` ou `true` liga o preço por pools para tokens que a CoinGecko não lista (exige 2 ou mais pools líquidos que concordem). Fica desligado porque o contrato v1 prometia nunca usar o preço de um pool; ligue só por decisão do time. Valor que não é booleano mantém desligado e registra um aviso. |
 | `COINGECKO_API_KEY` | para ter preço | — | Chave Pro da CoinGecko. Sem ela todo ativo suportado sai `source_unavailable`. Segredo: nunca logada nem versionada. |
 
 O host deve **sobrescrever** o header encaminhado ou **anexar** o IP real ao fim. A API usa o último valor, então um primeiro valor forjado pelo cliente não abre uma nova cota. Não configure `CHAINTAX_TRUSTED_PROXY_HEADER` se o host apenas repassa o header do cliente sem escrevê-lo.

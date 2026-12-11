@@ -8,16 +8,31 @@
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
+## Estado em 11/12/2026 (fim do dia)
+
+| Item | Estado | Onde |
+|---|---|---|
+| #033 serviço de preço | ✅ mesclado | PRs #6 e #7 |
+| #035 preço nos eventos | ✅ mesclado | PR #9 |
+| #033b token listado fora de SOL, USDC e USDT | ✅ mesclado | PR #10 |
+| #019 proteções da API | ✅ mesclado | PR #13 |
+| #016 lotes e resultado em faixa | ✅ motor mesclado, **não ligado à API** | PR #14 |
+| #034 preço por pools (cauda longa) | 🟡 PR aberto, **desligado por padrão** | `feature/034-pool-prices` |
+| #015 replay | ⬜ depende da #014 (Wallace) | — |
+| #045 integração como juiz | 🔒 depende da API publicada (#018) e da carteira da demo (#044) | — |
+
+Também revisados e mesclados por Santozz-x: PR #11 (documentação do host local, #018) e PR #12 (linha do tempo mensal, #032). A `develop` passou em `npm run check`, nos testes Go com `-race`, no `npm audit` (22 moderate, 0 high ou critical) e no `scan:secrets`. **Não rodado:** `govulncheck`.
+
 ---
 
 ## Antes de começar (hoje, 11/12)
 
-- [ ] Clonar o repositório e seguir o Quick start do README (Node 22 via `.nvmrc`, Go 1.27)
-- [ ] Rodar `npm run check` e ver tudo passar
+- [x] Clonar o repositório e seguir o Quick start do README (Node 22 via `.nvmrc`, Go 1.27)
+- [x] Rodar `npm run check` e ver tudo passar
 - [x] Receber a chave da CoinGecko **por canal privado** (nunca por issue, PR ou chat público) e colocá-la em `COINGECKO_API_KEY` no `.env` local, que é ignorado pelo Git (entregue em 11/12)
-- [ ] **Revisar o PR #3 de Wallace** (#010 a #013 e #018) para ser mesclado hoje: a #033 usa o `Decimal` e a #035 usa o endpoint que estão nele. Conferir o formato das respostas com [`docs/api-v1.md`](../api-v1.md) e pedir merge com "Create a merge commit"
-- [ ] Ler o contrato [`docs/api-v1.md`](../api-v1.md), em especial o claim de preço (`PriceClaim`) e os motivos de **Sem preço**
-- [ ] Ler o código do PR #3 de Wallace: o tipo `Decimal` (`api/internal/decimal`) e o `priceClaim` em `api/internal/httpapi/server.go`, que hoje devolve sempre `no_price` e é onde a #035 entra
+- [x] **Revisar o PR #3 de Wallace** (#010 a #013 e #018) para ser mesclado hoje: a #033 usa o `Decimal` e a #035 usa o endpoint que estão nele. Conferir o formato das respostas com [`docs/api-v1.md`](../api-v1.md) e pedir merge com "Create a merge commit"
+- [x] Ler o contrato [`docs/api-v1.md`](../api-v1.md), em especial o claim de preço (`PriceClaim`) e os motivos de **Sem preço**
+- [x] Ler o código do PR #3 de Wallace: o tipo `Decimal` (`api/internal/decimal`) e o `priceClaim` em `api/internal/httpapi/server.go`, que hoje devolve sempre `no_price` e é onde a #035 entra
 - [ ] Regras do projeto:
   - A API usa só a biblioteca padrão do Go.
   - Dinheiro e quantidades **nunca** usam ponto flutuante.
@@ -46,23 +61,23 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ## Entrega 14/12
 
-### [ ] #033 — [BACKEND] Serviço de preço CoinGecko (Go) 🟢
+### [x] #033 — [BACKEND] Serviço de preço CoinGecko (Go) *(PRs #6 e #7, mesclados em 11/12)*
 `priority: critical` · `dias: 11–12/12` · dep: chave da CoinGecko, #010 (Wallace) · **1 dia**
-- [ ] Cliente HTTP com host fixo e sem seguir redirecionamentos; a chave fica só em variável de ambiente e nunca aparece em log ou erro
-- [ ] `/coins/{id}/ohlc/range` com `vs_currency=usd` e `interval=hourly` (no máximo 31 dias por chamada): a faixa é a mínima e a máxima do candle da hora da operação; o ponto é a abertura ou o fechamento, o que estiver mais perto. O horário do candle é o do fechamento
-- [ ] Operação na hora corrente (candle ainda não fechado) → **Sem preço** com esse motivo
-- [ ] Mapa mint → id da CoinGecko só para **SOL, USDC e USDT**; USDC e USDT **sem** assumir US$ 1,00
-- [ ] Guardar a resposta bruta com SHA-256 e o instante da consulta, e montar o claim com `proof_level = reference`
-- [ ] Cache em memória por `(ativo, hora)`
-- [ ] Ativo fora do mapa ou sem dado → **Sem preço** com o motivo, nunca o preço de hoje nem um valor inventado
-- [ ] Testes com respostas gravadas, sem rede
+- [x] Cliente HTTP com host fixo e sem seguir redirecionamentos; a chave fica só em variável de ambiente e nunca aparece em log ou erro
+- [x] `/coins/{id}/ohlc/range` com `vs_currency=usd` e `interval=hourly` (no máximo 31 dias por chamada): a faixa é a mínima e a máxima do candle da hora da operação; o ponto é a abertura ou o fechamento, o que estiver mais perto. O horário do candle é o do fechamento
+- [x] Operação na hora corrente (candle ainda não fechado) → **Sem preço** com esse motivo
+- [x] Mapa mint → id da CoinGecko para **SOL, USDC e USDT**, sem assumir US$ 1,00 para as stablecoins (os demais tokens foram para a #033b)
+- [x] Guardar a resposta bruta com SHA-256 e o instante da consulta, e montar o claim com `proof_level = reference`
+- [x] Cache em memória por `(ativo, hora)`
+- [x] Ativo fora do mapa ou sem dado → **Sem preço** com o motivo, nunca o preço de hoje nem um valor inventado
+- [x] Testes com respostas gravadas, sem rede
 - **Critério de aceite:** a mesma operação, com o candle já fechado, gera o mesmo claim, byte a byte, sem contar `queried_at`
 
-### [ ] #035 — [BACKEND] Preço anexado aos eventos
+### [x] #035 — [BACKEND] Preço anexado aos eventos *(PR #9, mesclado em 11/12)*
 `priority: critical` · `dia: 12/12` · dep: #013 (Wallace), #033 · **0,5 dia**
-- [ ] Trocar o `no_price` fixo do `priceClaim` em `api/internal/httpapi/server.go` pelo claim do serviço de preço, em cada evento e na taxa de rede
-- [ ] Valor em USD (`value_usd`) = quantidade × ponto e faixa, arredondado para fora, como manda o contrato
-- [ ] Falha da CoinGecko vira **Sem preço** com `source_unavailable` naquele evento, e nunca derruba a resposta inteira
+- [x] Trocar o `no_price` fixo do `priceClaim` em `api/internal/httpapi/server.go` pelo claim do serviço de preço, em cada evento e na taxa de rede
+- [x] Valor em USD (`value_usd`) = quantidade × ponto e faixa, arredondado para fora, como manda o contrato
+- [x] Falha da CoinGecko vira **Sem preço** com `source_unavailable` naquele evento, e nunca derruba a resposta inteira
 - **Critério de aceite:** nenhum valor em USD sai da API sem claim
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Zeninn)*
@@ -72,10 +87,10 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
 
-### [ ] #033b — [BACKEND] Preço de token fora de SOL, USDC e USDT
+### [x] #033b — [BACKEND] Preço de token fora de SOL, USDC e USDT *(PR #10, mesclado em 11/12)*
 `priority: high` · dep: #033 · **0,5 dia**
-- [ ] Token listado na CoinGecko: id descoberto por `/onchain/networks/solana/tokens/{mint}` e preço pelo candle agregado de `/coins/{id}/ohlc/range`, como o SOL
-- [ ] Token não listado continua **Sem preço**. O preço de um único pool (`/ohlcv/hour`, previsto antes) ficou de fora: um token com liquidez zero devolvia preço, e um airdrop entraria no total em USD. Pools ficam na #034, com seleção
+- [x] Token listado na CoinGecko: id descoberto por `/onchain/networks/solana/tokens/{mint}` e preço pelo candle agregado de `/coins/{id}/ohlc/range`, como o SOL
+- [x] Token não listado continua **Sem preço**. O preço de um único pool (`/ohlcv/hour`, previsto antes) ficou de fora: um token com liquidez zero devolvia preço, e um airdrop entraria no total em USD. Pools ficam na #034, com seleção
 
 **Se atrasar, cortar nesta ordem:** #033b e o cache por `(ativo, hora)` (o limite de requisições da API segura o consumo da chave). **Não cortar:** a faixa do candle, o Sem preço honesto, a resposta bruta com hash e a chave fora de log.
 
@@ -83,27 +98,30 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 ## Depois da entrega (backlog)
 
-### [ ] #034 — [BACKEND] Preço de tokens de cauda longa (pools onchain)
+### [x] #034 — [BACKEND] Preço de tokens de cauda longa (pools onchain) *(PR aberto em 11/12, **desligado por padrão**)*
 `priority: high` · dep: #033 · **2,5 dias**
-- [ ] Endpoints onchain da CoinGecko (rede `solana`): preço do token, pools, OHLCV e trades
-- [ ] Seleção de pool por regra fixa: reserva mínima, volume coerente, descarte de `is_anomalous` e de preço longe da mediana
-- [ ] Faixa = mínimo e máximo dos pools aceitos, alargada pela distância no tempo; nenhum pool aceito → Sem preço
-- [ ] Testes adversariais: pool manipulado, reserva absurda
+- [x] Endpoints onchain da CoinGecko (rede `solana`): lista de pools do token e OHLCV horário de cada pool. O preço do token e os trades não são usados (ver `is_anomalous` abaixo)
+- [x] Seleção de pool por regra fixa, com constantes nomeadas em `api/internal/prices/pools.go`: reserva atual mínima de US$ 5.000, pool criado antes da abertura da hora, volume mínimo de US$ 100 naquela hora, descarte de preço a mais de 25% da mediana (limite inclusive) e **mínimo de 2 pools que concordam**, porque com um só não há como testar contra a mediana. No máximo os 4 pools de maior reserva
+- [x] Faixa = menor mínima e maior máxima dos pools aceitos, e o ponto é a mediana dos pontos deles. A operação aconteceu dentro da hora, então mínima–máxima já a cobre e não há alargamento por distância. Nenhum pool aceito → **Sem preço** com `unsupported_asset`; falha passageira do CoinGecko → `source_unavailable` (nunca um preço parcial)
+- [x] Testes adversariais: pool manipulado (10×), reserva absurda, dois pools que discordam, um pool só, pool sem liquidez, pool nascido depois da hora, pool quieto, limite exato; mais a comparação com um cálculo independente (Python, `Decimal` exato) sobre dados reais gravados e sobre a CoinGecko ao vivo, com resultado idêntico
+- [x] **`is_anomalous` ficou de fora, de propósito:** só existe nos trades das últimas 24 h, então não dá para reproduzir para uma hora antiga. A reserva também é a de agora e não a da hora; por isso a lista de pools é guardada com SHA-256 e o claim cita a lista e cada pool consultado
+- **Desligado por padrão** (`CHAINTAX_POOL_PRICES=1` liga). O contrato v1 diz que o preço de um único pool nunca é usado; ligar muda o que a API precifica, então é **decisão do time** antes de ligar no host. Quando ligado, o claim ganha os campos opcionais `basis: "pools"` e `pools` (cada pool com reserva, volume, números da hora, se contou e por que não); sem eles, o claim é idêntico ao da v1
+- **Limite conhecido:** pools criados por quem espalha o token e que concordam entre si ainda passariam pela regra. Por isso o claim diz que veio de pools, e os limiares ainda precisam de calibração com mais tokens
 
 ### [ ] #015 — [BACKEND] Replay
 `priority: high` · dep: #014 (Wallace) · **1,5 dia**
 - [ ] Recalcular a partir das respostas brutas guardadas, sem rede e sem IA; sair com 0, 1 ou 2
 
-### [ ] #016 — [BACKEND] Lotes e resultado em faixa
+### [x] #016 — [BACKEND] Lotes e resultado em faixa *(PR #14, mesclado em 11/12)*
 `priority: high` · dep: #010 e #012 (Wallace), #035 · **2,5 dias**
 - [x] Aritmética de intervalos; lotes por FIFO e custo médio; resultado de cada venda como faixa (`api/internal/costing`, 11/12)
 - [x] Testes de propriedade: lote nunca negativo, quantidade conservada, e o resultado exato (calculado à parte, em racionais) sempre dentro da faixa
 - Venda sem preço, lote sem preço ou venda maior que o estoque dá **resultado desconhecido com o motivo** (`sale_unpriced`, `lot_unpriced`, `insufficient_lots`); o total soma só as vendas conhecidas e diz quantas ficaram de fora
 - **Ainda não está ligado à API:** o motor recebe movimentos e devolve o livro, mas nenhum endpoint o chama. Quem monta os movimentos a partir dos eventos e dos preços da #035 é a próxima etapa (#045 ou antes)
 
-### [ ] #019 — [SECURITY] Proteções da API
+### [x] #019 — [SECURITY] Proteções da API *(PR #13, mesclado em 11/12)*
 `priority: high` · dep: #018 (Wallace) · **1,5 dia**
-- [ ] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
+- [x] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
 - Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
 ---
@@ -112,9 +130,9 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** |
-| Só se sobrar tempo | #033b | 0,5 |
-| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 |
+| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
+| Só se sobrar tempo | #033b | 0,5 (feito) |
+| Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#016 e #019 mesclados, #034 em PR; falta a #015) |
 
 **Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API publicada (#018) para a integração de 13/12.
 
