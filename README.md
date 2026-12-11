@@ -13,7 +13,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
-> **Today** the app shows a placeholder screen and the API only answers `GET /v1/health`. What follows is the target, not what works yet.
+> **Today** the app shows a placeholder screen and the API answers `GET /v1/health` and `GET /v1/wallets/{address}/events`. What follows is the target, not what works yet.
 
 Paste a public Solana address. ChainTax:
 
@@ -93,7 +93,7 @@ CHAINTAX_SNAPSHOT_KEY_PATH=
 ```bash
 npm install
 npm start        # Expo dev server; scan the QR code with Expo Go
-npm run api      # API on :8080 (only GET /v1/health so far)
+npm run api      # API on :8080 (health and wallet events)
 ```
 
 Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](docs/rodar-no-celular.md).
@@ -354,15 +354,15 @@ chaintax replay:
 
 Exit codes match Circuit Breaker's `cbctl verify`. Secrets come from environment variables, never from command-line arguments, and no output prints the RPC URL or a private key.
 
-#### API (planned)
+#### API
 
-Only `GET /v1/health` exists today. The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md).
-
+The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md). Wallet history is live; prices are `no_price` until #035.
 
 | Method and path | Input | Response |
 |---|---|---|
-| `GET /v1/price` | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 | `GET /v1/health` | none | Service status, no internals |
+| `GET /v1/wallets/{address}/events` | `address` (path), `limit` (1–20), `cursor` | Transactions with events, page bounds and `next_cursor` |
+| `GET /v1/price` (planned) | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 
 Fail-closed errors: `404` with `no_price` and the reason when no source is acceptable, `429` with `Retry-After` when the quota runs out.
 
