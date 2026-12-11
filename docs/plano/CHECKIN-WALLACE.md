@@ -10,6 +10,8 @@
 
 ---
 
+> **Decisão de 11/12/2026 (Santozz-x): a demo e os testes rodam em localhost.** Nada precisa estar online para a entrega. Publicar a API (#018: host, túnel, URL pública) fica **opcional, só se sobrar tempo**. O que continua valendo: a carteira da demo (#044), um RPC com chave no `.env` local (o público devolve `429`) e uma entrega que quem avalia consiga rodar sozinho (Quick start do README, vídeo e o modo de dados de exemplo `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`, que o app rotula em cada tela). Se a regra do hackathon exigir algo online, a #018 volta a ser prioridade.
+
 ## ⚠️ Urgente (hoje, 11/12)
 
 - [ ] **#044 carteira da demo.** Endereço registrado em [`docs/demo-wallet.json`](../demo-wallet.json); falta financiar a carteira e fazer as transações. Todo o time testa com ela: Santozz-x nos preços, Zeninn no app e Wallace nas fixtures reais da #011.
@@ -54,7 +56,7 @@
 |---|---|---|
 | 09–10/12 | ✅ Ambiente · contrato revisado · PR #3 aberto com #010, #011 (parte), #012, #013 e #018 (parte) | — |
 | 11/12 (sex) | **#044 carteira da demo** · ajustes e merge do PR #3 · #011 (fim) | revisão do PR #3 (Santozz-x) |
-| 12/12 (sáb) | #018 publicar a API (host, HTTPS, segredos, teste na rede móvel) | #044 |
+| 12/12 (sáb) | API rodando em localhost com RPC com chave · carteira da demo · #018 publicar só se sobrar tempo | #044 |
 | 13/12 (dom) | #045 integração e teste como juiz · #043 levar para a `main`. **Congelamento no fim do dia** | #035 (Santozz-x), #032 (Zeninn) |
 | 14/12 (seg) | Apoio na #039 (README e vídeo) e envio | tudo acima |
 
@@ -110,22 +112,23 @@
 - [ ] Fixtures reais gravadas da carteira da demo (#044)
 - **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 
-### [ ] #018 — [DEVOPS] Publicar a API 🟡
-`priority: critical` · `dia: 12/12` · dep: #013 · **0,5 dia restante**
+### [ ] #018 — [DEVOPS] Publicar a API ⏸ *(opcional desde 11/12: a demo roda em localhost)*
+`priority: low` · dep: #013 · **0,5 dia restante, só se sobrar tempo**
 - [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1
 - [x] Limite simples de requisições, para a chave da CoinGecko não se esgotar
 - [x] URL do RPC só em HTTPS (`http://` só para loopback), a porta só é anunciada depois de aberta e `HEAD` na rota de saúde, para monitor de uptime *(revisão de 11/12, Santozz-x)*
 - [x] `npm run smoke:api -- <url> [carteira]` confere a API publicada: HTTPS, saúde, formato dos erros e uma página de eventos
-- [ ] **Usar um RPC dedicado no host.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência
-- [ ] Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
-- [ ] Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
-- [ ] Manter a API no ar até o resultado (22/12), porque o avaliador testa depois do envio
-- [ ] Conferir se o log de acesso do host grava o endereço da carteira, que vai no caminho da URL
-- **Critério de aceite:** o app no celular, fora da rede de casa, consulta a API publicada
+- [ ] **RPC com chave, também para a demo local.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência. A URL com a chave vai só no `.env` local (ignorado pelo Git) em `CHAINTAX_SOLANA_RPC_URL`. **Esta linha não é opcional**
+- [ ] *(opcional)* Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
+- [ ] *(opcional)* Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
+- [ ] *(opcional)* Manter a API no ar até o resultado (22/12). Sem publicação, a entrega precisa ser reproduzível (#045)
+- [ ] *(opcional)* Conferir se o log de acesso do host grava o endereço da carteira, que vai no caminho da URL
+- **Critério de aceite da entrega:** `npm run api` com RPC com chave responde a carteira da demo e o app (celular na mesma rede, ou emulador) a consulta. **Só se publicar:** o app no celular, fora da rede de casa, consulta a API publicada
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Zeninn e Santozz-x)*
-`priority: critical` · `dia: 13/12` · dep: #018, #035 (Santozz-x) · **1 dia**
-- [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
+`priority: critical` · `dia: 13/12` · dep: #044, #035 (Santozz-x) · **1 dia**
+- [ ] Carteira da demo de ponta a ponta, na API local (`npm run api`), num aparelho ou navegador limpo
+- [ ] **Entrega reproduzível, já que não há API online:** o Quick start do README leva do zero à demo numa máquina limpa; vídeo da demo gravado; o modo de dados de exemplo funciona sem API e rotula cada tela *(sem estimativa ainda)*
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
 ### [ ] #043 — [DEVOPS] Entrega na `main`
@@ -134,7 +137,7 @@
 - [ ] Procurar chaves no repositório e no histórico antes de enviar
 - **Critério de aceite:** a `main` tem o código entregue, a licença e o CI verde
 
-**Se atrasar, cortar nesta ordem:** a segunda página em diante, o `getTokenAccountsByOwner` da #011, a classificação de pagamento/saída e taxa (viram "não classificado") e o apoio na #039. **Não cortar:** o limite de requisições, a API no ar até o resultado, o hash das respostas brutas e o "não classificado" fora dos totais.
+**Se atrasar, cortar nesta ordem:** a segunda página em diante, o `getTokenAccountsByOwner` da #011, a classificação de pagamento/saída e taxa (viram "não classificado") e o apoio na #039. **Não cortar:** o limite de requisições, a entrega rodar localmente do zero, o hash das respostas brutas e o "não classificado" fora dos totais.
 
 ---
 
@@ -174,11 +177,11 @@
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 (o que falta) | #044, ajustes do PR #3, #011, #018, #045, #043 | 0,25 + 0,25 + 0,5 + 0,5 + 1 + 0,5 = **3** |
+| Entrega 14/12 (o que falta) | #044, ajustes do PR #3, #011, #045, #043 (a #018 saiu: opcional) | 0,25 + 0,25 + 0,5 + 1 + 0,5 = **2,5** |
 | Depois da entrega | #002, #012b, #014, #017, #020 | 0,5 + 1,5 + 2 + 2,5 + 3 = 9,5 |
 
-**A conta fecha:** são 3 dias·dev para os 3 dias até o congelamento, ainda sem folga.
+**A conta fecha:** são 2,5 dias·dev para os 3 dias até o congelamento, com o 0,5 que sobrou da #018 reservado para a entrega reproduzível (README, vídeo e modo de dados de exemplo), que ainda não tem estimativa.
 
-**Quem depende de Wallace:** Santozz-x precisa do PR #3 mesclado hoje (#010 e #013); todos precisam da carteira da demo (#044) hoje; Zeninn e Santozz-x precisam da API publicada (#018) em 12/12 para a integração.
+**Quem depende de Wallace:** Santozz-x precisa do PR #3 mesclado hoje (#010 e #013); todos precisam da carteira da demo (#044) hoje; Zeninn e Santozz-x precisam da API rodando em localhost, com RPC com chave, em 12/12 para a integração.
 
 **Dependências que travam Wallace:** a revisão do PR #3 (Santozz-x) hoje, e a #035 (Santozz-x) em 12/12 para a integração de 13/12.
