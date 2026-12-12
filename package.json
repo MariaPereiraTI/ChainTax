@@ -47,9 +47,10 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "check": "npm run lint && npm run typecheck && npm test && npm run api:test",
+    "check": "npm run lint && npm run typecheck && npm test && npm run api:test && npm run tools:test",
     "api": "cd api && go run ./cmd/chaintax-api",
     "api:test": "node scripts/check-gofmt.mjs && cd api && go vet ./... && go test ./...",
+    "tools:test": "cd tools/demo-wallet && go vet ./... && go test ./...",
     "scan:secrets": "cd api && go run ./cmd/scan-secrets",
     "smoke:api": "node scripts/smoke-api.mjs"
   },

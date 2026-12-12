@@ -57,3 +57,12 @@ coverage/
 
 # raw RPC responses written when running the API from api/
 /api/data/
+
+# Devnet demo wallet (#044): keys and prepared transactions never get committed.
+# demo-wallet refuses a key file inside a git tree; this is the second line.
+*keypair*.json
+*-keypair
+*.keypair
+/tools/demo-wallet/out/
+*.prepared.json
+/tools/demo-wallet/demo-wallet
