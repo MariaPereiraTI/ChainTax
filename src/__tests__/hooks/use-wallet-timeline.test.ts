@@ -80,6 +80,14 @@ it('loads the first page and exposes its coverage', async () => {
   expect(fetchMock).toHaveBeenCalledWith(ADDRESS, { limit: PAGE_SIZE }, expect.anything());
 });
 
+it('keeps the network the API read, so a devnet wallet is never shown as mainnet', async () => {
+  fetchMock.mockResolvedValueOnce({ ...FIRST_PAGE, network: 'devnet' });
+  const { result } = await renderHook(() => useWalletTimeline(ADDRESS));
+
+  await waitFor(() => expect(result.current.state.status).toBe('ready'));
+  expect(readyState(result).network).toBe('devnet');
+});
+
 it('shows the error of a failed first page and starts over on reload', async () => {
   fetchMock.mockRejectedValueOnce(new ApiRequestError('network', 'offline'));
   const { result } = await renderHook(() => useWalletTimeline(ADDRESS));

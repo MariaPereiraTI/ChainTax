@@ -5,6 +5,7 @@ import { SectionList } from 'react-native';
 import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
+import { NetworkBanner } from '@/components/network-banner';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
 import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
@@ -13,7 +14,7 @@ import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } f
 import { LedgerEntry } from '@/components/ledger-entry';
 import { TimelineSkeleton } from '@/components/timeline-skeleton';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
-import { shortenAddress } from '@/lib/format';
+import { networkName, shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
 import { groupTimeline } from '@/lib/timeline';
 
@@ -72,12 +73,13 @@ function WalletTimeline({ address }: { address: string }) {
         ListHeaderComponent={
           <>
             {useSampleData ? <SampleDataBanner /> : null}
+            <NetworkBanner network={state.network} />
             <CoverageNote coverage={state.coverage} />
             <UnreadableNote count={state.coverage.unreadableCount} />
           </>
         }
         ListEmptyComponent={
-          <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
+          <InfoMessage title="No transactions" text={`This address has no transactions on Solana ${networkName(state.network)}.`} />
         }
         ListFooterComponent={
           <>

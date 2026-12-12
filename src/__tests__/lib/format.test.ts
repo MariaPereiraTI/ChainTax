@@ -5,6 +5,7 @@ import {
   formatLocalDateTime,
   formatTokenAmount,
   formatUsd,
+  networkName,
   shortenAddress,
   UNAVAILABLE_TEXT,
 } from '@/lib/format';
@@ -79,5 +80,12 @@ describe('display formatters', () => {
 
   it('shows an invalid time as unavailable', () => {
     expect(displayLocalDateTime('not-a-time')).toBe(UNAVAILABLE_TEXT);
+  });
+});
+
+describe('networkName', () => {
+  it('names the two networks the way people say them', () => {
+    expect(networkName('mainnet-beta')).toBe('mainnet');
+    expect(networkName('devnet')).toBe('devnet');
   });
 });

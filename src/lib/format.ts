@@ -1,4 +1,4 @@
-import type { DecimalString } from '@/api/types';
+import type { DecimalString, Network } from '@/api/types';
 
 const DECIMAL_PATTERN = /^(-?)(\d+)(?:\.(\d+))?$/;
 const USD_FRACTION_DIGITS = 2;
@@ -64,6 +64,11 @@ export function shortenAddress(address: string, edgeLength = ADDRESS_EDGE_LENGTH
 }
 
 /** Formats an RFC 3339 UTC time in the device's local time zone. Throws when the time is invalid. */
+/** The network's name as people say it: `mainnet-beta` is "mainnet". */
+export function networkName(network: Network): string {
+  return network === 'devnet' ? 'devnet' : 'mainnet';
+}
+
 export function formatLocalDateTime(isoTime: string): string {
   return parseTime(isoTime).toLocaleString(DISPLAY_LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 }
