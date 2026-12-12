@@ -98,7 +98,8 @@
 `priority: critical` · `dia: 11/12` · **0,25 dia** · **endereço registrado em 11/12; faltam as transações**
 - [x] Escolher a carteira da demo e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
 - [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e a leitura direta da devnet mostra a carteira só com SOL de teste e sem trocas. **A carteira ainda não tem histórico de demo**
-- [ ] **Fazer as transações da demo na devnet** (SOL de teste, trocas entre SOL e USDC da Circle e pelo menos um token fora da lista). Só quem tem a chave faz isso; nada disso foi feito ainda
+- [x] **Transações da demo na devnet feitas em 12/12** pelo Jeiel, com as próprias chaves: USDC da Circle, troca de 1 SOL por 10 USDC e um token fora da lista (`7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis`). As assinaturas estão em [`api/testdata/devnet-demo/manifest.json`](../../api/testdata/devnet-demo/manifest.json) e no PR #46
+- [ ] **Falta a transferência do Circuit Breaker para a carteira da demo** e a conferência com `verify-bundle -online -page`
 - [x] 12/12: a carteira da demo passou a ser `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe`, criada pelo Jeiel, porque a chave do endereço anterior (`3jpe…`) circulou em um chat. O histórico real do endereço anterior continua nas fixtures de teste já gravadas
 - [x] Ferramentas prontas (12/12, ainda sem transação real): `tools/demo-wallet` (preparar, assinar, enviar e conferir na devnet; recusa qualquer rede que não seja a devnet), `api/cmd/capture-fixtures` (grava as fixtures reais) e `verify-bundle -page` (só marca `proven` com a âncora na rede, a transferência confirmada e no histórico da carteira). Passo a passo em [`docs/demo-wallet-runbook.md`](../demo-wallet-runbook.md)
 - **Critério de aceite:** o endereço está registrado no repositório, tem as transações acima na devnet e todos testam com ele. A demo roda só na devnet (decisão de 12/12/2026)
@@ -111,7 +112,7 @@
 - [x] Informar o período realmente coberto
 - [x] Testes com respostas gravadas, sem rede
 - [x] `getTokenAccountsByOwner` e eliminação de duplicadas (cursor com âncora por conta; medição em [`docs/spike-rpc.md`](../spike-rpc.md))
-- [ ] Fixtures reais gravadas da carteira da demo (#044)
+- [x] Fixtures reais gravadas da carteira da demo em 12/12 (`api/testdata/devnet-demo/`, 4 transações, o replay confere; `TestRecordedDevnetFixtures` passa)
 - **Critério de aceite:** a primeira página da carteira da demo é lida sem erro, e importar duas vezes não duplica nada
 
 ### [ ] #018 — [DEVOPS] Publicar a API ⏸ *(opcional desde 11/12: a demo roda em localhost)*

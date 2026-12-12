@@ -1,0 +1,94 @@
+{
+  "schema": "chaintax-devnet-fixtures/1",
+  "network": "devnet",
+  "wallet": "3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe",
+  "captured_at": "2026-12-12T13:11:14Z",
+  "source": "GET /v1/wallets/{address}/events on the local ChainTax API, read from Solana devnet",
+  "replay": "cd api \u0026\u0026 go run ./cmd/replay -raw testdata/devnet-demo/raw testdata/devnet-demo/pages/*.json",
+  "scenarios": {
+    "priced": [
+      "3ZNyifVLmP7xJasbRjbZXmseENWPp3Xdk5uQS5NeXjv1WsfgZR1ojmGAMcqwnUQk9xeifS61eKxJ6cDrjN9ZPYcN",
+      "3gXuVZG8jt1tjZyykEVYmm49j6jwdZFQ3cgVW2YGnLmgLwnyheXTt4hVzQw1ycWhrik5XhMU4h8juk54M5Bt1GRD",
+      "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN"
+    ],
+    "swap": [
+      "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN"
+    ],
+    "unlisted": [
+      "3HnnB5eaJosKFWRFiwmp9RwSbjAnvrEWpTGM9p5GCTp76RRia1r6z9fNXSzARfmP9ENjEQumXmtcJr3W6WJqfcu2"
+    ],
+    "usdc": [
+      "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN"
+    ]
+  },
+  "pages": [
+    {
+      "file": "pages/page-001.json",
+      "sha256": "87eed91f1ae778ce99febca3677b361587b77bafd1bba4ddaca1ec7031c484e4"
+    }
+  ],
+  "raw": [
+    {
+      "file": "raw/376644199cfcdba7780771bb75a1bb5ccde5c193e265e7f6000708b5da784069.json",
+      "sha256": "376644199cfcdba7780771bb75a1bb5ccde5c193e265e7f6000708b5da784069"
+    },
+    {
+      "file": "raw/4eeb964f89e69ca5268b3484e5988dd48b0f7af5d0880eef80e50178d9fdd374.json",
+      "sha256": "4eeb964f89e69ca5268b3484e5988dd48b0f7af5d0880eef80e50178d9fdd374"
+    },
+    {
+      "file": "raw/719d8be6cf88f4433f4cd78fee5388264df87aa51f311ea0d482d3a9df01538a.json",
+      "sha256": "719d8be6cf88f4433f4cd78fee5388264df87aa51f311ea0d482d3a9df01538a"
+    },
+    {
+      "file": "raw/f9c1efcc0508d082fef13f1db3e052b7b3af684b6db8d7d8b267a2e956e08866.json",
+      "sha256": "f9c1efcc0508d082fef13f1db3e052b7b3af684b6db8d7d8b267a2e956e08866"
+    },
+    {
+      "file": "raw/fc7e69d4b9b9760a018f269b2b8fc44c54a212f00689b6c9cc6c6038509109e0.json",
+      "sha256": "fc7e69d4b9b9760a018f269b2b8fc44c54a212f00689b6c9cc6c6038509109e0"
+    },
+    {
+      "file": "raw/ff1263b212f4be72278a0628d22c842c32c06a92fb80fc6148a6b9d7c15b5c09.json",
+      "sha256": "ff1263b212f4be72278a0628d22c842c32c06a92fb80fc6148a6b9d7c15b5c09"
+    }
+  ],
+  "transactions": [
+    {
+      "signature": "3HnnB5eaJosKFWRFiwmp9RwSbjAnvrEWpTGM9p5GCTp76RRia1r6z9fNXSzARfmP9ENjEQumXmtcJr3W6WJqfcu2",
+      "slot": 532270630,
+      "block_time": "2026-12-12T12:58:59Z",
+      "kind": "receipt",
+      "page": "pages/page-001.json",
+      "raw_hash": "719d8be6cf88f4433f4cd78fee5388264df87aa51f311ea0d482d3a9df01538a",
+      "explorer": "https://explorer.solana.com/tx/3HnnB5eaJosKFWRFiwmp9RwSbjAnvrEWpTGM9p5GCTp76RRia1r6z9fNXSzARfmP9ENjEQumXmtcJr3W6WJqfcu2?cluster=devnet"
+    },
+    {
+      "signature": "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN",
+      "slot": 532269335,
+      "block_time": "2026-12-12T12:53:46Z",
+      "kind": "swap",
+      "page": "pages/page-001.json",
+      "raw_hash": "376644199cfcdba7780771bb75a1bb5ccde5c193e265e7f6000708b5da784069",
+      "explorer": "https://explorer.solana.com/tx/47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN?cluster=devnet"
+    },
+    {
+      "signature": "3ZNyifVLmP7xJasbRjbZXmseENWPp3Xdk5uQS5NeXjv1WsfgZR1ojmGAMcqwnUQk9xeifS61eKxJ6cDrjN9ZPYcN",
+      "slot": 532264931,
+      "block_time": "2026-12-12T12:36:11Z",
+      "kind": "receipt",
+      "page": "pages/page-001.json",
+      "raw_hash": "fc7e69d4b9b9760a018f269b2b8fc44c54a212f00689b6c9cc6c6038509109e0",
+      "explorer": "https://explorer.solana.com/tx/3ZNyifVLmP7xJasbRjbZXmseENWPp3Xdk5uQS5NeXjv1WsfgZR1ojmGAMcqwnUQk9xeifS61eKxJ6cDrjN9ZPYcN?cluster=devnet"
+    },
+    {
+      "signature": "3gXuVZG8jt1tjZyykEVYmm49j6jwdZFQ3cgVW2YGnLmgLwnyheXTt4hVzQw1ycWhrik5XhMU4h8juk54M5Bt1GRD",
+      "slot": 532264889,
+      "block_time": "2026-12-12T12:36:01Z",
+      "kind": "receipt",
+      "page": "pages/page-001.json",
+      "raw_hash": "ff1263b212f4be72278a0628d22c842c32c06a92fb80fc6148a6b9d7c15b5c09",
+      "explorer": "https://explorer.solana.com/tx/3gXuVZG8jt1tjZyykEVYmm49j6jwdZFQ3cgVW2YGnLmgLwnyheXTt4hVzQw1ycWhrik5XhMU4h8juk54M5Bt1GRD?cluster=devnet"
+    }
+  ]
+}
