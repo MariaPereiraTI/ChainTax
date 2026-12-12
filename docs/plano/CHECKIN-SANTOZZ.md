@@ -87,19 +87,21 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 ### [ ] #018 — [DEVOPS] Publicar a API *(passou do Wallace para a Santozz-x em 12/12; obrigatória: o APK usa a API da VM, pela Cloudflare)*
 `priority: critical` · `dia: 12 a 13/12` · dep: #013 (mesclada) · **0,5 dia**
 - [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1; limite de requisições; RPC só em HTTPS; `HEAD` na saúde; `npm run smoke:api -- <url> [carteira]` (feitos em 10 e 11/12)
-- [ ] **RPC de devnet com chave**, no `.env` da VM e no local. O público devolve `429`; com ele a API responde `502` com frequência
-- [ ] **Subir a API na VM** com a chave da CoinGecko e a URL do RPC só no `.env` da VM; `CHAINTAX_API_ADDR=127.0.0.1:8080` e `CHAINTAX_SOLANA_NETWORK=devnet`
-- [ ] **URL fixa:** túnel **nomeado** da Cloudflare com um domínio do time. O túnel rápido muda de URL a cada reinício e a URL fica gravada no APK. **Falta definir o domínio**
-- [ ] `CHAINTAX_TRUSTED_PROXY_HEADER=CF-Connecting-IP`, senão o limite por IP vê todo mundo como `127.0.0.1`
-- [ ] API e `cloudflared` como serviços que sobem no boot da VM; escrever a seção Linux em [`docs/DEPLOY.md`](../DEPLOY.md) (hoje só cobre Windows e o túnel rápido)
-- [ ] `npm run smoke:api -- <url> <carteira da demo>` contra a URL pública, e passar a URL à Zeninn para o ambiente `preview` do EAS (#040)
-- [ ] Conferir se o log de acesso da VM e do `cloudflared` grava o endereço da carteira, que vai no caminho da URL
+- [x] **RPC de devnet com chave**, no `.env` da VM e no local (Helius, 12/12). O público devolve `429`; com ele a API responde `502` com frequência
+- [x] **Subir a API na VM** com a chave da CoinGecko e a URL do RPC só no `.env` da VM; `CHAINTAX_API_ADDR=127.0.0.1:8080` e `CHAINTAX_SOLANA_NETWORK=devnet` (12/12, VM Ubuntu 22.04). O binário é compilado fora da VM: ela não tem Go
+- [ ] **URL fixa:** túnel **nomeado** da Cloudflare com um domínio do time. O túnel rápido muda de URL a cada reinício e a URL fica gravada no APK. **Falta definir o domínio.** Hoje roda o túnel rápido com um paliativo: a VM grava a URL sorteada e um timer no computador reescreve o `.env` local sozinho. Isso resolve o desenvolvimento e **não resolve o APK**, que leva a URL gravada no build
+- [x] `CHAINTAX_TRUSTED_PROXY_HEADER=CF-Connecting-IP`, senão o limite por IP vê todo mundo como `127.0.0.1` (só no `.env` da VM; na máquina de desenvolvimento fica vazio, que é o certo sem proxy na frente)
+- [x] API e `cloudflared` como serviços que sobem no boot da VM: unidades de **usuário** com `loginctl enable-linger`, mais `virsh autostart` na VM. Testado com reboot de verdade. Seção Linux escrita em [`docs/DEPLOY.md`](../DEPLOY.md) (PR #55, mesclada em 12/12), com a retenção junto
+- [x] `npm run smoke:api -- <url> <carteira da demo>` contra a URL pública: **22 de 22 passaram** em 12/12, incluindo a leitura de uma página real de devnet
+- [ ] Passar a URL à Zeninn para o ambiente `preview` do EAS (#040) — **depende da URL fixa acima**: não adianta entregar uma URL que muda
+- [x] Conferir se o log de acesso da VM e do `cloudflared` grava o endereço da carteira, que vai no caminho da URL. **Não grava:** zero ocorrências do endereço nos dois journals; a API registra o padrão da rota (`/v1/raw/{hash}`, `/v1/wallets/{address}/events`), não o valor
 - [ ] Manter a VM e o túnel no ar até o resultado (22/12)
 - **Critério de aceite:** o app (APK) no celular, fora da rede de casa, consulta a carteira da demo pela URL pública
 
-### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Zeninn)*
+### [x] #045 — [QA] Integração e teste como juiz *(a parte da API, feita em 12/12)*
 `priority: critical` · `dia: 13/12` · dep: #044, #035 · **1 dia**
-- [ ] Carteira da demo de ponta a ponta, na API local (`npm run api`) e depois na URL pública da VM; corrigir o que aparecer no backend de preços
+- [x] Carteira da demo de ponta a ponta **contra a URL pública da VM**, pelo caminho do README: página lida, os 8 corpos brutos baixados por `GET /v1/raw/{hash}` com o SHA-256 de cada um conferido, `replay` offline saindo 0 (5 transações, 7 eventos, 7 preços refeitos, 1 sem preço), `POST /v1/costing` e `POST /v1/export`. O pacote exportado foi aberto e conferido **sem a API e sem rede**: os hashes batem e o `replay` sai 0 sobre ele. `npm run check` 0 com 182 testes e `scan:secrets` limpo. Nada apareceu para corrigir no backend de preços
+- [ ] **Falta a parte do time:** o teste no celular com o APK, que depende da URL fixa (Zeninn)
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
@@ -150,7 +152,8 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] **De onde vem a resposta: do que a API já guarda** em `data/raw` (`CHAINTAX_RAW_STORE_DIR`), nomeado pelo hash, o mesmo que o `replay` e o `capture-fixtures` leem. Nada novo é guardado. O app pode buscar por aqui; o livro do aparelho continua sendo a alternativa, e isso é com a Zeninn
 - [x] Somente leitura, com o hash como chave: `400 invalid_hash`, `404 not_found`, `500 raw_body_corrupt` (um corpo que não bate com o hash **nunca** é servido nem entra no log, só os 12 primeiros dígitos do hash) e `500 internal` sem caminho nenhum na mensagem
 - [x] Documentado em [`docs/api-v1.md`](../api-v1.md) e testado: hash inexistente, hash malformado, corpo adulterado, falha de leitura, sem armazenamento e método diferente de GET
-- [ ] **Não é desta tarefa, mas falta:** o app mostrar o corpo (#037, Zeninn). E a **retenção**: a API não apaga nada, quem apaga é o job do host (`docs/DEPLOY.md`, "Retenção"). A VM da #018 precisa rodar esse job; depois de 30 dias o hash dá `404` e o app tem de dizer isso
+- [ ] **Não é desta tarefa, mas falta:** o app mostrar o corpo (#037, Zeninn) e dizer que um hash de mais de 30 dias responde `404`
+- [x] **Retenção:** a API não apaga nada, quem apaga é o job do host. A VM da #018 roda um `.timer` diário desde 12/12 que apaga corpos brutos com mais de 30 dias e limita o journal à mesma janela (`docs/DEPLOY.md`, "Retenção (obrigatória)"). Conferido com um arquivo de 40 dias, que sumiu, enquanto os recentes ficaram
 - **Critério de aceite:** dado o `raw_hash` de uma transação da carteira da demo, o corpo obtido tem o SHA-256 igual ao hash. **Conferido** numa API local de verdade (porta 8099, contra as fixtures gravadas): o SHA-256 do corpo baixado bate com o `raw_hash` da primeira transação
 
 ### [x] #038b — [BACKEND] Exportação do pacote do contador *(pedida pelo app em 12/12; feita em 12/12, só a API)*
@@ -170,7 +173,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #018, #045 | 0,25 + 0,25 + 1 + 0,5 + 0,5 + 1 = **3,5** (faltam a #018 e a #045) |
+| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #018, #045 | 0,25 + 0,25 + 1 + 0,5 + 0,5 + 1 = **3,5** (a #045 fechou em 12/12; da #018 só falta a URL fixa e manter no ar) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#015, #016, #019 e #034 mesclados) |
 | Pedidas pelo app em 12/12 | #037b (resposta bruta), #038b (pacote do contador) | 1 + 2 = 3 (feitas em 12/12, só a API; o app é a #037 e a #038 da Zeninn) |
