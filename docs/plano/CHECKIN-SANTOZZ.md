@@ -4,11 +4,13 @@
 
 **Fonte:** README, [`docs/06-chaintax-documento-tecnico.md`](../06-chaintax-documento-tecnico.md), o contrato [`docs/api-v1.md`](../api-v1.md) e as decisões em [`docs/README.md`](../README.md) (app mobile, API em Go, USD).
 **Prazo:** entrega em **14/12/2026**. As funcionalidades congelam no fim de **13/12**; o dia 14 fica para README, vídeo e envio.
-**Divisão:** Santozz-x fica com o **backend de preços** (CoinGecko) e com parte do backlog do backend. Wallace fica com a **leitura da Solana, os eventos e a publicação da API** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). Zeninn fica com o **app mobile** e o envio ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)).
+**Divisão:** Santozz-x fica com o **backend de preços** (CoinGecko), com **a publicação da API (#018, desde 12/12)** e com parte do backlog do backend. Wallace fica com a **leitura da Solana, os eventos e a entrega na `main`** ([CHECKIN-WALLACE.md](CHECKIN-WALLACE.md)). Zeninn fica com o **app mobile** e o envio ([CHECKIN-ZENINN.md](CHECKIN-ZENINN.md)).
 **Estimativas:** todas são **[estimativa]**. O cronograma é apertado e não tem folga.
 **Legenda:** 🟡 em andamento · 🟢 próxima/desbloqueada · ⬜ não iniciada · 🔒 bloqueada (decisão ou dependência)
 
-> **Decisão de 11/12/2026 (Santozz-x): a demo e os testes rodam em localhost.** Nada precisa estar online para a entrega. Publicar a API (#018: host, túnel, URL pública) fica **opcional, só se sobrar tempo**. O que continua valendo: a carteira da demo (#044), um RPC com chave no `.env` local (o público devolve `429`) e uma entrega que quem avalia consiga rodar sozinho (Quick start do README, vídeo e o modo de dados de exemplo `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`, que o app rotula em cada tela). Se a regra do hackathon exigir algo online, a #018 volta a ser prioridade.
+> **Decisão de 12/12/2026 (o APK acessa a API pela VM e pela Cloudflare): a #018 é da Santozz-x e deixa de ser opcional.** O APK instalado não alcança a API do computador de ninguém. A API roda numa **VM do time** e um túnel da **Cloudflare** (`cloudflared`, só conexão de saída, com HTTPS) a expõe; o app usa essa URL pública em `EXPO_PUBLIC_CHAINTAX_API_URL`. É o caminho A da #040. **Pendente:** um domínio na Cloudflare para um **túnel nomeado com URL fixa**: o túnel rápido (`trycloudflare.com`) muda de URL a cada reinício e a URL fica gravada no APK. Localhost e o modo de dados de exemplo continuam como plano B.
+>
+> **Decisão de 11/12/2026 (Santozz-x), superada pela de 12/12 no que diz respeito à API publicada: a demo e os testes rodam em localhost.** Nada precisa estar online para a entrega. Publicar a API (#018: host, túnel, URL pública) fica **opcional, só se sobrar tempo**. O que continua valendo: a carteira da demo (#044), um RPC com chave no `.env` local (o público devolve `429`) e uma entrega que quem avalia consiga rodar sozinho (Quick start do README, vídeo e o modo de dados de exemplo `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`, que o app rotula em cada tela). Se a regra do hackathon exigir algo online, a #018 volta a ser prioridade.
 
 ## Estado em 11/12/2026 (fim do dia)
 
@@ -55,8 +57,8 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 | Dia | Santozz-x | Depende de |
 |---|---|---|
 | 11/12 (sex) | Preparar o ambiente · **revisar o PR #3 de Wallace** · #033 serviço de preço (início, com respostas gravadas) | #010 na `develop` (PR #3 de Wallace) |
-| 12/12 (sáb) | #033 (fim) · #035 preço nos eventos | #013 na `develop` (PR #3 de Wallace) |
-| 13/12 (dom) | #045 integração: corrigir o backend de preços · #033b só se o fluxo principal rodava em 12/12 ao meio-dia. **Congelamento no fim do dia** | #044 |
+| 12/12 (sáb) | #033 (fim) · #035 preço nos eventos · **#018 API na VM com a Cloudflare** | #013 na `develop` (PR #3 de Wallace) · um domínio na Cloudflare |
+| 13/12 (dom) | #045 integração, agora **contra a URL pública**: corrigir o backend de preços · #033b só se o fluxo principal rodava em 12/12 ao meio-dia. **Congelamento no fim do dia** | #044 |
 | 14/12 (seg) | Apoio na #039: conferir a parte de preços do README | tudo acima |
 
 ---
@@ -82,9 +84,22 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] Falha da CoinGecko vira **Sem preço** com `source_unavailable` naquele evento, e nunca derruba a resposta inteira
 - **Critério de aceite:** nenhum valor em USD sai da API sem claim
 
+### [ ] #018 — [DEVOPS] Publicar a API *(passou do Wallace para a Santozz-x em 12/12; obrigatória: o APK usa a API da VM, pela Cloudflare)*
+`priority: critical` · `dia: 12 a 13/12` · dep: #013 (mesclada) · **0,5 dia**
+- [x] Imagem multi-stage e guia de deploy com as rotas, os erros e as variáveis da v1; limite de requisições; RPC só em HTTPS; `HEAD` na saúde; `npm run smoke:api -- <url> [carteira]` (feitos em 10 e 11/12)
+- [ ] **RPC de devnet com chave**, no `.env` da VM e no local. O público devolve `429`; com ele a API responde `502` com frequência
+- [ ] **Subir a API na VM** com a chave da CoinGecko e a URL do RPC só no `.env` da VM; `CHAINTAX_API_ADDR=127.0.0.1:8080` e `CHAINTAX_SOLANA_NETWORK=devnet`
+- [ ] **URL fixa:** túnel **nomeado** da Cloudflare com um domínio do time. O túnel rápido muda de URL a cada reinício e a URL fica gravada no APK. **Falta definir o domínio**
+- [ ] `CHAINTAX_TRUSTED_PROXY_HEADER=CF-Connecting-IP`, senão o limite por IP vê todo mundo como `127.0.0.1`
+- [ ] API e `cloudflared` como serviços que sobem no boot da VM; escrever a seção Linux em [`docs/DEPLOY.md`](../DEPLOY.md) (hoje só cobre Windows e o túnel rápido)
+- [ ] `npm run smoke:api -- <url> <carteira da demo>` contra a URL pública, e passar a URL à Zeninn para o ambiente `preview` do EAS (#040)
+- [ ] Conferir se o log de acesso da VM e do `cloudflared` grava o endereço da carteira, que vai no caminho da URL
+- [ ] Manter a VM e o túnel no ar até o resultado (22/12)
+- **Critério de aceite:** o app (APK) no celular, fora da rede de casa, consulta a carteira da demo pela URL pública
+
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Zeninn)*
 `priority: critical` · `dia: 13/12` · dep: #044, #035 · **1 dia**
-- [ ] Carteira da demo de ponta a ponta, na API local (`npm run api`); corrigir o que aparecer no backend de preços
+- [ ] Carteira da demo de ponta a ponta, na API local (`npm run api`) e depois na URL pública da VM; corrigir o que aparecer no backend de preços
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
 ### Só entra se o fluxo principal estiver rodando em 12/12 ao meio-dia
@@ -125,7 +140,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - **Ligado à API em `POST /v1/costing`** (12/12): o app manda as páginas que já leu e a cadeia do livro; a API monta os movimentos a partir dos eventos e das faixas de preço da #035, roda o motor por ativo e devolve o resultado em faixa, o total e a fila de perguntas da #017. Sem estado: não lê a rede nem busca preço. Taxas de rede não entram; só vale com o histórico inteiro (`complete`). Tela de perguntas é do app
 
 ### [x] #019 — [SECURITY] Proteções da API *(PR #13, mesclado em 11/12)*
-`priority: high` · dep: #018 (Wallace) · **1,5 dia**
+`priority: high` · dep: #018 · **1,5 dia**
 - [x] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
 - Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
@@ -155,14 +170,14 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
+| Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #018, #045 | 0,25 + 0,25 + 1 + 0,5 + 0,5 + 1 = **3,5** (faltam a #018 e a #045) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#015, #016, #019 e #034 mesclados) |
 | Pedidas pelo app em 12/12 | #037b (resposta bruta), #038b (pacote do contador) | 1 + 2 = 3 (feitas em 12/12, só a API; o app é a #037 e a #038 da Zeninn) |
 
-**Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a publicação da #018 é opcional desde 11/12).
+**Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a #018, a VM com a Cloudflare, passou a ser sua e obrigatória em 12/12).
 
-**Quem depende de Santozz-x:** Zeninn precisa da #035 em 12/12 para mostrar preços reais na linha do tempo (#032) e para a #042.
+**Quem depende de Santozz-x:** Zeninn precisa da #035 em 12/12 para mostrar preços reais na linha do tempo (#032) e para a #042. Zeninn também precisa da **URL fixa da #018** para gerar o APK (#040): ela fica gravada no app.
 
 ---
 
@@ -170,4 +185,4 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 
 Com três pessoas e três dias até o congelamento:
 - **De Zeninn para Santozz-x:** #033, #035 e #033b (preços, todo o backend que estava com Zeninn) e #034 no backlog. Zeninn fica só com o app e o envio.
-- **De Wallace para Santozz-x:** #015, #016 e #019 no backlog. Wallace termina a leitura da Solana, publica a API e cuida da entrega na `main`.
+- **De Wallace para Santozz-x:** #015, #016 e #019 no backlog. Wallace termina a leitura da Solana e cuida da entrega na `main`. *(Em 12/12 a publicação da API, #018, passou também para Santozz-x.)*
