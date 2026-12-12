@@ -14,7 +14,7 @@
 
 ## ⚠️ Urgente (hoje, 11/12)
 
-- [ ] **#044 carteira da demo.** Endereço registrado em [`docs/demo-wallet.json`](../demo-wallet.json); falta financiar a carteira e fazer as transações. Todo o time testa com ela: Santozz-x nos preços, Zeninn no app e Wallace nas fixtures reais da #011.
+- [x] **#044 carteira da demo.** Dados e API fechados em 12/12: endereço em [`docs/demo-wallet.json`](../demo-wallet.json), histórico real na devnet, fixtures gravadas e a transferência do Circuit Breaker conferida como `proven`. **O que falta é o teste de ponta a ponta (e2e) no app, no celular, com essa carteira. Ele não foi feito** e é da Zeninn (adendo em `CHECKIN-ZENINN.md`).
 - [ ] **Ajustar e mesclar o PR #3** (#010 a #013 e #018) depois da revisão. Santozz-x começa a #033 em cima do `Decimal` e a #035 em cima do endpoint, então eles precisam estar na `develop` hoje.
 
 ## Padrões obrigatórios
@@ -78,7 +78,7 @@
 - [x] Classificar na entrega: **troca, pagamento/saída, entrada e taxa**. O resto fica "não classificado" e fora dos totais
 - [x] Fixtures sintéticas rotuladas para cada tipo
 - [x] Teste: a soma dos eventos de cada ativo (mais a taxa) é igual à variação do saldo
-- [ ] Fixture real da carteira da demo (depende da #044)
+- [x] Fixture real da carteira da demo (#044, gravada em 12/12 em `api/testdata/devnet-demo/`)
 - [ ] Mesclado na `develop`
 - **Critério de aceite:** uma troca gera exatamente um evento de saída e um de entrada
 
@@ -94,8 +94,8 @@
 
 ## Entrega 14/12
 
-### [ ] #044 — [QA] Carteira da demo 🟡
-`priority: critical` · `dia: 11/12` · **0,25 dia** · **endereço registrado em 11/12; faltam as transações**
+### [x] #044 — [QA] Carteira da demo 🟡
+`priority: critical` · `dia: 11/12` · **0,25 dia** · **dados e API fechados em 12/12; FALTA o e2e no app (Zeninn), ainda não feito**
 - [x] Escolher a carteira da demo e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
 - [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e a leitura direta da devnet mostra a carteira só com SOL de teste e sem trocas. **A carteira ainda não tem histórico de demo**
 - [x] **Transações da demo na devnet feitas em 12/12** pelo Jeiel, com as próprias chaves: USDC da Circle, troca de 1 SOL por 10 USDC e um token fora da lista (`7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis`). As assinaturas estão em [`api/testdata/devnet-demo/manifest.json`](../../api/testdata/devnet-demo/manifest.json) e no PR #46
@@ -181,7 +181,7 @@
 
 | Bloco | Issues | Dias·dev |
 |---|---|---|
-| Entrega 14/12 (o que falta) | #044, ajustes do PR #3, #011, #045, #043 (a #018 saiu: opcional) | 0,25 + 0,25 + 0,5 + 1 + 0,5 = **2,5** |
+| Entrega 14/12 (o que falta) | ~~#044~~ (fechada em 12/12), ajustes do PR #3, #011, #045, #043 (a #018 saiu: opcional) | 0,25 + 0,25 + 0,5 + 1 + 0,5 = **2,5** |
 | Depois da entrega | #002, #012b, #014, #017, #020 | 0,5 + 1,5 + 2 + 2,5 + 3 = 9,5 |
 
 **A conta fecha:** são 2,5 dias·dev para os 3 dias até o congelamento, com o 0,5 que sobrou da #018 reservado para a entrega reproduzível (README, vídeo e modo de dados de exemplo), que ainda não tem estimativa.
