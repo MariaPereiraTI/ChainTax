@@ -312,8 +312,9 @@ func (a *app) prepareToken(ctx context.Context, args []string) int {
 	if err != nil {
 		return a.fail(exitRefused, "%v", err)
 	}
-	// The mint is a new key that signs this one transaction and is dropped:
-	// nobody can ever mint more of the token with it.
+	// The mint's address is a new key that signs this one transaction and is
+	// dropped. It is not the mint authority: the authority wallet is, and can
+	// still mint more of the token.
 	mintKey, err := solana.NewRandomPrivateKey()
 	if err != nil {
 		return a.fail(exitRefused, "cannot create the mint key")

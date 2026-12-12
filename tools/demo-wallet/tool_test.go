@@ -443,7 +443,7 @@ func TestPrepareRefusesBadInput(t *testing.T) {
 	}
 }
 
-func TestATokenIsCreatedSentAndNeverMintableAgain(t *testing.T) {
+func TestATokenIsCreatedAndSentWithTheMintKeyDropped(t *testing.T) {
 	h := newHarness(t, "")
 	authorityKey, authority := writeKeypair(t, 0o600)
 	recipient := solana.NewWallet().PublicKey()
@@ -469,7 +469,7 @@ func TestATokenIsCreatedSentAndNeverMintableAgain(t *testing.T) {
 			t.Errorf("summary lacks %q:\n%s", want, joined)
 		}
 	}
-	// No key of the mint is written anywhere: only its signature.
+	// No key of the mint's address is written anywhere: only its signature.
 	data, _ := os.ReadFile(file)
 	if strings.Contains(string(data), "private") || strings.Contains(string(data), "secret") {
 		t.Fatalf("the file talks about keys: %s", data)

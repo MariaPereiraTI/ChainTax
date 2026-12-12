@@ -114,9 +114,10 @@ Check on chain:
 
 ## 3. The unlisted token
 
-The authority creates a new token (no freeze authority; the mint key signs this
-one transaction and is discarded, so nobody can mint more) and sends part of it
-to the demo wallet.
+The authority creates a new token (no freeze authority) and sends part of it to
+the demo wallet. The token's address is a new key that signs this one
+transaction and is discarded. The mint authority, who can still mint more of
+the token, is the authority wallet itself.
 
 ```bash
 ./demo-wallet prepare token -authority <AUTHORITY_ADDRESS> -decimals 6 -supply 1000000 -amount 1000 -out token.prepared.json
