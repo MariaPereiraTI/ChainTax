@@ -1,0 +1,26 @@
+{
+  "format": "cb-evidence/1",
+  "results": [
+    {
+      "status": "verified",
+      "online": true,
+      "decision_id": "dec_agent-demo_s1-1797081418-17982",
+      "asset": "So11111111111111111111111111111111111111112",
+      "symbol": "SOL",
+      "price_usd": "57.88",
+      "transfer_signature": "5RANzouWfFi88aPfr2dGcsj2T5PKfbtvXEgTNoWhwEwJNFMWHQhKpPuUsoR1pzgnZEihvzGSmFKRUsYQD7QC6kMT",
+      "transfer_status": "CONFIRMED",
+      "cluster": "devnet"
+    }
+  ],
+  "skipped": [],
+  "wallet": "3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe",
+  "network": "devnet",
+  "proof": [
+    {
+      "decision_id": "dec_agent-demo_s1-1797081418-17982",
+      "transfer_signature": "5RANzouWfFi88aPfr2dGcsj2T5PKfbtvXEgTNoWhwEwJNFMWHQhKpPuUsoR1pzgnZEihvzGSmFKRUsYQD7QC6kMT",
+      "proof_level": "proven"
+    }
+  ]
+}

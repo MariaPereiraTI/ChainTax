@@ -2,7 +2,7 @@
   "schema": "chaintax-devnet-fixtures/1",
   "network": "devnet",
   "wallet": "3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe",
-  "captured_at": "2026-12-12T13:11:14Z",
+  "captured_at": "2026-12-12T13:19:17Z",
   "source": "GET /v1/wallets/{address}/events on the local ChainTax API, read from Solana devnet",
   "replay": "cd api \u0026\u0026 go run ./cmd/replay -raw testdata/devnet-demo/raw testdata/devnet-demo/pages/*.json",
   "scenarios": {
@@ -24,7 +24,7 @@
   "pages": [
     {
       "file": "pages/page-001.json",
-      "sha256": "87eed91f1ae778ce99febca3677b361587b77bafd1bba4ddaca1ec7031c484e4"
+      "sha256": "a65c438f3878ababa82efddbf40b5d5a0b583e4470c4f3cbfd058f9544395524"
     }
   ],
   "raw": [
@@ -41,6 +41,10 @@
       "sha256": "719d8be6cf88f4433f4cd78fee5388264df87aa51f311ea0d482d3a9df01538a"
     },
     {
+      "file": "raw/cafb0aefd35c397893fe12e2da9d1b30b93e092998ffbbe18a5fab50fc156473.json",
+      "sha256": "cafb0aefd35c397893fe12e2da9d1b30b93e092998ffbbe18a5fab50fc156473"
+    },
+    {
       "file": "raw/f9c1efcc0508d082fef13f1db3e052b7b3af684b6db8d7d8b267a2e956e08866.json",
       "sha256": "f9c1efcc0508d082fef13f1db3e052b7b3af684b6db8d7d8b267a2e956e08866"
     },
@@ -54,6 +58,15 @@
     }
   ],
   "transactions": [
+    {
+      "signature": "5RANzouWfFi88aPfr2dGcsj2T5PKfbtvXEgTNoWhwEwJNFMWHQhKpPuUsoR1pzgnZEihvzGSmFKRUsYQD7QC6kMT",
+      "slot": 532275178,
+      "block_time": "2026-12-12T13:17:09Z",
+      "kind": "receipt",
+      "page": "pages/page-001.json",
+      "raw_hash": "cafb0aefd35c397893fe12e2da9d1b30b93e092998ffbbe18a5fab50fc156473",
+      "explorer": "https://explorer.solana.com/tx/5RANzouWfFi88aPfr2dGcsj2T5PKfbtvXEgTNoWhwEwJNFMWHQhKpPuUsoR1pzgnZEihvzGSmFKRUsYQD7QC6kMT?cluster=devnet"
+    },
     {
       "signature": "3HnnB5eaJosKFWRFiwmp9RwSbjAnvrEWpTGM9p5GCTp76RRia1r6z9fNXSzARfmP9ENjEQumXmtcJr3W6WJqfcu2",
       "slot": 532270630,
