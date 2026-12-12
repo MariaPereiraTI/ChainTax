@@ -345,6 +345,58 @@ Checks a chain the device sends, without storing it. Body: `{ "records": [ ... ]
 
 `head` is the last `record_hash` (64 zeros for an empty chain) when `verified` is true, and empty otherwise. `reason` is `hash_mismatch` (a record was edited), `broken_chain` (removed, inserted or reordered), `duplicate_id` (replayed) or `invalid_record`. A chain that does not verify is still a `200`; only a malformed body is `400 invalid_request`.
 
+## `GET /v1/raw/{hash}`
+
+Returns the stored response body that a `raw_hash` names (#037b): the last link of "Why this number?", from the number to the exact bytes it was made of. It serves what the API stored when it read the wallet: the RPC response of a transaction (`transactions[].raw_hash`) and the CoinGecko responses of a price (`price.raw_hash`, and `pools[].raw_hash` for a price from pools). It is read-only and keyed by content, so a hash can only open the file with that hash.
+
+| Part | Detail |
+|---|---|
+| `hash` | Path, required: 64 lowercase hexadecimal digits. |
+| Response `200` | The stored bytes exactly as they were stored, `Content-Type: application/json`, `X-Content-Type-Options: nosniff`. The SHA-256 of the body is the `hash` asked for, and the API checks that before it answers: the client can check it again. |
+
+Errors: `invalid_hash` (`400`, not a SHA-256 in lowercase hexadecimal), `not_found` (`404`, no stored response has this hash, or the API keeps none; the same answer, so it does not say which hashes exist), `raw_body_corrupt` (`500`, the stored bytes no longer hash to their name: the body is **not** served and its content is never logged, only the first 12 digits of the hash) and `internal` (`500`, the store could not be read; no path in the message).
+
+What it does not do: it does not fetch anything from the network, and it does not keep a body forever. Decision #002 (`docs/README.md`) keeps raw responses for up to 30 days. The API process does not delete anything: the host does, with the cleanup job of [`DEPLOY.md`](DEPLOY.md#retenção) (a scheduled task or a cron), and a host that does not run it keeps the bodies. A page older than the retention gets `404` for its hashes, and the app must say "the response is no longer stored" and show the hash.
+
+## `POST /v1/export`
+
+Builds the accountant's package of one wallet (#038b), as a ZIP the receiver can check without the app and without the API. Like `POST /v1/costing` it is **stateless**: every number comes from what the app sends. The only thing read on the server is the stored response bodies, each checked against its hash before it goes in.
+
+```json
+{ "method": "fifo", "network": "devnet", "pages": [ /* pages exactly as GET /v1/wallets/{address}/events served them */ ], "records": [ /* the device's ledger chain */ ] }
+```
+
+| Field | Description |
+|---|---|
+| `method` | Required: `fifo` or `average_cost`. |
+| `network` | Required: the one the server reads, as in `POST /v1/costing`. Every page must say the same. |
+| `pages` | Required, from 1 to 200 pages of **one wallet**, up to 2000 transactions in all. Send each page unchanged: the package carries it byte for byte, and the replay refuses a page with an unknown field. |
+| `records` | The ledger chain on the device, verified first. May be omitted. |
+
+Response `200`: `application/zip`, `Content-Disposition: attachment; filename="chaintax-export.zip"` (the name never carries the address). The same input and the same clock give the same bytes. Layout, schema `chaintax.export/v1`:
+
+| File | What it is |
+|---|---|
+| `manifest.json` | Wallet, network, method, counts, the result (`gain`, `sales`, `known`, `unknown`, `complete`), `evidence_complete`, `raw_missing` and the SHA-256 and size of every other file. |
+| `README.md`, `methodology.md` | What is inside and how to check it, and how the numbers are made, in plain words. |
+| `events.csv` | One row per event of every transaction, with the price range, the value range, why there is no price, the request, and the hashes of the responses behind it. |
+| `results.csv` | One row per sale with proceeds, cost and gain as ranges, and why a gain is missing. |
+| `questions.csv` | Every question, answered or open, with the answer given. |
+| `costing.json` | The full result the CSV files were made from. |
+| `ledger.jsonl` | The answers, one canonical record per line, as a ledger file. |
+| `pages/page-NNN.json` | The pages as sent. |
+| `raw/<hash>.json` | The responses the pages cite, each named by its SHA-256. |
+
+A cell that a spreadsheet would read as a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return) is written with a leading `'`, because a token's symbol is chosen by whoever made the token. Amounts and prices are decimals and keep their sign.
+
+**The receiver checks it** with the tools of this repository, with no network and no key (see [`replay.md`](replay.md)): `replay -raw <folder>/raw <folder>/pages/*.json` rebuilds every page from the stored bodies and `verify-ledger <folder>/ledger.jsonl` checks the answers. Exit `0` everything checks, `1` something does not match (an edited body or answer), `2` it could not be checked (a response is missing).
+
+**A response the API no longer has** does not stop the package: it is listed in `raw_missing`, `evidence_complete` is `false`, and the replay answers `2` for what it cannot rebuild. A stored body that does not hash to its name does stop it, with `raw_body_corrupt`: a package must not carry a forged response.
+
+Errors: those of `POST /v1/costing` (`invalid_request`, `wrong_network`, `invalid_ledger`), `invalid_address` (a page names something that is not a Solana address), `raw_body_corrupt` and `internal`. `invalid_request` also covers no pages, a page that is not a wallet events page, pages of more than one wallet, and a citation that is not a SHA-256 hash. `413` (`invalid_request`) when the response bodies would add up to more than 64 MiB.
+
+Not in the package: the fee of each transaction is in the pages but not in the CSV files, and fees are not part of the costs (see `methodology.md`). A package does not apply any country's tax rules.
+
 ## Errors
 
 Every error returns this body, with a stable `code` the app can switch on. `message` is for developers and is never shown to the user as-is.
@@ -360,8 +412,12 @@ Every error returns this body, with a stable `code` the app can switch on. `mess
 | 400 | `invalid_limit` | `limit` is not an integer from 1 to 20. |
 | 400 | `invalid_answer` | `POST /v1/answers`: the value, event id or prev_hash is not valid. |
 | 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. `POST /v1/costing` also: a method other than `fifo` or `average_cost`, no `network`, or an event the engine cannot use. |
-| 400 | `wrong_network` | `POST /v1/costing`: the `network` of the pages is not the one this server reads. History of two networks is never costed together. |
-| 400 | `invalid_ledger` | `POST /v1/costing`: the `records` chain does not verify or holds an answer that cannot be read. |
+| 400 | `wrong_network` | `POST /v1/costing` and `POST /v1/export`: the `network` of the pages is not the one this server reads. History of two networks is never costed together. |
+| 400 | `invalid_ledger` | `POST /v1/costing` and `POST /v1/export`: the `records` chain does not verify or holds an answer that cannot be read. |
+| 400 | `invalid_hash` | `GET /v1/raw/{hash}`: the hash is not 64 lowercase hexadecimal digits. |
+| 404 | `not_found` | `GET /v1/raw/{hash}`: no stored response has this hash. |
+| 413 | `invalid_request` | `POST /v1/export`: the package would be larger than 64 MiB. |
+| 500 | `raw_body_corrupt` | `GET /v1/raw/{hash}` and `POST /v1/export`: a stored response no longer matches its hash. It is not served and not packaged. |
 | 429 | `rate_limited` | Too many requests from this client. The `Retry-After` header gives the seconds to wait. |
 | 502 | `upstream_unavailable` | The Solana RPC failed or timed out after retries. Retry later. |
 | 500 | `internal` | Unexpected failure. The response never includes stack traces, keys or the RPC URL. |
@@ -374,4 +430,4 @@ Only if the delivery includes the web version (#041): the API allows the web ver
 
 ## Out of v1
 
-Planned for later versions, not part of this contract: result ranges, the question queue for a wallet (the engine exists in `api/internal/questions`; it needs the cost engine over the full history), "why this number" chain, accountant package, long-tail token prices from on-chain pools, and the Circuit Breaker `proven` level.
+Planned for later versions, not part of this contract: showing the "why this number" chain from the result down to the raw response in the app (the route that serves the response, `GET /v1/raw/{hash}`, exists), the cleanup of stored responses after 30 days (decision #002), the evidence bundle of Circuit Breaker read by the API, and the `proven` level (only the `verify-bundle` command gives it today).

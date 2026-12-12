@@ -129,21 +129,25 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
 - Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
-### [ ] #037b — [BACKEND] Rota da resposta bruta *(pedida pelo app em 12/12)*
+### [x] #037b — [BACKEND] Rota da resposta bruta *(pedida pelo app em 12/12; feita em 12/12)*
 `priority: high` · dep: #014 (mesclada), #035 · **1 dia** [estimativa]
-- [ ] Hoje a API v1 só devolve o `raw_hash` de cada resposta (a do RPC em `transactions[].raw_hash` e a da CoinGecko em `price.raw_hash`), sem rota para buscar o conteúdo. O app precisa dele para o último elo de "Por que este número?" (resultado → lote → operação → preço → **resposta bruta** → hash), a #037 do app
-- [ ] Decidir de onde a resposta vem: do livro do aparelho (então o app já a tem e a rota só confere o hash) ou de um guardado do lado da API, que hoje não guarda nada (decisão #002). Combinar com Zeninn antes de começar
-- [ ] Rota somente de leitura, com o hash como chave, que devolve o corpo e confere que o SHA-256 dele é o `raw_hash` pedido; sem segredo no corpo, sem a URL do RPC e sem endereço completo em log
-- [ ] Documentar em [`docs/api-v1.md`](../api-v1.md) (hoje em "Out of v1") e testar o caso de hash que não existe e o de corpo adulterado
-- **Critério de aceite:** dado o `raw_hash` de um preço da carteira da demo, o app obtém o corpo e o SHA-256 dele confere
+- [x] `GET /v1/raw/{hash}` devolve o corpo guardado que um `raw_hash` nomeia: a resposta do RPC de uma transação (`transactions[].raw_hash`) e as da CoinGecko de um preço (`price.raw_hash` e `pools[].raw_hash`). Antes de responder, a API confere que o SHA-256 do corpo é o hash pedido
+- [x] **De onde vem a resposta: do que a API já guarda** em `data/raw` (`CHAINTAX_RAW_STORE_DIR`), nomeado pelo hash, o mesmo que o `replay` e o `capture-fixtures` leem. Nada novo é guardado. O app pode buscar por aqui; o livro do aparelho continua sendo a alternativa, e isso é com a Zeninn
+- [x] Somente leitura, com o hash como chave: `400 invalid_hash`, `404 not_found`, `500 raw_body_corrupt` (um corpo que não bate com o hash **nunca** é servido nem entra no log, só os 12 primeiros dígitos do hash) e `500 internal` sem caminho nenhum na mensagem
+- [x] Documentado em [`docs/api-v1.md`](../api-v1.md) e testado: hash inexistente, hash malformado, corpo adulterado, falha de leitura, sem armazenamento e método diferente de GET
+- [ ] **Não é desta tarefa, mas falta:** o app mostrar o corpo (#037, Zeninn). E a **retenção**: a API não apaga nada, quem apaga é o job do host (`docs/DEPLOY.md`, "Retenção"). A VM da #018 precisa rodar esse job; depois de 30 dias o hash dá `404` e o app tem de dizer isso
+- **Critério de aceite:** dado o `raw_hash` de uma transação da carteira da demo, o corpo obtido tem o SHA-256 igual ao hash. **Conferido** numa API local de verdade (porta 8099, contra as fixtures gravadas): o SHA-256 do corpo baixado bate com o `raw_hash` da primeira transação
 
-### [ ] #038b — [BACKEND] Exportação do pacote do contador *(pedida pelo app em 12/12)*
+### [x] #038b — [BACKEND] Exportação do pacote do contador *(pedida pelo app em 12/12; feita em 12/12, só a API)*
 `priority: medium` · dep: #015 (mesclada), #016 (mesclada), #037b · **2 dias** [estimativa]
-- [ ] Hoje não existe rota de exportação: o pacote do contador está em "Out of v1" no [`docs/api-v1.md`](../api-v1.md). O app (#038) precisa dela para oferecer a exportação
-- [ ] Montar a partir do que o app manda (páginas lidas e cadeia do livro, como o `POST /v1/costing`): CSV dos eventos e dos resultados, a metodologia, as respostas brutas com hash e as respostas do usuário
-- [ ] O pacote tem de poder ser conferido por quem o recebe: o `replay` e o verificador do livro precisam rodar sobre ele
-- [ ] Não cabe antes do congelamento de 13/12; fica como **planejado** no README
-- **Critério de aceite:** um pacote gerado para a carteira da demo passa no `replay` e no verificador do livro
+- [x] `POST /v1/export` devolve um ZIP (`chaintax.export/v1`), sem estado como o `/v1/costing`. **O que o app precisa enviar é diferente do costing:** `method`, `network`, `pages` (as páginas **exatamente como a API serviu**, sem mexer, de uma só carteira) e `records` (a cadeia do livro). O costing recebe só as transações; aqui o pacote leva a página inteira para o `replay` poder rodar sobre ela
+- [x] Conteúdo: `events.csv`, `results.csv`, `questions.csv`, `costing.json`, `methodology.md`, `README.md`, `ledger.jsonl` (as respostas do usuário), `pages/` (as páginas como vieram), `raw/` (as respostas brutas citadas, nomeadas pelo hash) e `manifest.json` com o SHA-256 de cada arquivo
+- [x] **Conferível por quem recebe:** o `replay` e o `verify-ledger` rodam sobre o pacote aberto numa pasta. Testado com a história real da carteira da demo (`TestExportOfTheRecordedDemoWalletPassesTheReplayAndTheLedgerCheck`) e **conferido com os comandos de verdade** numa API local: `replay` saiu 0 ("matches: 5 transactions, 7 events, 6 prices rebuilt"), `verify-ledger` saiu 0 ("verified: 1 records"), e com um corpo adulterado o `replay` saiu 1
+- [x] Uma resposta que a API não tem mais não derruba o pacote: vai em `raw_missing`, `evidence_complete` fica `false` e o `replay` diz `2` para o que não consegue refazer. Um corpo guardado que não bate com o hash derruba a exportação (`raw_body_corrupt`)
+- [x] Células de planilha seguras: um símbolo que começa com `=`, `+`, `-`, `@` vira texto (o símbolo de um token é escolhido por quem o criou). Mesma entrada e mesmo relógio dão os mesmos bytes
+- [x] Documentado em [`docs/api-v1.md`](../api-v1.md), no README e em [`docs/replay.md`](../replay.md)
+- [ ] **Fica de fora, dito:** o botão de exportar no app (#038, Zeninn); a taxa de cada transação (está nas páginas, não nos CSV, e as taxas não entram nos custos); o replay dos **custos** do livro inteiro, que continua planejado
+- **Critério de aceite:** um pacote gerado para a carteira da demo passa no `replay` e no verificador do livro. **Cumprido**, com a história real gravada e na API local
 
 ---
 
@@ -154,7 +158,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 | Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#015, #016, #019 e #034 mesclados) |
-| Pedidas pelo app em 12/12 | #037b (resposta bruta), #038b (pacote do contador) | 1 + 2 = 3 (não iniciadas) |
+| Pedidas pelo app em 12/12 | #037b (resposta bruta), #038b (pacote do contador) | 1 + 2 = 3 (feitas em 12/12, só a API; o app é a #037 e a #038 da Zeninn) |
 
 **Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a publicação da #018 é opcional desde 11/12).
 

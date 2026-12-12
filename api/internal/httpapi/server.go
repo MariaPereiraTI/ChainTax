@@ -62,6 +62,10 @@ type Config struct {
 	// It labels every page and the price claims on it; the reader and the
 	// prices must have been built for the same network.
 	Network string
+	// Raw reads the stored response bodies by their SHA-256. It serves
+	// GET /v1/raw/{hash} and fills the package of POST /v1/export. Without it
+	// both say that nothing is stored.
+	Raw RawReader
 	// Now is injectable for tests; it defaults to time.Now.
 	Now func() time.Time
 }
@@ -76,6 +80,7 @@ type Server struct {
 	limiter        *rateLimiter
 	proxyHeader    string
 	network        string
+	raw            RawReader
 	now            func() time.Time
 }
 
@@ -126,6 +131,7 @@ func New(cfg Config) (*Server, error) {
 		limiter:        newRateLimiter(limit, rateLimitWindow, now),
 		proxyHeader:    cfg.TrustedProxyHeader,
 		network:        network,
+		raw:            cfg.Raw,
 		now:            now,
 	}, nil
 }
@@ -140,6 +146,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/answers", s.sealAnswer)
 	mux.HandleFunc("/v1/ledger/verify", s.verifyLedger)
 	mux.HandleFunc("/v1/costing", s.costWallet)
+	mux.HandleFunc("/v1/raw/{hash}", s.rawBody)
+	mux.HandleFunc("/v1/export", s.exportPackage)
 	mux.HandleFunc("/", s.notFound)
 
 	var handler http.Handler = mux
