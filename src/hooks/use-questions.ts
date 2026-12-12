@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { fetchCosting, fetchWalletEvents, sealAnswer } from '@/api/client';
+import { fetchCosting, sealAnswer } from '@/api/client';
 import { toApiRequestError, userMessageFor } from '@/api/errors';
 import type { AnswerValue, LedgerRecord, Network, Question, WalletTransaction } from '@/api/types';
-import { MAX_PAGE_SIZE } from '@/api/types';
 import { appendRecord, headHash, LedgerStoreError, readLedger } from '@/lib/ledger-store';
 import { currentAnswers, receiptsByEventId, type ReceiptSubject } from '@/lib/questions';
-
-/** The API takes at most 2000 transactions in one costing call. */
-const MAX_TRANSACTIONS = 2000;
+import { readWholeHistory } from '@/lib/read-history';
 
 /** The method used to order the queue. The questions are the same under both; only the order moves. */
 const QUEUE_METHOD = 'fifo';
@@ -70,23 +67,8 @@ export function useQuestions(address: string) {
     loaded.current = null;
 
     async function load() {
-      const transactions: WalletTransaction[] = [];
-      let cursor: string | undefined;
-      let network: Network = 'mainnet-beta';
-      let historyComplete = false;
-      let pagesRead = 0;
-      do {
-        const page = await fetchWalletEvents(address, { cursor, limit: MAX_PAGE_SIZE }, { signal });
-        transactions.push(...page.transactions);
-        network = page.network;
-        historyComplete = page.page.history_complete;
-        cursor = page.next_cursor ?? undefined;
-        pagesRead += 1;
-        if (!signal.aborted) {
-          setState({ status: 'loading', pagesRead });
-        }
-      } while (cursor !== undefined && transactions.length < MAX_TRANSACTIONS && !signal.aborted);
-
+      const history = await readWholeHistory(address, signal, (pagesRead) => setState({ status: 'loading', pagesRead }));
+      const { network, transactions } = history;
       const records = await readLedger();
       const costing = await fetchCosting({ method: QUEUE_METHOD, network, transactions, records }, { signal });
       if (signal.aborted) {
@@ -97,7 +79,7 @@ export function useQuestions(address: string) {
         status: 'ready',
         network,
         items: toItems(costing.questions, transactions, records),
-        historyComplete: historyComplete && cursor === undefined,
+        historyComplete: history.complete,
         saving: null,
         saveError: null,
       });
