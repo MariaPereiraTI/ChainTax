@@ -157,25 +157,33 @@ cd api && go run ./cmd/replay -raw testdata/devnet-demo/raw testdata/devnet-demo
 
 ## 5. Circuit Breaker transfer to the demo wallet
 
-In the `circuit-breaker` repository, with the executor on Devnet and the demo
-wallet as the only destination:
+The `circuit-breaker` repository already has a scenario that asks for a
+transfer, gets it authorized, anchors it, sends it and checks both anchors. It
+takes the destination from `DEMO_DESTINATION`, and `DEMO_NO_ANALYST=1` leaves the
+LLM analyst out when no Gemini key is set (the script says so on screen). It
+needs the gateway and executor keys of that repository's own `.env`; they stay
+there.
 
 ```bash
-export SOLANA_RPC_URL=<devnet rpc>
-export EXECUTOR_KEYPAIR_PATH=~/.config/chaintax-demo/executor.json   # 0600
-export EXECUTOR_DESTINATIONS=<DEMO_WALLET_ADDRESS>
-export EXECUTOR_MAX_LAMPORTS=20000000
-go run ./cmd/executor run <decision id>      # the decision must be APPROVE and anchored
-go run ./cmd/cbctl export --out evidence-bundle.json
+cd ../circuit-breaker
+env DEMO_DESTINATION=<DEMO_WALLET_ADDRESS> DEMO_NO_ANALYST=1 scripts/demo.sh s1
+cat data/demo/s1/last          # the decision id
 ```
 
-Then, in this repository, save the demo wallet's events and verify:
+An older decision cannot be reused: each one is executed at most once, and its
+approval lasts about two minutes. Make a new one.
+
+Then export the bundle (no key, no network) and check it here:
 
 ```bash
-cd api
-curl -s "http://localhost:8080/v1/wallets/<DEMO_WALLET_ADDRESS>/events?limit=20" > page.json
+# in circuit-breaker
+set -a; . ./.env; set +a
+CB_DB=data/demo/s1/cb.db go run ./cmd/cbctl export --decision <decision id> --out /tmp/bundle.json
+
+# in ChainTax/api, with the API running on devnet
+curl -s "http://localhost:8080/v1/wallets/<DEMO_WALLET_ADDRESS>/events?limit=20" > /tmp/page.json
 CHAINTAX_ANCHOR_RPC_URL=<devnet rpc> go run ./cmd/verify-bundle -online \
-  -gateway <CB_ANCHOR_PUBKEY> -page page.json /path/to/evidence-bundle.json
+  -gateway <CB_ANCHOR_PUBKEY> -page /tmp/page.json /tmp/bundle.json
 ```
 
 The output keeps the report and adds `proof`, one entry per operation. The
@@ -187,6 +195,11 @@ level is `proven` only if all of these hold, and `reference` otherwise:
 - the page and the bundle are on the same network.
 
 Nothing else sets `proven`: not the bundle's own claims, not the page's.
+
+The run of 12/12/2026 is recorded in `api/testdata/devnet-demo-cb/` (the bundle,
+the anchor transaction it was checked against, and the result), and
+`cmd/verify-bundle/recorded_test.go` reproduces the `proven` from it without
+the network.
 
 ## Troubleshooting
 
