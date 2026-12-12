@@ -4,7 +4,7 @@ import { ApiRequestError } from '@/api/errors';
 import { sampleWalletEvents } from '@/api/sample-data';
 
 const ADDRESS = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
-const LIVE_CONFIG: ApiConfig = { baseUrl: 'https://api.test', useSampleData: false };
+const LIVE_CONFIG: ApiConfig = { baseUrl: 'https://api.test', useSampleData: false, network: 'devnet' };
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), {
@@ -29,7 +29,7 @@ describe('fetchWalletEvents', () => {
   it('returns synthetic data without calling the network in sample mode', async () => {
     const fetchImpl = jest.fn();
     const data = await fetchWalletEvents(ADDRESS, {}, {
-      config: { baseUrl: '', useSampleData: true },
+      config: { baseUrl: '', useSampleData: true, network: 'devnet' },
       fetchImpl,
     });
     expect(data.address).toBe(ADDRESS);
@@ -38,7 +38,7 @@ describe('fetchWalletEvents', () => {
 
   it('fails with a config error when the API URL is missing', async () => {
     const error = await captureError(
-      fetchWalletEvents(ADDRESS, {}, { config: { baseUrl: '', useSampleData: false } }),
+      fetchWalletEvents(ADDRESS, {}, { config: { baseUrl: '', useSampleData: false, network: 'devnet' } }),
     );
     expect(error.kind).toBe('config');
   });
@@ -107,5 +107,37 @@ describe('fetchWalletEvents', () => {
     jest.useRealTimers();
 
     expect(error.kind).toBe('timeout');
+  });
+
+  it('refuses a page from another network than the one the app is set for', async () => {
+    const mainnetPage = { ...sampleWalletEvents(ADDRESS), network: 'mainnet-beta' };
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, mainnetPage));
+
+    const error = await captureError(fetchWalletEvents(ADDRESS, {}, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.kind).toBe('wrong_network');
+  });
+
+  it('accepts mainnet pages only when the app is set for mainnet', async () => {
+    const mainnetPage = { ...sampleWalletEvents(ADDRESS), network: 'mainnet-beta' };
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, mainnetPage));
+
+    const data = await fetchWalletEvents(ADDRESS, {}, {
+      config: { ...LIVE_CONFIG, network: 'mainnet-beta' },
+      fetchImpl,
+    });
+
+    expect(data.network).toBe('mainnet-beta');
+  });
+
+  it('fails with a config error, without calling the API, when the app network is invalid', async () => {
+    const fetchImpl = jest.fn();
+
+    const error = await captureError(
+      fetchWalletEvents(ADDRESS, {}, { config: { ...LIVE_CONFIG, network: null }, fetchImpl }),
+    );
+
+    expect(error.kind).toBe('config');
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

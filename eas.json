@@ -5,6 +5,9 @@
   "build": {
     "preview": {
       "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_CHAINTAX_NETWORK": "devnet"
+      },
       "android": {
         "buildType": "apk"
       }

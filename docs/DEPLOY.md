@@ -27,7 +27,8 @@ deles aparece numa consulta válida.
 
 | Variável | Obrigatória | Padrão | Descrição |
 | --- | --- | --- | --- |
-| `CHAINTAX_SOLANA_RPC_URL` | sim | — | URL HTTPS do RPC (`http://` só é aceito para `localhost`, `127.0.0.0/8` e `[::1]`, porque a URL leva a chave do provedor). Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. |
+| `CHAINTAX_SOLANA_NETWORK` | não | `devnet` | A rede que a API lê: `devnet` ou `mainnet-beta`. A demo roda só na devnet. A mainnet exige também `CHAINTAX_ALLOW_MAINNET=true` e o RPC da mainnet (veja [`api-v1.md`](api-v1.md#networks-devnet-by-default-mainnet-on-purpose)). |
+| `CHAINTAX_SOLANA_DEVNET_RPC_URL` | sim, na devnet | — | URL HTTPS do RPC da devnet (`http://` só é aceito para `localhost`, `127.0.0.0/8` e `[::1]`, porque a URL leva a chave do provedor). Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_DEVNET_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. A API confere o hash do genesis na partida e recusa um RPC de outra rede. |
 | `PORT` | não | `8080` | Porta HTTP do contêiner. Quando definida, **vence** `CHAINTAX_API_ADDR`, inclusive o endereço de loopback. |
 | `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado que o host documenta (`X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` no túnel da Cloudflare). Vazio usa o IP da conexão. |
@@ -44,7 +45,7 @@ Na raiz do repositório:
 ```bash
 docker build -t chaintax-api:local .
 docker run --rm -p 8080:8080 \
-  -e CHAINTAX_SOLANA_RPC_URL \
+  -e CHAINTAX_SOLANA_DEVNET_RPC_URL \
   -e COINGECKO_API_KEY \
   -v chaintax-raw:/var/lib/chaintax/raw \
   chaintax-api:local
@@ -67,7 +68,7 @@ repositório:
 
 ```powershell
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-# edite .env: SOLANA_RPC_URL, COINGECKO_API_KEY e CHAINTAX_API_ADDR
+# edite .env: SOLANA_DEVNET_RPC_URL, COINGECKO_API_KEY e CHAINTAX_API_ADDR
 npm run api
 ```
 
@@ -215,7 +216,8 @@ Crie `%LOCALAPPDATA%\ChainTax\run-api.ps1` (troque o caminho do repositório):
 Set-Location 'C:\caminho\para\ChainTax-main\ChainTax-main'
 $install = Join-Path $env:LOCALAPPDATA 'ChainTax'
 if (-not (Test-Path '.env')) {
-    $env:SOLANA_RPC_URL = 'https://api.mainnet-beta.solana.com'
+    $env:CHAINTAX_SOLANA_NETWORK = 'devnet'
+    $env:SOLANA_DEVNET_RPC_URL = 'https://api.devnet.solana.com'
     $env:CHAINTAX_API_ADDR = ':8080'
 }
 $exe = Join-Path $install 'chaintax-api.exe'
@@ -255,7 +257,7 @@ Start-ScheduledTask -TaskName 'ChainTax Tunnel'
 ```
 
 O script carrega `.env` quando ele existe; sem `.env`, usa o RPC público da
-mainnet, que é lento e limitado e não serve para a demonstração. Para trocar a
+devnet, que é lento e limitado e não serve para a demonstração. Para trocar a
 configuração, edite `.env`, reinicie a tarefa
 (`Stop-ScheduledTask`/`Start-ScheduledTask`) e confira
 `$env:LOCALAPPDATA\ChainTax\api.log`. Para remover: `Unregister-ScheduledTask -TaskName 'ChainTax API'`.

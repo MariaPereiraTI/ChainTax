@@ -30,7 +30,7 @@ function page(
 ): WalletEventsResponse {
   return {
     address: ADDRESS,
-    network: 'mainnet-beta',
+    network: 'devnet',
     transactions: signatures.map(transaction),
     page: {
       ...range,

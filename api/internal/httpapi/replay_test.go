@@ -44,10 +44,11 @@ func candleParams() map[string]string {
 // price, so every claim is no_price.
 func newReplayRig(t *testing.T, priced bool) *replayRig {
 	t.Helper()
-	return newReplayRigOn(t, priced, "")
+	return newReplayRigOn(t, priced, solana.NetworkDevnet)
 }
 
-// newReplayRigOn is newReplayRig on a network; empty is the default, mainnet.
+// newReplayRigOn is newReplayRig on a network. The default rig is devnet; a
+// test of mainnet says so.
 func newReplayRigOn(t *testing.T, priced bool, network string) *replayRig {
 	t.Helper()
 	rig := &replayRig{t: t, dir: t.TempDir()}
@@ -225,7 +226,7 @@ func TestReplayCatchesAnEditedPage(t *testing.T) {
 		{"block time", func(p map[string]any) { firstTx(p)["block_time"] = "2026-12-10T14:00:00Z" }, "block_time"},
 		{"page start", func(p map[string]any) { object(p["page"])["from"] = "2020-01-01T00:00:00Z" }, "page.from"},
 		{"page end", func(p map[string]any) { object(p["page"])["to"] = nil }, "page.to"},
-		{"network", func(p map[string]any) { p["network"] = "devnet" }, "network"},
+		{"network", func(p map[string]any) { p["network"] = "mainnet-beta" }, "network"},
 		{"price point", func(p map[string]any) { eventPrice(p)["point_usd"] = "70" }, "point_usd"},
 		{"price low", func(p map[string]any) { eventPrice(p)["lo_usd"] = "1" }, "lo_usd"},
 		{"price high", func(p map[string]any) { eventPrice(p)["hi_usd"] = "999" }, "hi_usd"},

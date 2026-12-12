@@ -11,6 +11,13 @@
 
 const SLOW_MS = 25_000; // The host cuts a response at 30 seconds.
 const SYSTEM_PROGRAM = '11111111111111111111111111111111';
+// The network the API must be reading. Development, tests and the demo are devnet;
+// a mainnet check is asked for on purpose (CHAINTAX_EXPECT_NETWORK=mainnet-beta).
+const EXPECTED_NETWORK = (process.env.CHAINTAX_EXPECT_NETWORK ?? 'devnet').trim();
+if (EXPECTED_NETWORK !== 'devnet' && EXPECTED_NETWORK !== 'mainnet-beta') {
+  console.error('CHAINTAX_EXPECT_NETWORK must be devnet or mainnet-beta');
+  process.exit(2);
+}
 
 const [baseArg, wallet] = process.argv.slice(2);
 if (!baseArg) {
@@ -97,6 +104,9 @@ async function main() {
     );
   }
 
+  const health = await call('/v1/health');
+  check(`the API reads ${EXPECTED_NETWORK}`, health.json?.network === EXPECTED_NETWORK, `says ${health.json?.network ?? 'nothing'}`);
+
   const head = await call('/v1/health', { method: 'HEAD' });
   check('HEAD /v1/health answers 200 (uptime monitors)', head.response?.status === 200);
 
@@ -149,7 +159,7 @@ async function main() {
   if (page.response?.status !== 200) return;
 
   check('the page echoes the address', body?.address === wallet);
-  check('the network is mainnet-beta', body?.network === 'mainnet-beta');
+  check(`the page is from ${EXPECTED_NETWORK}`, body?.network === EXPECTED_NETWORK);
   check('transactions is a list of at most 3', Array.isArray(body?.transactions) && body.transactions.length <= 3);
   check(
     'next_cursor is a string or null',

@@ -36,7 +36,7 @@ func clearSolanaEnv(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{
 		"CHAINTAX_SOLANA_RPC_URL", "SOLANA_RPC_URL", "CHAINTAX_SOLANA_NETWORK",
-		"CHAINTAX_SOLANA_DEVNET_RPC_URL", "SOLANA_DEVNET_RPC_URL",
+		"CHAINTAX_SOLANA_DEVNET_RPC_URL", "SOLANA_DEVNET_RPC_URL", "CHAINTAX_ALLOW_MAINNET",
 	} {
 		t.Setenv(name, "")
 	}
@@ -46,7 +46,7 @@ func clearSolanaEnv(t *testing.T) {
 
 func TestRunDoesNotSayItIsListeningWhenThePortCannotBeOpened(t *testing.T) {
 	clearSolanaEnv(t)
-	t.Setenv("CHAINTAX_SOLANA_RPC_URL", nodeWithGenesis(t, mainnetGenesis).URL)
+	t.Setenv("CHAINTAX_SOLANA_DEVNET_RPC_URL", nodeWithGenesis(t, devnetGenesis).URL)
 	t.Setenv("PORT", "not-a-port")
 	logs := &bytes.Buffer{}
 
@@ -66,13 +66,15 @@ func TestRunRefusesAnEndpointOnAnotherNetwork(t *testing.T) {
 	cases := map[string]struct {
 		network, urlVariable, genesis string
 	}{
-		"a mainnet endpoint set as devnet": {"devnet", "CHAINTAX_SOLANA_DEVNET_RPC_URL", mainnetGenesis},
-		"a devnet endpoint set as mainnet": {"", "CHAINTAX_SOLANA_RPC_URL", devnetGenesis},
+		"a mainnet endpoint set as devnet":     {"devnet", "CHAINTAX_SOLANA_DEVNET_RPC_URL", mainnetGenesis},
+		"a mainnet endpoint under the default": {"", "CHAINTAX_SOLANA_DEVNET_RPC_URL", mainnetGenesis},
+		"a devnet endpoint set as mainnet":     {"mainnet-beta", "CHAINTAX_SOLANA_RPC_URL", devnetGenesis},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			clearSolanaEnv(t)
 			t.Setenv("CHAINTAX_SOLANA_NETWORK", tc.network)
+			t.Setenv("CHAINTAX_ALLOW_MAINNET", "true")
 			t.Setenv(tc.urlVariable, nodeWithGenesis(t, tc.genesis).URL)
 			t.Setenv("PORT", "0")
 			logs := &bytes.Buffer{}
@@ -95,7 +97,7 @@ func TestRunDoesNotStartWhenTheNetworkCannotBeChecked(t *testing.T) {
 		http.Error(w, "down", http.StatusBadRequest)
 	}))
 	t.Cleanup(down.Close)
-	t.Setenv("CHAINTAX_SOLANA_RPC_URL", down.URL)
+	t.Setenv("CHAINTAX_SOLANA_DEVNET_RPC_URL", down.URL)
 	t.Setenv("PORT", "0")
 	logs := &bytes.Buffer{}
 
@@ -119,5 +121,58 @@ func TestRunOnDevnetSaysThePricesAreMainnetPrices(t *testing.T) {
 	}
 	if !bytes.Contains(logs.Bytes(), []byte("mainnet prices")) {
 		t.Fatalf("the log does not say what a devnet price is: %s", logs.String())
+	}
+}
+
+func TestRunRefusesMainnetWithoutTheSecondConfirmation(t *testing.T) {
+	clearSolanaEnv(t)
+	t.Setenv("CHAINTAX_SOLANA_NETWORK", "mainnet-beta")
+	node := nodeWithGenesis(t, mainnetGenesis)
+	t.Setenv("CHAINTAX_SOLANA_RPC_URL", node.URL)
+	t.Setenv("PORT", "0")
+	logs := &bytes.Buffer{}
+
+	err := run(slog.New(slog.NewJSONHandler(logs, nil)))
+
+	if err == nil || !strings.Contains(err.Error(), "CHAINTAX_ALLOW_MAINNET") {
+		t.Fatalf("error = %v, want mainnet to need CHAINTAX_ALLOW_MAINNET", err)
+	}
+	if bytes.Contains(logs.Bytes(), []byte("listening")) {
+		t.Fatalf("the log claims the server is listening: %s", logs.String())
+	}
+}
+
+func TestRunOnMainnetSaysItReadsRealData(t *testing.T) {
+	clearSolanaEnv(t)
+	t.Setenv("CHAINTAX_SOLANA_NETWORK", "mainnet-beta")
+	t.Setenv("CHAINTAX_ALLOW_MAINNET", "true")
+	t.Setenv("CHAINTAX_SOLANA_RPC_URL", nodeWithGenesis(t, mainnetGenesis).URL)
+	t.Setenv("PORT", "not-a-port")
+	logs := &bytes.Buffer{}
+
+	_ = run(slog.New(slog.NewJSONHandler(logs, nil)))
+
+	if !bytes.Contains(logs.Bytes(), []byte("real data")) {
+		t.Fatalf("a mainnet start must say it reads real data: %s", logs.String())
+	}
+	if bytes.Contains(logs.Bytes(), []byte("mainnet prices")) {
+		t.Fatalf("mainnet prices are its own, not a devnet valuation: %s", logs.String())
+	}
+}
+
+func TestRunNamesTheOtherNetworkVariablesItIgnoredButNeverTheirValues(t *testing.T) {
+	clearSolanaEnv(t)
+	t.Setenv("CHAINTAX_SOLANA_DEVNET_RPC_URL", nodeWithGenesis(t, devnetGenesis).URL)
+	t.Setenv("SOLANA_RPC_URL", "https://main.invalid/?api-key=do-not-log-me")
+	t.Setenv("PORT", "not-a-port")
+	logs := &bytes.Buffer{}
+
+	_ = run(slog.New(slog.NewJSONHandler(logs, nil)))
+
+	if !bytes.Contains(logs.Bytes(), []byte("SOLANA_RPC_URL")) {
+		t.Fatalf("the log does not name the ignored mainnet variable: %s", logs.String())
+	}
+	if bytes.Contains(logs.Bytes(), []byte("do-not-log-me")) {
+		t.Fatalf("the log holds a secret: %s", logs.String())
 	}
 }

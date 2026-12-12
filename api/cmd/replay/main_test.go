@@ -92,9 +92,10 @@ func savedPage(t *testing.T) (pagePath, rawDir string) {
 		Reader: onePage{solana.QueryResult{Address: address, Transactions: []solana.TransactionRecord{{
 			Signature: parsed.Transaction.Signatures[0], Slot: parsed.Slot, BlockTime: &at, RawSHA256: txHash, Transaction: &parsed,
 		}}}},
-		Engine: events.NewEngine(),
-		Prices: candlePricer{candleBody},
-		Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Engine:  events.NewEngine(),
+		Prices:  candlePricer{candleBody},
+		Network: solana.NetworkDevnet,
+		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
 	if err != nil {
 		t.Fatal(err)

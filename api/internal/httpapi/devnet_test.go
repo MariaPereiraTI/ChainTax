@@ -32,7 +32,7 @@ func keylessPricesOn(_ testing.TB, network string) Pricer {
 }
 
 func TestTheNetworkOfAPageIsTheOneTheServerReads(t *testing.T) {
-	cases := map[string]string{"": "mainnet-beta", solana.NetworkMainnet: "mainnet-beta", solana.NetworkDevnet: "devnet"}
+	cases := map[string]string{solana.NetworkMainnet: "mainnet-beta", solana.NetworkDevnet: "devnet"}
 	for configured, want := range cases {
 		reader := &fakeReader{result: paymentQuery(t, testOwner)}
 		handler := newTestServer(t, reader, onNetwork(configured))
@@ -77,7 +77,7 @@ func TestADevnetPriceSaysItIsAMainnetPrice(t *testing.T) {
 
 func TestAMainnetPriceKeepsTheFieldsOfV1(t *testing.T) {
 	reader := &fakeReader{result: paymentQuery(t, testOwner)}
-	handler := newTestServer(t, reader, withPricer(devnetPricer(t)))
+	handler := newTestServer(t, reader, onNetwork(solana.NetworkMainnet), withPricer(devnetPricer(t)))
 
 	body := get(t, handler, "/v1/wallets/"+testOwner+"/events").Body.String()
 
@@ -150,7 +150,7 @@ func TestReplayCatchesAValuationThatWasEdited(t *testing.T) {
 }
 
 func TestReplayCatchesAValuationOnAMainnetPage(t *testing.T) {
-	rig := newReplayRig(t, true)
+	rig := newReplayRigOn(t, true, solana.NetworkMainnet)
 	cases := map[string]func(page map[string]any){
 		"a valuation added": func(p map[string]any) { eventPrice(p)["valuation_network"] = "mainnet-beta" },
 		"relabelled devnet": func(p map[string]any) { p["network"] = "devnet" },
@@ -202,16 +202,40 @@ func TestTheServerAndItsPricesMustReadTheSameNetwork(t *testing.T) {
 		server, prices string
 		ok             bool
 	}{
-		{"", "", true},
-		{"", solana.NetworkMainnet, true},
+		{solana.NetworkMainnet, solana.NetworkMainnet, true},
 		{solana.NetworkDevnet, solana.NetworkDevnet, true},
-		{solana.NetworkDevnet, "", false},
-		{"", solana.NetworkDevnet, false},
+		{solana.NetworkDevnet, solana.NetworkMainnet, false},
+		{solana.NetworkMainnet, solana.NetworkDevnet, false},
 	}
 	for _, tc := range cases {
 		_, err := New(Config{Reader: &fakeReader{}, Engine: events.NewEngine(), Prices: priced(tc.prices), Network: tc.server})
 		if (err == nil) != tc.ok {
 			t.Errorf("server %q, prices %q: error = %v, want ok = %v", tc.server, tc.prices, err, tc.ok)
+		}
+	}
+}
+
+// A server never guesses its network: a page labelled by a default would be
+// wrong with no sign of it.
+func TestTheServerNeverGuessesItsNetwork(t *testing.T) {
+	_, err := New(Config{Reader: &fakeReader{}, Engine: events.NewEngine(), Prices: keylessPrices(t)})
+	if err == nil {
+		t.Fatal("New accepted a server with no network")
+	}
+}
+
+func TestHealthSaysTheNetworkItReads(t *testing.T) {
+	for _, network := range []string{solana.NetworkMainnet, solana.NetworkDevnet} {
+		recorder := get(t, newTestServer(t, &fakeReader{}, onNetwork(network)), "/v1/health")
+		var body struct {
+			Status  string `json:"status"`
+			Network string `json:"network"`
+		}
+		if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Status != "ok" || body.Network != network {
+			t.Fatalf("%s: health = %+v", network, body)
 		}
 	}
 }

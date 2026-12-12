@@ -62,11 +62,14 @@ func newHarness(t *testing.T, handler http.HandlerFunc, customize ...func(*Confi
 		t.Fatal(err)
 	}
 	h.store = store
+	// The harness exercises the lookup of listed tokens, which only mainnet has;
+	// devnet has its own tests in devnet_test.go.
 	config := Config{
-		APIKey: secret.New(testKey),
-		Store:  store,
-		Logger: slog.New(slog.NewTextHandler(h.logs, nil)),
-		Now:    func() time.Time { return queryTime },
+		Network: solana.NetworkMainnet,
+		APIKey:  secret.New(testKey),
+		Store:   store,
+		Logger:  slog.New(slog.NewTextHandler(h.logs, nil)),
+		Now:     func() time.Time { return queryTime },
 	}
 	for _, change := range customize {
 		change(&config)
@@ -558,7 +561,7 @@ func TestPriceStopsWaitingWhenTheCallerGivesUp(t *testing.T) {
 }
 
 func TestNewRequiresAStore(t *testing.T) {
-	if _, err := New(Config{APIKey: secret.New(testKey)}); err == nil {
+	if _, err := New(Config{APIKey: secret.New(testKey), Network: solana.NetworkDevnet}); err == nil {
 		t.Fatal("expected an error without a raw store")
 	}
 }

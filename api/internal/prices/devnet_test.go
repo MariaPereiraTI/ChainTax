@@ -67,12 +67,13 @@ func TestAnUnknownNetworkIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, network := range []string{"testnet", "Devnet"} {
+	// A service never guesses its network: a price for the wrong one looks right.
+	for _, network := range []string{"", "testnet", "Devnet"} {
 		if _, err := New(Config{Store: store, Network: network}); err == nil {
 			t.Fatalf("New accepted network %q", network)
 		}
 	}
-	for _, network := range []string{"", solana.NetworkMainnet, solana.NetworkDevnet} {
+	for _, network := range []string{solana.NetworkMainnet, solana.NetworkDevnet} {
 		if _, err := New(Config{Store: store, Network: network}); err != nil {
 			t.Fatalf("New refused network %q: %v", network, err)
 		}
@@ -93,7 +94,8 @@ func TestKnownCoinFollowsTheNetwork(t *testing.T) {
 		{solana.NetworkDevnet, &wsolMint, "solana", true},
 		{solana.NetworkDevnet, ptr(devnetUSDC), "usd-coin", true},
 		{solana.NetworkDevnet, &usdcMint, "", false},
-		{"", &usdcMint, "usd-coin", true},
+		// An unnamed network has no market: it never gets a mainnet coin.
+		{"", &usdcMint, "", false},
 	}
 	for _, tc := range cases {
 		coin, known := KnownCoin(tc.network, tc.mint)
@@ -111,7 +113,7 @@ func TestValuationSaysWhatTheDevnetPriceIsOf(t *testing.T) {
 		want    Valuation
 	}{
 		{"mainnet is its own price", solana.NetworkMainnet, &usdcMint, Valuation{}},
-		{"default network is mainnet", "", nil, Valuation{}},
+		{"an unnamed network is never presented as a market", "", nil, Valuation{Network: solana.NetworkMainnet}},
 		{"devnet SOL", solana.NetworkDevnet, nil, Valuation{Network: solana.NetworkMainnet}},
 		{"devnet wrapped SOL has the same mint", solana.NetworkDevnet, &wsolMint, Valuation{Network: solana.NetworkMainnet}},
 		{"devnet USDC is valued as mainnet USDC", solana.NetworkDevnet, ptr(devnetUSDC), Valuation{Network: solana.NetworkMainnet, Mint: events.USDCMint}},
