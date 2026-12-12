@@ -1,5 +1,5 @@
 import { sampleWalletEvents } from '@/api/sample-data';
-import type { PriceClaim } from '@/api/types';
+import type { PoolDroppedReason, PoolEvidence, PriceClaim, ReferencePriceClaim } from '@/api/types';
 import { describeReferenceProof, formatDistance, rangeLine, requestLine, verdictLine } from '@/lib/price-proof';
 
 const [swap] = sampleWalletEvents('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v').transactions;
@@ -108,5 +108,114 @@ describe('proof row groups', () => {
     expect(groups['Distance from the transaction']).toBe('technical');
     expect(groups['Request']).toBe('technical');
     expect(groups['Response hash (SHA-256)']).toBe('technical');
+  });
+});
+
+const POOL_A = 'HrXVHg2C2ckdaKtVL9N1Ls8BjTi5v9gkV4XhXErcETCH';
+
+function pool(overrides: Partial<PoolEvidence> = {}): PoolEvidence {
+  return {
+    address: POOL_A,
+    reserve_usd: '42000.5',
+    volume_usd: '1200',
+    point_usd: '0.00033974',
+    lo_usd: '0.000235',
+    hi_usd: '0.00034087',
+    used: true,
+    dropped: null,
+    source: { provider: 'coingecko', endpoint: '/onchain/networks/solana/pools/x/ohlcv/hour', params: { limit: '1' } },
+    queried_at: '2026-12-11T18:05:00Z',
+    raw_hash: 'a'.repeat(64),
+    ...overrides,
+  };
+}
+
+function fromPools(pools: unknown): PriceClaim {
+  return { ...reference, basis: 'pools', pools } as unknown as ReferencePriceClaim;
+}
+
+describe('a price from liquidity pools', () => {
+  const claim = fromPools([
+    pool(),
+    pool({ address: 'B'.repeat(44), used: true }),
+    pool({ address: 'C'.repeat(44), used: false, dropped: 'far_from_median', point_usd: '0.0031' }),
+  ]);
+
+  it('says in the first sentence that it rests on pools and not on an aggregated candle', () => {
+    const sentence = verdictLine(claim);
+
+    expect(sentence).toContain('2 of 3 liquidity pools');
+    expect(sentence).toContain('weaker');
+    expect(sentence).not.toContain('CoinGecko candle');
+  });
+
+  it('puts the basis and the count of pools among the evidence', () => {
+    const rows = describeReferenceProof(claim);
+
+    expect(row(rows, 'Based on')).toMatch(/liquidity pools/);
+    expect(row(rows, 'Pools counted')).toBe('2 of 3 consulted');
+    expect(rows.find((item) => item.label === 'Based on')?.group).toBe('evidence');
+  });
+
+  it('lists every pool consulted and says why a pool did not count', () => {
+    const rows = describeReferenceProof(claim);
+    const pools = rows.filter((item) => item.label.startsWith('Pool '));
+
+    expect(pools).toHaveLength(3);
+    expect(pools.every((item) => item.group === 'technical')).toBe(true);
+    expect(pools[0].value).toMatch(/^Counted/);
+    expect(pools[2].value).toMatch(/^Not counted: .*too far/i);
+  });
+
+  it('names the pool list as the request instead of a candle', () => {
+    const rows = describeReferenceProof(claim);
+
+    expect(rows.some((item) => item.label === 'Request (pool list)')).toBe(true);
+    expect(rows.some((item) => item.label === 'Request')).toBe(false);
+    expect(row(rows, 'Source')).toBe('CoinGecko onchain, liquidity pools, hourly candles');
+  });
+
+  it.each([
+    ['no_candle', /no trades/],
+    ['low_volume', /too little volume/],
+    ['far_from_median', /too far/],
+    ['not_enough_pools', /fewer than two/],
+  ])('explains the dropped reason %s in plain words', (dropped, text) => {
+    const rows = describeReferenceProof(fromPools([pool({ used: false, dropped: dropped as PoolDroppedReason })]));
+
+    expect(rows.find((item) => item.label.startsWith('Pool '))?.value).toMatch(text);
+  });
+
+  it('shows an unknown dropped reason as unavailable instead of printing it raw', () => {
+    const rows = describeReferenceProof(fromPools([pool({ used: false, dropped: 'something_new' as PoolDroppedReason })]));
+
+    expect(rows.find((item) => item.label.startsWith('Pool '))?.value).toBe('Not counted: unavailable');
+  });
+
+  it('keeps explaining the price when the pool list is missing or malformed', () => {
+    for (const pools of [undefined, null, 'x', [null, 7, {}]]) {
+      const broken = fromPools(pools);
+
+      expect(verdictLine(broken)).toContain('liquidity pools');
+      expect(row(describeReferenceProof(broken), 'Based on')).toMatch(/liquidity pools/);
+    }
+  });
+
+  it('is still a pool price when basis is pools but the candle is missing', () => {
+    const broken = { ...claim, candle: null } as unknown as PriceClaim;
+
+    expect(verdictLine(broken)).toContain('liquidity pools');
+  });
+
+  it('leaves an aggregated claim exactly as before', () => {
+    expect(verdictLine(reference)).toMatch(/CoinGecko candle/);
+    expect(describeReferenceProof(reference).some((item) => item.label === 'Based on')).toBe(false);
+    expect(row(describeReferenceProof(reference), 'Source')).toBe('CoinGecko, hourly candle');
+  });
+
+  it('does not treat any other basis as pools', () => {
+    const other = { ...reference, basis: 'something' } as unknown as PriceClaim;
+
+    expect(verdictLine(other)).toMatch(/CoinGecko candle/);
   });
 });

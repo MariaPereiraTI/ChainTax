@@ -569,3 +569,71 @@ func eventDeltas(t *testing.T, result Transaction) map[string]*big.Int {
 	}
 	return deltas
 }
+
+// A wallet that is only named in a transaction (not signing, not paying the
+// fee, no balance changing) moved nothing, so the transaction is not part of
+// its history. Read on mainnet, a popular address was named read-only by a
+// stream of bot transactions and every one came back as an empty "unclassified"
+// row.
+func TestAWalletOnlyNamedAsReadOnlyIsNotInItsHistory(t *testing.T) {
+	for _, name := range []string{"mentioned_read_only_synthetic.json", "failed_mentioned_read_only_synthetic.json"} {
+		t.Run(name, func(t *testing.T) {
+			result, included := deriveFixture(t, name)
+			if included {
+				t.Fatalf("a transaction that only names the wallet was included: %+v", result)
+			}
+		})
+	}
+}
+
+// Signing is taking part, even when nothing moves: the wallet authorised it.
+func TestACoSignerWithoutFlowsStaysInItsHistory(t *testing.T) {
+	result, included := deriveFixture(t, "cosigner_without_flow_synthetic.json")
+	if !included || result.Fee != nil {
+		t.Fatalf("included = %v, fee = %+v", included, result.Fee)
+	}
+}
+
+// Partial data never hides a transaction: it stays and says it is unclassified.
+func TestMissingBalancesNeverHideAMentionedWallet(t *testing.T) {
+	tx := loadTransaction(t, "mentioned_read_only_synthetic.json")
+	tx.Meta.PostBalances = tx.Meta.PostBalances[:1]
+	result, included, err := NewEngine().Derive(solana.TransactionRecord{Signature: "SIG", Transaction: tx}, ownerAddress(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !included || result.Kind != KindUnclassified {
+		t.Fatalf("included = %v, kind = %q", included, result.Kind)
+	}
+}
+
+// The rule above must never hide a wallet that was paid: receiving SOL or a
+// token without signing is history, and a token balance with no known owner
+// stays visible as unclassified.
+func TestAWalletThatOnlyReceivesStaysInItsHistory(t *testing.T) {
+	cases := []struct {
+		name, fixture, kind string
+		events              int
+	}{
+		{"SOL without signing", "sol_receipt_not_signing_synthetic.json", KindReceipt, 1},
+		{"a token with the wallet read-only in the keys", "token_receipt_owner_read_only_synthetic.json", KindReceipt, 1},
+		{"a token balance of unknown owner", "unknown_token_owner_mentioned_synthetic.json", KindUnclassified, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			result, included := deriveFixture(t, tc.fixture)
+			if !included || result.Kind != tc.kind || len(result.Events) != tc.events {
+				t.Fatalf("included = %v, kind = %q, events = %q", included, result.Kind, eventSummary(result.Events))
+			}
+		})
+	}
+}
+
+// The wallet's own token account taking part, even with no net change, is
+// still the wallet taking part.
+func TestAWalletTokenAccountTouchedWithoutChangeStaysInItsHistory(t *testing.T) {
+	result, included := deriveFixture(t, "token_account_touched_without_change_synthetic.json")
+	if !included {
+		t.Fatalf("the wallet's token account was in the transaction, but it was left out: %+v", result)
+	}
+}

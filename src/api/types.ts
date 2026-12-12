@@ -62,6 +62,26 @@ export interface Candle {
   close_time: IsoUtcTime;
 }
 
+/** Why a liquidity pool did not count toward a price (docs/api-v1.md, "Prices from pools"). */
+export type PoolDroppedReason = 'no_candle' | 'low_volume' | 'far_from_median' | 'not_enough_pools';
+
+/** One liquidity pool the API consulted. Only present on a claim with `basis: "pools"`. */
+export interface PoolEvidence {
+  address: string;
+  /** The reserve when the pool list was read, not at the trade hour. */
+  reserve_usd: DecimalString | null;
+  volume_usd: DecimalString | null;
+  point_usd: DecimalString | null;
+  lo_usd: DecimalString | null;
+  hi_usd: DecimalString | null;
+  used: boolean;
+  /** Null when the pool counted. */
+  dropped: PoolDroppedReason | null;
+  source: PriceSource;
+  queried_at: IsoUtcTime;
+  raw_hash: string;
+}
+
 export interface ReferencePriceClaim {
   proof_level: 'reference';
   point_usd: DecimalString;
@@ -75,6 +95,10 @@ export interface ReferencePriceClaim {
   granularity: '1h';
   queried_at: IsoUtcTime;
   raw_hash: string;
+  /** Present only when the price comes from liquidity pools instead of an aggregated candle. */
+  basis?: 'pools';
+  /** Every pool consulted; present with `basis`. */
+  pools?: PoolEvidence[];
 }
 
 export interface NoPriceClaim {

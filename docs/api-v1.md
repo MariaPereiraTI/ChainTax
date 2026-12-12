@@ -122,6 +122,8 @@ Values above are illustrative.
 
 ### Transaction
 
+A page lists a transaction only when the wallet took part in it: it signed, paid the fee, or had a SOL or token balance change (its token accounts included). A transaction that only *names* the wallet, for example as a read-only account, moves nothing for it and is left out, including when it failed. Incomplete balance data never hides a transaction: it stays, as `unclassified`.
+
 | Field | Type | Description |
 |---|---|---|
 | `signature` | string | Transaction signature. Unique key of the transaction. |
@@ -254,6 +256,34 @@ An address with no history returns `200` with an empty `transactions` list, `his
 
 **Determinism.** Two calls for the same page, with every candle already closed, return identical bodies except for `queried_at`.
 
+## `POST /v1/answers`
+
+Seals the user's answer to a question as a ledger record (#017). The ledger lives on the device (decision #002): the API returns the record and keeps nothing. The app stores it and sends the `record_hash` as the next `prev_hash`.
+
+Request body, at most 4 KiB, unknown fields refused:
+
+```json
+{ "prev_hash": "<record_hash of the device's last record, or 64 zeros>", "event_id": "<signature>:0", "value": "market_value" }
+```
+
+| `value` | Meaning |
+|---|---|
+| `market_value` | The owner paid for the asset or earned it: its cost is the market price when it arrived. |
+| `no_cost` | An airdrop or a gift: it cost nothing. |
+| `dont_know` | Recorded, and the question stays open with both hypotheses. |
+
+Response `200`: the sealed record, in the envelope of [`ledger.md`](ledger.md), with `type: "answer"`, `id: "ans:" + the first 16 digits of prev_hash`, `created_at` from the server clock and `payload: {question_id, event_id, value}`. The question id is `q:` + the event id. A later answer to the same event replaces the earlier one; nothing is edited. Errors: `400 invalid_answer` (value, event id or prev_hash), `400 invalid_request` (body).
+
+## `POST /v1/ledger/verify`
+
+Checks a chain the device sends, without storing it. Body: `{ "records": [ ... ] }`, at most 1 MiB and 4096 records.
+
+```json
+{ "verified": false, "count": 2, "head": "", "failure": { "index": 1, "id": "ans:...", "reason": "hash_mismatch" } }
+```
+
+`head` is the last `record_hash` (64 zeros for an empty chain) when `verified` is true, and empty otherwise. `reason` is `hash_mismatch` (a record was edited), `broken_chain` (removed, inserted or reordered), `duplicate_id` (replayed) or `invalid_record`. A chain that does not verify is still a `200`; only a malformed body is `400 invalid_request`.
+
 ## Errors
 
 Every error returns this body, with a stable `code` the app can switch on. `message` is for developers and is never shown to the user as-is.
@@ -267,6 +297,8 @@ Every error returns this body, with a stable `code` the app can switch on. `mess
 | 400 | `invalid_address` | The address is not base58 or does not decode to 32 bytes. |
 | 400 | `invalid_cursor` | The cursor is malformed or does not belong to this address. |
 | 400 | `invalid_limit` | `limit` is not an integer from 1 to 20. |
+| 400 | `invalid_answer` | `POST /v1/answers`: the value, event id or prev_hash is not valid. |
+| 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. |
 | 429 | `rate_limited` | Too many requests from this client. The `Retry-After` header gives the seconds to wait. |
 | 502 | `upstream_unavailable` | The Solana RPC failed or timed out after retries. Retry later. |
 | 500 | `internal` | Unexpected failure. The response never includes stack traces, keys or the RPC URL. |
@@ -279,4 +311,4 @@ Only if the delivery includes the web version (#041): the API allows the web ver
 
 ## Out of v1
 
-Planned for later versions, not part of this contract: result ranges, questions and answers, "why this number" chain, accountant package, long-tail token prices from on-chain pools, and the Circuit Breaker `proven` level.
+Planned for later versions, not part of this contract: result ranges, the question queue for a wallet (the engine exists in `api/internal/questions`; it needs the cost engine over the full history), "why this number" chain, accountant package, long-tail token prices from on-chain pools, and the Circuit Breaker `proven` level.

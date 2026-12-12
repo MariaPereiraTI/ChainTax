@@ -62,8 +62,8 @@ function ReferenceBody({ claim }: { claim: ReferencePriceClaim }) {
       <View className="mt-3 border-t border-rule">
         {rows
           .filter((row) => row.group === 'evidence')
-          .map((row) => (
-            <FactRow key={row.label} row={row} />
+          .map((row, index) => (
+            <FactRow key={`${row.label}-${index}`} row={row} />
           ))}
       </View>
 
@@ -79,7 +79,7 @@ function ReferenceBody({ claim }: { claim: ReferencePriceClaim }) {
       {showTechnical
         ? rows
             .filter((row) => row.group === 'technical')
-            .map((row) => <StackedRow key={row.label} row={row} />)
+            .map((row, index) => <StackedRow key={`${row.label}-${index}`} row={row} />)
         : null}
     </>
   );

@@ -13,7 +13,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
-> **Today** the app shows a placeholder screen and the API answers `GET /v1/health` and `GET /v1/wallets/{address}/events`. What follows is the target, not what works yet.
+> **Today** (Dec 11) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. The Go API reads the wallet over RPC, derives events from balance changes and prices them with CoinGecko. The result range, the question queue, ownership proofs and the accountant package are the target, not what works yet: each is marked **(planned)** below.
 
 Paste a public Solana address. ChainTax:
 
@@ -29,17 +29,12 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 
 ## Screenshots
 
-`TODO: 2–4 screenshots or GIFs`
-
-| | |
-|---|---|
-| `TODO` Timeline and USD values with proof badges | `TODO` Result range and the question queue |
-| `TODO` "Why this number?" chain down to the raw API response | `TODO` Proven operation linked to its Solana Memo |
+`TODO: 2–4 screenshots of the demo wallet, added at submission (Dec 14)`. They will show only what runs today: the monthly timeline with proof badges, the unreadable-transactions notice and the "Why this number?" sheet. The result range, the question queue and the Memo-anchored operation are **(planned)** and will not appear in screenshots.
 
 ## Demo
 
-- Live app: `TODO`
-- 3-minute video: `TODO`
+- Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
+- 3-minute video: `TODO: link, added at submission`
 
 The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet.
 
@@ -120,6 +115,17 @@ chaintax answer <id> <value>        # record an answer as sealed evidence
 chaintax report                     # report with ranges, coverage and open questions
 ```
 
+### Install on Android
+
+The app is delivered as an Android APK built from this repository with [EAS Build](https://docs.expo.dev/build/introduction/). The configuration is in `app.json` and `eas.json`; the APK itself is built with an Expo account:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
+```
+
+`EXPO_PUBLIC_CHAINTAX_API_URL` is embedded in the APK at build time and is public, so it must point to the published API and never carry a secret. Until the API is published, run the app with Expo Go as described above.
+
 ### 4. Check the numbers yourself (planned)
 
 ```bash
@@ -136,9 +142,9 @@ npm run check    # lint, typecheck and tests (app and API)
 
 ---
 
-## How the CoinGecko API is used (planned)
+## How the CoinGecko API is used
 
-> Not built yet: no call to CoinGecko exists in the code.
+> **Status.** Built: hourly candles (`/coins/{id}/ohlc/range`), the on-chain token lookup, and pool selection with pool candles. Not built: the second opinion from `/simple/token_price/solana` and any use of wallet endpoints **(planned)**.
 
 Without CoinGecko there are no numbers. Every USD value in the app comes from one of these calls, and the endpoint, parameters, query time and SHA-256 of the raw response body are stored next to the value.
 
@@ -148,7 +154,7 @@ Without CoinGecko there are no numbers. Every USD value in the app comes from on
 | Long-tail tokens with no coin listing | Onchain token price (network `solana`) | USD price straight from on-chain data, no currency conversion step |
 | Pool selection and candles | Onchain pools, OHLCV, trades | Pick a trustworthy pool by a fixed rule (see [Pool selection](#pool-selection)). Candle high/low becomes the price range. |
 | Second opinion on large trades | `/simple/token_price/solana` | Shown next to the on-chain price when they diverge beyond a configurable threshold |
-| Wallet trades / PnL | Wallet endpoints | `TODO: evaluated as a reconciliation source against RPC data, never as the only source` |
+| Wallet trades / PnL | Wallet endpoints | Not used. Possible reconciliation source against RPC data, never the only source **(planned)** |
 
 What we measured so far:
 
@@ -163,9 +169,9 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
 
 **Key safety.** The key lives only in the API and in your local `.env`. It is never committed and never sent to the app. Prices are cached by `(asset, hour)`, which saves quota and identifies no one.
 
-## How Solana is used (planned)
+## How Solana is used
 
-> Not built yet: nothing reads the chain today.
+> **Status.** Built: wallet history over RPC and events derived from balance changes. Not built: proof of ownership by signature and the Memo anchors of Circuit Breaker operations **(planned)**.
 
 - **Wallet history.** ChainTax reads transactions for the address over RPC (`getSignaturesForAddress`, `getTransaction`). Address Lookup Tables are resolved so every account in a transaction is known.
 - **Events from balance changes.** Events are derived from what changed in the owner's balances (`preBalances`/`postBalances` and `preTokenBalances`/`postTokenBalances`), not from decoding each program. This covers protocols it has never seen:
@@ -185,7 +191,9 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
 
 ---
 
-## How to read a report (planned)
+## How to read a report
+
+> **Status.** The **Reference** and **No price** levels and the per-value range are in the app today. The **Proven** level, the result range and the question queue are **(planned)**.
 
 ### Proof levels
 
@@ -206,6 +214,8 @@ Each answer is stored as a sealed record and becomes part of the evidence. "I do
 ### "Why this number?"
 
 Every value opens its chain: result → lot → operation → price → raw CoinGecko response → hash.
+
+Today, tapping a USD value opens a sheet with the price per unit, the candle it came from, the distance to the transaction, the request that was made and the SHA-256 of the raw response. The API returns only that hash, not the response itself, so the last link of the chain, the raw response, is **(planned)**.
 
 ---
 
@@ -387,7 +397,7 @@ Fail-closed errors: `404` with `no_price` and the reason when no source is accep
 
 ## Using it together with Circuit Breaker
 
-[Circuit Breaker](`TODO: link`) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
+[Circuit Breaker](https://github.com/Santozz-x/circuit-breaker) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
 
 | Capability | Side | State |
 |---|---|---|
@@ -482,7 +492,7 @@ One rule runs through both projects: **external data can only add caution, never
 
 ## Testing
 
-> Today there is one smoke test for the app and a few for the API, run by `npm run check` and by CI. The levels below are the plan.
+> Today `npm run check` runs lint, the type check, the app tests (Jest) and the API tests (`go vet`, `gofmt` and `go test`), and CI runs the same command. The app tests cover the money formatting, the timeline, the price proof sheet and the API client; the API tests cover decimals, intervals, prices, events and the ledger. The levels below are the plan; property, two-engine, replay, adversarial and mutation tests are **(planned)**.
 
 | Level | What it covers |
 |---|---|
@@ -519,7 +529,7 @@ All test data is labelled synthetic or real, and synthetic data is never present
 - Prices are hourly references, not exact-second prices. Results are shown as ranges for this reason.
 - Public RPC nodes may not keep old history. The report states its real coverage.
 - Complex DeFi, NFTs, staking and lending are out of scope. They appear as "unclassified" and are excluded from totals.
-- Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. `TODO: supported exchanges`
+- Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. No exchange is supported yet.
 - Not measured yet: the share of unclassified events on real wallets, the typical width of the range, and CoinGecko calls per wallet.
 - **Not tax, legal or financial advice.** ChainTax reports facts and ranges in USD. Any tax figure must come from a rule pack signed by a qualified professional.
 
@@ -539,4 +549,4 @@ All code in this repository was written from Dec 1, 2026 onward for the Long Tai
 
 ## License
 
-MIT, see [`LICENSE`](LICENSE). The starter template's icons are covered by [`NOTICE`](NOTICE).
+MIT, see [`LICENSE`](LICENSE). Third-party notices are in [`NOTICE`](NOTICE).
