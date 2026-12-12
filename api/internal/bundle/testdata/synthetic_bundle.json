@@ -1,0 +1,49 @@
+{
+  "format": "scb-evidence/1",
+  "gateway_pubkey": "24grQSdAJF1S5NgXR3N5bHRhYxPqDwJ7rLXvN44vHgXE",
+  "decision": {
+    "schema_version": "chaintax/1",
+    "type": "decision",
+    "id": "dec_0001",
+    "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "created_at": "2026-12-10T18:00:00Z",
+    "payload": {
+      "asset": "SOL",
+      "coin": "solana",
+      "price_usd": "142.37",
+      "quote_raw_sha256": "f253de264cf78f4982bca23c1d4283eacea317752a3940bcc47861a3c71efce0"
+    },
+    "record_hash": "03c005e41b924b5feb44a3c2adff70b1959c9ece9d68c3cf9b720c32766c2564"
+  },
+  "anchor": {
+    "schema_version": "chaintax/1",
+    "type": "anchor",
+    "id": "anc_0001",
+    "prev_hash": "03c005e41b924b5feb44a3c2adff70b1959c9ece9d68c3cf9b720c32766c2564",
+    "created_at": "2026-12-10T18:00:00Z",
+    "payload": {
+      "memo": "scb1:03c005e41b924b5feb44a3c2adff70b1959c9ece9d68c3cf9b720c32766c2564:dec_0001",
+      "network": "devnet",
+      "tx_signature": "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUV"
+    },
+    "record_hash": "942b387457da5210f0df32a5e9a9dc903ef00c217ad8ce366d79825f438f7386"
+  },
+  "execution": {
+    "schema_version": "chaintax/1",
+    "type": "execution",
+    "id": "exe_0001",
+    "prev_hash": "942b387457da5210f0df32a5e9a9dc903ef00c217ad8ce366d79825f438f7386",
+    "created_at": "2026-12-10T18:00:00Z",
+    "payload": {
+      "decision_id": "dec_0001",
+      "tx_signature": "5VERv8NMvzbJMEkV8xnrLkEaWRtSz9CosKDYjCJjBRnbJLgp8uirBgmQpjKhoR4tjF3ZpRzrFmBV6UjKdiSZkQUW"
+    },
+    "record_hash": "89b4948c8e6531cf363f947f3b991463c15d193c3c2e078e7f180875ea7ee46f"
+  },
+  "quote_raw": "eyJzb2xhbmEiOnsidXNkIjoxNDIuMzd9fQ==",
+  "signatures": {
+    "anc_0001": "PHcIxlDIKs0Ii6dHPt0uv2OfFfi2VUrvRew2/PrwtaV5m1ovgoDIlXK2GnYvtPyZKW1XSk/MSTFSVFfMoWKAAA==",
+    "dec_0001": "9tHxJavDKCZPrPWkHtYSZKqYqzEIQpID3ifQdAosoqrewOHEMDiZVhQYIyGnROlTdW6I4qQYfN7tZr/F5jm0Cw==",
+    "exe_0001": "eJXiOfphE/qNT4xgIlPdTLF055QHJCbwFOhJhUc2+VqO5/RFSQE08DiLcuDtWwK0kkFgVxA/vQlf8A5bClyYBA=="
+  }
+}
