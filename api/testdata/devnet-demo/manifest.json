@@ -2,14 +2,15 @@
   "schema": "chaintax-devnet-fixtures/1",
   "network": "devnet",
   "wallet": "3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe",
-  "captured_at": "2026-12-12T13:19:17Z",
+  "captured_at": "2026-12-12T14:07:17Z",
   "source": "GET /v1/wallets/{address}/events on the local ChainTax API, read from Solana devnet",
   "replay": "cd api \u0026\u0026 go run ./cmd/replay -raw testdata/devnet-demo/raw testdata/devnet-demo/pages/*.json",
   "scenarios": {
     "priced": [
       "3ZNyifVLmP7xJasbRjbZXmseENWPp3Xdk5uQS5NeXjv1WsfgZR1ojmGAMcqwnUQk9xeifS61eKxJ6cDrjN9ZPYcN",
       "3gXuVZG8jt1tjZyykEVYmm49j6jwdZFQ3cgVW2YGnLmgLwnyheXTt4hVzQw1ycWhrik5XhMU4h8juk54M5Bt1GRD",
-      "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN"
+      "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN",
+      "5RANzouWfFi88aPfr2dGcsj2T5PKfbtvXEgTNoWhwEwJNFMWHQhKpPuUsoR1pzgnZEihvzGSmFKRUsYQD7QC6kMT"
     ],
     "swap": [
       "47QhoSbBm8LnWMfCFw3QPaMGmcreCdzRiyxmduVbNUMxjeXrqicqjFqDKfM3n2RcFp1SFLiVPzTt7R3JbrLRHmHN"
@@ -24,10 +25,14 @@
   "pages": [
     {
       "file": "pages/page-001.json",
-      "sha256": "a65c438f3878ababa82efddbf40b5d5a0b583e4470c4f3cbfd058f9544395524"
+      "sha256": "71af58419388057d3baebed25e9789d2b276bee5f098ef2fd3d05f5f3a313c8c"
     }
   ],
   "raw": [
+    {
+      "file": "raw/01e6ca38805c024b5fe70a66222b8fbfe39562fdb630ee33d19ddf1d056835d7.json",
+      "sha256": "01e6ca38805c024b5fe70a66222b8fbfe39562fdb630ee33d19ddf1d056835d7"
+    },
     {
       "file": "raw/376644199cfcdba7780771bb75a1bb5ccde5c193e265e7f6000708b5da784069.json",
       "sha256": "376644199cfcdba7780771bb75a1bb5ccde5c193e265e7f6000708b5da784069"
