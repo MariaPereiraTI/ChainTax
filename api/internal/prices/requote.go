@@ -60,12 +60,13 @@ func coinOfEndpoint(endpoint string) (string, bool) {
 }
 
 // KnownCoin is the coin that prices an asset without asking the source which
-// coin it is: native SOL, wrapped SOL, USDC and USDT. A nil mint is native SOL.
-func KnownCoin(mint *string) (string, bool) {
+// coin it is. On mainnet: native SOL, wrapped SOL, USDC and USDT. On devnet:
+// native SOL, wrapped SOL and the USDC of devnet. A nil mint is native SOL.
+func KnownCoin(network string, mint *string) (string, bool) {
 	if mint == nil {
 		return nativeCoinID, true
 	}
-	id, ok := knownCoins[*mint]
+	id, ok := coinsOf(network)[*mint]
 	return id, ok
 }
 

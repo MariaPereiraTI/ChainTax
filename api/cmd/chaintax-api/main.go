@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log"
 	"log/slog"
 	"net"
@@ -26,6 +27,8 @@ const (
 	defaultPort        = "8080"
 	defaultRawStoreDir = "data/raw"
 	shutdownTimeout    = 10 * time.Second
+	// networkCheckTimeout bounds the genesis check at startup.
+	networkCheckTimeout = 15 * time.Second
 )
 
 func main() {
@@ -53,6 +56,17 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	// Measure the network instead of trusting the variable that names it: a
+	// mainnet endpoint set as devnet would label real data as devnet.
+	checkCtx, cancelCheck := context.WithTimeout(context.Background(), networkCheckTimeout)
+	err = client.CheckNetwork(checkCtx, solanaConfig.Network)
+	cancelCheck()
+	if err != nil {
+		return fmt.Errorf("the RPC endpoint is not %s: %w", solanaConfig.Network, err)
+	}
+	if solanaConfig.Network != solana.NetworkMainnet {
+		logger.Warn("reading "+solanaConfig.Network+": nothing here is traded, so prices are the mainnet prices of the same asset", "network", solanaConfig.Network)
+	}
 	store, err := solana.NewFileStore(envOrDefault("CHAINTAX_RAW_STORE_DIR", defaultRawStoreDir))
 	if err != nil {
 		return err
@@ -71,6 +85,7 @@ func run(logger *slog.Logger) error {
 		Store:      store,
 		Logger:     logger,
 		PoolPrices: poolPricesFromEnv(logger),
+		Network:    solanaConfig.Network,
 	})
 	if err != nil {
 		return err
@@ -81,6 +96,7 @@ func run(logger *slog.Logger) error {
 		Reader:             reader,
 		Engine:             engine,
 		Prices:             priceService,
+		Network:            solanaConfig.Network,
 		Logger:             logger,
 		RateLimitPerMinute: rateLimitFromEnv(logger),
 		TrustedProxyHeader: strings.TrimSpace(os.Getenv("CHAINTAX_TRUSTED_PROXY_HEADER")),

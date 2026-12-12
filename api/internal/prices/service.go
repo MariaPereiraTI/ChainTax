@@ -2,10 +2,12 @@ package prices
 
 import (
 	"chaintax/api/internal/secret"
+	"chaintax/api/internal/solana"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -49,6 +51,10 @@ type Config struct {
 	// liquid pools that agree. It is off by default: the v1 contract has so far
 	// priced only what CoinGecko lists.
 	PoolPrices bool
+	// Network is the network the wallets are on: mainnet-beta, or devnet,
+	// whose few known assets are priced as their mainnet equivalents and
+	// whose other tokens are not priced at all. Empty means mainnet-beta.
+	Network string
 	// Now is injectable for tests; it defaults to time.Now.
 	Now func() time.Time
 }
@@ -63,6 +69,7 @@ type Service struct {
 	candles *shared[candleKey, candle]
 	coins   *shared[string, string]
 
+	network     string
 	poolPrices  bool
 	pools       *shared[string, poolList]
 	poolCandles *shared[poolKey, poolCandle]
@@ -81,6 +88,14 @@ func New(cfg Config) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
+	network := cfg.Network
+	switch network {
+	case "":
+		network = solana.NetworkMainnet
+	case solana.NetworkMainnet, solana.NetworkDevnet:
+	default:
+		return nil, fmt.Errorf("prices: unknown network %q", network)
+	}
 	slots := make(chan struct{}, maxConcurrentRequests)
 	return &Service{
 		client:  newClient(cfg.APIKey),
@@ -90,11 +105,15 @@ func New(cfg Config) (*Service, error) {
 		candles: newShared[candleKey, candle](slots),
 		coins:   newShared[string, string](slots),
 
+		network:     network,
 		poolPrices:  cfg.PoolPrices,
 		pools:       newShared[string, poolList](slots),
 		poolCandles: newShared[poolKey, poolCandle](slots),
 	}, nil
 }
+
+// Network is the network the service prices for.
+func (s *Service) Network() string { return s.network }
 
 // Price claims the USD price of one asset at the given time. A nil mint is
 // native SOL. It never fails: a missing price comes with its reason.
@@ -103,7 +122,7 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 		return noPrice(ReasonMissingBlockTime)
 	}
 	coin, reason := s.coinID(ctx, mint)
-	if reason == ReasonUnsupportedAsset && s.poolPrices && mint != nil && mintPattern.MatchString(*mint) {
+	if reason == ReasonUnsupportedAsset && s.poolPrices && s.network != solana.NetworkDevnet && mint != nil && mintPattern.MatchString(*mint) {
 		return s.priceFromPools(ctx, *mint, *at)
 	}
 	if reason != "" {

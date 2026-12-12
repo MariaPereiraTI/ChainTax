@@ -350,3 +350,63 @@ func TestBackoffGrowsAndIsCapped(t *testing.T) {
 		t.Fatalf("backoff(10) = %v, want %v", got, want)
 	}
 }
+
+func genesisServer(t *testing.T, hash string) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if request := decodeRequest(t, r); request.Method != "getGenesisHash" {
+			t.Errorf("method = %q", request.Method)
+		}
+		writeEnvelope(t, w, hash)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestCheckNetworkAcceptsTheNetworkItReads(t *testing.T) {
+	cases := map[string]string{
+		NetworkMainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+		NetworkDevnet:  "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+	}
+	for network, genesis := range cases {
+		client := newTestClient(t, genesisServer(t, genesis).URL)
+		if err := client.CheckNetwork(context.Background(), network); err != nil {
+			t.Fatalf("%s: %v", network, err)
+		}
+	}
+}
+
+func TestCheckNetworkRefusesAnotherNetwork(t *testing.T) {
+	mainnet := "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
+	devnet := "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG"
+	cases := []struct {
+		name, claimed, genesis string
+	}{
+		{"mainnet url set as devnet", NetworkDevnet, mainnet},
+		{"devnet url set as mainnet", NetworkMainnet, devnet},
+		{"another cluster", NetworkDevnet, "4uhcVJyU9pJkvQyS88uRDiswHXSCkY3zQawwpjk2NsNY"},
+		{"empty answer", NetworkMainnet, ""},
+		{"unknown network", "testnet", devnet},
+		{"unknown network and an empty answer", "testnet", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client := newTestClient(t, genesisServer(t, tc.genesis).URL)
+			err := client.CheckNetwork(context.Background(), tc.claimed)
+			if !errors.Is(err, ErrWrongNetwork) {
+				t.Fatalf("error = %v, want ErrWrongNetwork", err)
+			}
+		})
+	}
+}
+
+func TestCheckNetworkReportsAnUnreachableNode(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "down", http.StatusBadRequest)
+	}))
+	defer server.Close()
+	err := newTestClient(t, server.URL).CheckNetwork(context.Background(), NetworkMainnet)
+	if err == nil || errors.Is(err, ErrWrongNetwork) {
+		t.Fatalf("error = %v, want a failure that is not a wrong network", err)
+	}
+}
