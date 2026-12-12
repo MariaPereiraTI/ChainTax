@@ -15,6 +15,26 @@ import (
 
 const fixture = "../../internal/bundle/testdata/synthetic_bundle.json"
 
+// fixtureGateway is the key the synthetic bundle says it was signed with, read
+// from the file so the test and the fixture cannot drift apart.
+func fixtureGateway(t *testing.T) string {
+	t.Helper()
+	content, err := os.ReadFile(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed struct {
+		GatewayPubkey string `json:"gateway_pubkey"`
+	}
+	if err := json.Unmarshal(content, &parsed); err != nil || parsed.GatewayPubkey == "" {
+		t.Fatalf("fixture has no gateway_pubkey: %v", err)
+	}
+	return parsed.GatewayPubkey
+}
+
+// otherKey is a valid Solana public key that is not the fixture's gateway.
+const otherKey = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+
 func noFetcher() (bundle.Fetcher, error) { return nil, errors.New("no rpc in tests") }
 
 func runVerify(t *testing.T, args ...string) (int, bundle.Result, string) {
@@ -44,7 +64,7 @@ func writeEdited(t *testing.T, edit func(string) string) string {
 }
 
 func TestVerifiedBundle(t *testing.T) {
-	code, result, _ := runVerify(t, fixture)
+	code, result, _ := runVerify(t, "-gateway", fixtureGateway(t), fixture)
 	if code != exitVerified || result.Status != bundle.StatusVerified || result.TransferSignature == "" {
 		t.Fatalf("exit = %d, result = %+v", code, result)
 	}
@@ -52,7 +72,7 @@ func TestVerifiedBundle(t *testing.T) {
 
 func TestTamperedBundleExitsOne(t *testing.T) {
 	path := writeEdited(t, func(s string) string { return strings.Replace(s, `"price_usd": "142.37"`, `"price_usd": "150"`, 1) })
-	code, result, _ := runVerify(t, path)
+	code, result, _ := runVerify(t, "-gateway", fixtureGateway(t), path)
 	if code != exitDoesNotVerify || result.Reason != bundle.ReasonHashMismatch || result.DecisionID == "" {
 		t.Fatalf("exit = %d, result = %+v", code, result)
 	}
@@ -72,5 +92,35 @@ func TestUnverifiableBundleExitsTwo(t *testing.T) {
 				t.Fatalf("exit = %d, want %d", code, exitUnverifiable)
 			}
 		})
+	}
+}
+
+func TestTheTrustedKeyCanComeFromTheEnvironment(t *testing.T) {
+	t.Setenv("CHAINTAX_GATEWAY_PUBKEY", fixtureGateway(t))
+	if code, result, _ := runVerify(t, fixture); code != exitVerified || result.Status != bundle.StatusVerified {
+		t.Fatalf("exit = %d, result = %+v", code, result)
+	}
+}
+
+func TestTheFlagWinsOverTheEnvironment(t *testing.T) {
+	t.Setenv("CHAINTAX_GATEWAY_PUBKEY", fixtureGateway(t))
+	code, result, _ := runVerify(t, "-gateway", otherKey, fixture)
+	if code != exitDoesNotVerify || result.Reason != bundle.ReasonUntrustedSigner {
+		t.Fatalf("exit = %d, result = %+v", code, result)
+	}
+}
+
+func TestABundleFromAnotherKeyExitsOne(t *testing.T) {
+	code, result, _ := runVerify(t, "-gateway", otherKey, fixture)
+	if code != exitDoesNotVerify || result.Reason != bundle.ReasonUntrustedSigner {
+		t.Fatalf("exit = %d, result = %+v", code, result)
+	}
+}
+
+func TestWithoutATrustedKeyNothingIsVerified(t *testing.T) {
+	t.Setenv("CHAINTAX_GATEWAY_PUBKEY", "")
+	code, result, _ := runVerify(t, fixture)
+	if code != exitUnverifiable || result.Status == bundle.StatusVerified || result.Reason != bundle.ReasonNoTrustedGateway {
+		t.Fatalf("exit = %d, result = %+v", code, result)
 	}
 }

@@ -1,6 +1,10 @@
 // Command verify-bundle checks a Circuit Breaker evidence bundle on its own
 // (technical document §10.1, RF-18) and prints the result as JSON.
 //
+// A bundle names its own gateway key, so who signed it is checked against the
+// key you trust, given with -gateway or CHAINTAX_GATEWAY_PUBKEY. Without it
+// nothing verifies.
+//
 // Exit codes match cbctl verify: 0 verified, 1 does not verify, 2 could not
 // be verified. With -online it also fetches the anchor transaction from the
 // RPC in CHAINTAX_ANCHOR_RPC_URL (anchors live on devnet). The URL is never
@@ -30,6 +34,9 @@ const (
 
 	// envAnchorRPCURL is the RPC that holds the Memo anchors.
 	envAnchorRPCURL = "CHAINTAX_ANCHOR_RPC_URL"
+	// envGatewayPubkey is the public key of the gateway whose bundles are
+	// trusted. The flag -gateway wins over it.
+	envGatewayPubkey = "CHAINTAX_GATEWAY_PUBKEY"
 	// envRawStoreDir is where fetched anchor transactions are kept by hash.
 	envRawStoreDir     = "CHAINTAX_RAW_STORE_DIR"
 	defaultRawStoreDir = "data/raw"
@@ -49,8 +56,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, fetcher f
 	flags := flag.NewFlagSet("verify-bundle", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	online := flags.Bool("online", false, "also look the anchor up on chain")
+	gateway := flags.String("gateway", os.Getenv(envGatewayPubkey), "public key of the trusted gateway ("+envGatewayPubkey+")")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: verify-bundle [-online] <bundle file>")
+		fmt.Fprintln(stderr, "usage: verify-bundle [-online] [-gateway <public key>] <bundle file>")
 		return exitUnverifiable
 	}
 
@@ -72,9 +80,9 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, fetcher f
 			fmt.Fprintln(stderr, "verify-bundle:", err)
 			return exitUnverifiable
 		}
-		result = bundle.VerifyOnline(ctx, parsed, source)
+		result = bundle.VerifyOnline(ctx, parsed, source, *gateway)
 	} else {
-		result = bundle.Verify(parsed)
+		result = bundle.Verify(parsed, *gateway)
 	}
 
 	encoder := json.NewEncoder(stdout)

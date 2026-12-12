@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -85,7 +86,7 @@ func validBundle(t *testing.T) Bundle {
 }
 
 func TestValidBundleVerifies(t *testing.T) {
-	result := Verify(validBundle(t))
+	result := Verify(validBundle(t), gatewayAddress(t))
 	if result.Status != StatusVerified || result.Reason != "" || result.Online {
 		t.Fatalf("result = %+v", result)
 	}
@@ -125,7 +126,7 @@ func TestTamperedBundleDoesNotVerify(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			b := validBundle(t)
 			tc.tamper(&b)
-			result := Verify(b)
+			result := Verify(b, gatewayAddress(t))
 			if result.Status != StatusDoesNotVerify || result.Reason != tc.reason {
 				t.Fatalf("result = %+v, want reason %s", result, tc.reason)
 			}
@@ -157,7 +158,7 @@ func TestPriceMustMatchTheRawQuote(t *testing.T) {
 		Asset: "SOL", Coin: "solana", PriceUSD: "142.37", QuoteRawSHA256: hex.EncodeToString(sum[:]),
 	})
 	b = resealAnchor(t, b, AnchorPrefix+":"+b.Decision.RecordHash+":dec_0001")
-	if result := Verify(b); result.Reason != ReasonPriceMismatch {
+	if result := Verify(b, gatewayAddress(t)); result.Reason != ReasonPriceMismatch {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -165,7 +166,7 @@ func TestPriceMustMatchTheRawQuote(t *testing.T) {
 func TestBundleWithoutExecutionMatchesNothing(t *testing.T) {
 	b := validBundle(t)
 	b.Execution = nil
-	result := Verify(b)
+	result := Verify(b, gatewayAddress(t))
 	if result.Status != StatusVerified || result.TransferSignature != "" {
 		t.Fatalf("result = %+v", result)
 	}
@@ -175,7 +176,7 @@ func TestBundleWithoutExecutionMatchesNothing(t *testing.T) {
 }
 
 func TestProofLevel(t *testing.T) {
-	verified := Verify(validBundle(t))
+	verified := Verify(validBundle(t), gatewayAddress(t))
 	if level := ProofLevel(verified, map[string]bool{transferSignature: true}); level != ProofProven {
 		t.Fatalf("matching transfer: %s", level)
 	}
@@ -184,7 +185,7 @@ func TestProofLevel(t *testing.T) {
 	}
 	b := validBundle(t)
 	b.QuoteRaw = base64.StdEncoding.EncodeToString([]byte(`{}`))
-	if level := ProofLevel(Verify(b), map[string]bool{transferSignature: true}); level != ProofReference {
+	if level := ProofLevel(Verify(b, gatewayAddress(t)), map[string]bool{transferSignature: true}); level != ProofReference {
 		t.Fatalf("tampered bundle: %s", level)
 	}
 }
@@ -192,7 +193,7 @@ func TestProofLevel(t *testing.T) {
 func TestUnknownFormatIsUnverifiable(t *testing.T) {
 	b := validBundle(t)
 	b.Format = "scb-evidence/2"
-	if result := Verify(b); result.Status != StatusUnverifiable || result.Reason != ReasonUnsupportedFormat {
+	if result := Verify(b, gatewayAddress(t)); result.Status != StatusUnverifiable || result.Reason != ReasonUnsupportedFormat {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -266,7 +267,7 @@ func TestVerifyOnline(t *testing.T) {
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			result := VerifyOnline(context.Background(), b, tc.fetcher)
+			result := VerifyOnline(context.Background(), b, tc.fetcher, gatewayAddress(t))
 			if result.Status != tc.status || result.Reason != tc.reason || result.Online != (tc.status == StatusVerified) {
 				t.Fatalf("result = %+v", result)
 			}
@@ -295,5 +296,79 @@ func TestSyntheticFixtureIsCurrent(t *testing.T) {
 	}
 	if !bytes.Equal(bytes.ReplaceAll(stored, []byte("\r\n"), []byte("\n")), encoded) {
 		t.Fatal("testdata/synthetic_bundle.json is stale: rerun with CHAINTAX_UPDATE_FIXTURES=1")
+	}
+}
+
+// resignedBy rebuilds the signatures of a bundle with another key, the way
+// someone who never had the gateway's key would forge one.
+func resignedBy(t *testing.T, b Bundle) (Bundle, string) {
+	t.Helper()
+	_, forger, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var address solana.Address
+	copy(address[:], forger.Public().(ed25519.PublicKey))
+	b.GatewayPubkey = address.String()
+	signatures := map[string]string{}
+	for _, record := range []ledger.Record{b.Decision, b.Anchor, *b.Execution} {
+		signatures[record.ID] = base64.StdEncoding.EncodeToString(ed25519.Sign(forger, []byte(record.RecordHash)))
+	}
+	b.Signatures = signatures
+	return b, address.String()
+}
+
+// Consistent with itself is not authentic: a bundle signed by any key other
+// than the gateway's the caller trusts must not verify.
+func TestABundleSignedByAnotherKeyDoesNotVerify(t *testing.T) {
+	forged, forgerKey := resignedBy(t, validBundle(t))
+
+	result := Verify(forged, gatewayAddress(t))
+	if result.Status != StatusDoesNotVerify || result.Reason != ReasonUntrustedSigner {
+		t.Fatalf("result = %+v", result)
+	}
+	// The forger can vouch for their own bundle only if the caller trusts them.
+	if result := Verify(forged, forgerKey); result.Status != StatusVerified {
+		t.Fatalf("a caller that trusts the forger's key gets what it asked for: %+v", result)
+	}
+}
+
+func TestABundleCannotVerifyWithoutATrustedKey(t *testing.T) {
+	for name, trusted := range map[string]string{"none": "", "blanks": "  ", "not an address": "not base58 0OIl"} {
+		t.Run(name, func(t *testing.T) {
+			result := Verify(validBundle(t), trusted)
+			if result.Status != StatusUnverifiable || result.Reason != ReasonNoTrustedGateway {
+				t.Fatalf("result = %+v", result)
+			}
+			if level := ProofLevel(result, map[string]bool{transferSignature: true}); level != ProofReference {
+				t.Fatalf("a bundle that could not be verified reached %q", level)
+			}
+		})
+	}
+}
+
+// Another failed check is still reported when no key was given: a bundle that
+// is broken is broken, whoever signed it.
+func TestAnEditedBundleIsReportedEvenWithoutATrustedKey(t *testing.T) {
+	b := validBundle(t)
+	b.Decision.RecordHash = "0000000000000000000000000000000000000000000000000000000000000000"
+	if result := Verify(b, ""); result.Status != StatusDoesNotVerify || result.Reason != ReasonHashMismatch {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestOnlineVerificationNeedsTheTrustedKeyToo(t *testing.T) {
+	b := validBundle(t)
+	var anchor AnchorPayload
+	if err := json.Unmarshal(b.Anchor.Payload, &anchor); err != nil {
+		t.Fatal(err)
+	}
+	forged, forgerKey := resignedBy(t, b)
+	// The forger really did anchor a memo on chain, signed with their own key.
+	fetcher := fakeFetcher{record: anchorTransaction(t, forged, forgerKey, anchor.Memo, false)}
+
+	result := VerifyOnline(context.Background(), forged, fetcher, gatewayAddress(t))
+	if result.Status != StatusDoesNotVerify || result.Reason != ReasonUntrustedSigner || result.Online {
+		t.Fatalf("result = %+v", result)
 	}
 }

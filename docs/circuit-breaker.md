@@ -17,7 +17,9 @@ verificadores discordarem sobre o mesmo pacote, isso é um achado de segurança
 | Memo da âncora igual a `scb1:<record_hash da decisão>:<id da decisão>` | `anchor_mismatch` | Não confere |
 | SHA-256 da resposta bruta da CoinGecko igual ao que a decisão registrou | `raw_mismatch` | Não confere |
 | Preço da decisão igual ao preço dentro da resposta bruta | `price_mismatch` | Não confere |
+| O pacote diz ter sido assinado pelo gateway **em que você confia** (chave dada de fora, não a que o pacote traz) | `untrusted_signer` | Não confere |
 | Assinatura ed25519 do gateway em cada registro | `bad_signature` | Não confere |
+| Uma chave de gateway confiável foi informada | `no_trusted_gateway` | Não foi possível verificar (saída 2) |
 | Com `-online`: âncora numa transação com sucesso, assinada pelo gateway, com esse Memo | `anchor_not_on_chain` (`anchor_unreachable` se o RPC falhar) | Não confere (ou saída 2) |
 
 **Nível de prova:** o preço da transferência só vira `proven` quando o pacote
@@ -26,18 +28,25 @@ histórico da carteira. Todo o resto fica `reference`, e o pacote aparece com o
 motivo: nunca some. Um pacote sem registro de execução não casa com nada
 (§11.4).
 
+**A chave do gateway vem de fora do pacote.** O pacote traz o próprio
+`gateway_pubkey`, então confiar nele deixaria qualquer um assinar um pacote
+consistente com uma chave sua e vê-lo passar. Por isso o verificador exige a
+chave em que você confia (`-gateway` ou `CHAINTAX_GATEWAY_PUBKEY`): um pacote
+assinado por outra chave não confere (`untrusted_signer`, saída 1), e sem chave
+nada é verificado (`no_trusted_gateway`, saída 2).
+
 **Limite da verificação offline:** um registro e uma âncora forjados juntos por
-quem tem a chave do gateway passam offline. Só a checagem `-online`, que busca
-a transação do Memo na rede, pega esse caso. O resultado diz se a verificação
-foi online.
+quem tem a **chave privada** do gateway passam offline. Só a checagem `-online`,
+que busca a transação do Memo na rede e exige que o gateway confiável a tenha
+assinado, estreita esse caso. O resultado diz se a verificação foi online.
 
 ## Uso
 
 Dentro de `api/`:
 
 ```bash
-go run ./cmd/verify-bundle <pacote.json>
-CHAINTAX_ANCHOR_RPC_URL=<RPC da devnet> go run ./cmd/verify-bundle -online <pacote.json>
+go run ./cmd/verify-bundle -gateway <chave pública do gateway> <pacote.json>
+CHAINTAX_ANCHOR_RPC_URL=<RPC da devnet> go run ./cmd/verify-bundle -online -gateway <chave pública> <pacote.json>
 ```
 
 Imprime o resultado em JSON e sai com 0 (confere), 1 (não confere) ou 2 (não

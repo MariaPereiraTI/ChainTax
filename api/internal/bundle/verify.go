@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"chaintax/api/internal/decimal"
 	"chaintax/api/internal/ledger"
@@ -36,6 +37,12 @@ const (
 	ReasonRawMismatch       = "raw_mismatch"
 	ReasonPriceMismatch     = "price_mismatch"
 	ReasonBadSignature      = "bad_signature"
+	// ReasonUntrustedSigner means the bundle was signed by a key other than the
+	// gateway key the caller trusts.
+	ReasonUntrustedSigner = "untrusted_signer"
+	// ReasonNoTrustedGateway means no valid gateway key was given, so who
+	// signed the bundle cannot be checked.
+	ReasonNoTrustedGateway  = "no_trusted_gateway"
 	ReasonAnchorNotOnChain  = "anchor_not_on_chain"
 	ReasonAnchorUnreachable = "anchor_unreachable"
 )
@@ -87,8 +94,14 @@ func Parse(raw []byte) (Bundle, error) {
 }
 
 // Verify checks a bundle offline: record hashes, their chain, the anchor
-// memo, the raw quote and its price, and the gateway's signatures.
-func Verify(b Bundle) Result {
+// memo, the raw quote and its price, and the signatures of the gateway.
+//
+// trustedGateway is the public key of the gateway the caller trusts, taken from
+// outside the bundle. A bundle carries its own gateway_pubkey, so without this
+// anyone could sign a consistent bundle with a key of their own and have it
+// verify. A bundle signed by another key does not verify; with no valid trusted
+// key, nothing verifies: the result is unverifiable.
+func Verify(b Bundle, trustedGateway string) Result {
 	result := Result{DecisionID: b.Decision.ID}
 	if b.Format != FormatVersion {
 		return fail(result, StatusUnverifiable, ReasonUnsupportedFormat)
@@ -118,22 +131,28 @@ func Verify(b Bundle) Result {
 		func() string { return checkChain(records) },
 		func() string { return checkAnchor(b.Decision, anchor) },
 		func() string { return checkQuote(b.QuoteRaw, decision) },
-		func() string { return checkSignatures(b.GatewayPubkey, b.Signatures, records) },
 	} {
 		if reason := check(); reason != "" {
 			return fail(result, StatusDoesNotVerify, reason)
 		}
+	}
+	trusted, err := solana.ParseAddress(strings.TrimSpace(trustedGateway))
+	if err != nil {
+		return fail(result, StatusUnverifiable, ReasonNoTrustedGateway)
+	}
+	if reason := checkSignatures(trusted, b.GatewayPubkey, b.Signatures, records); reason != "" {
+		return fail(result, StatusDoesNotVerify, reason)
 	}
 	result.Status = StatusVerified
 	return result
 }
 
 // VerifyOnline verifies offline and then looks the anchor up on chain: the
-// memo must be in a successful transaction the gateway signed. It closes the
-// known gap of offline checks, a record and anchor forged together by
-// whoever holds the gateway key.
-func VerifyOnline(ctx context.Context, b Bundle, fetcher Fetcher) Result {
-	result := Verify(b)
+// memo must be in a successful transaction the trusted gateway signed. It
+// narrows the offline gap, a record and anchor forged together by whoever holds
+// the gateway key, to what the chain shows.
+func VerifyOnline(ctx context.Context, b Bundle, fetcher Fetcher, trustedGateway string) Result {
+	result := Verify(b, trustedGateway)
 	if result.Status != StatusVerified {
 		return result
 	}
@@ -148,7 +167,7 @@ func VerifyOnline(ctx context.Context, b Bundle, fetcher Fetcher) Result {
 	if err != nil {
 		return fail(result, StatusUnverifiable, ReasonAnchorUnreachable)
 	}
-	if !anchoredBy(record, anchor.Memo, b.GatewayPubkey) {
+	if !anchoredBy(record, anchor.Memo, strings.TrimSpace(trustedGateway)) {
 		return fail(result, StatusDoesNotVerify, ReasonAnchorNotOnChain)
 	}
 	result.Online = true
@@ -228,10 +247,15 @@ func checkQuote(quoteRaw string, decision DecisionPayload) string {
 	return ""
 }
 
-func checkSignatures(gatewayPubkey string, signatures map[string]string, records []ledger.Record) string {
-	key, err := solana.ParseAddress(gatewayPubkey)
+// checkSignatures requires the bundle to name the trusted gateway and every
+// record to carry that gateway's signature over its hash.
+func checkSignatures(key solana.Address, claimed string, signatures map[string]string, records []ledger.Record) string {
+	named, err := solana.ParseAddress(claimed)
 	if err != nil {
 		return ReasonBadSignature
+	}
+	if named != key {
+		return ReasonUntrustedSigner
 	}
 	for _, record := range records {
 		signature, err := base64.StdEncoding.DecodeString(signatures[record.ID])
