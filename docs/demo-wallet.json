@@ -1,6 +1,6 @@
 {
   "name": "ChainTax demo wallet",
-  "network": "mainnet-beta",
+  "network": "devnet",
   "address": "3jpeiA5Lws9cmnUeTh9DnuHomBk8KGdAtqL1sdQ6oBb3",
-  "note": "Public address only. Read-only: ChainTax never needs the private key. Reserved for the demo and still without mainnet history: it only holds test SOL on devnet, which the API reads only in devnet mode (CHAINTAX_SOLANA_NETWORK=devnet). Task #044 is done when it has real SOL and USDC swaps and one off-list token on mainnet."
+  "note": "Public address only. Read-only: ChainTax never needs the private key. The demo runs on devnet (CHAINTAX_SOLANA_NETWORK=devnet). Task #044 is done when the wallet has real SOL and USDC swaps and one off-list token on devnet."
 }

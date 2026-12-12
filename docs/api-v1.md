@@ -10,7 +10,7 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 |---|---|
 | Base URL | Configured in the app as `EXPO_PUBLIC_CHAINTAX_API_URL` (for example `https://api.example.com`). Every path starts with `/v1`. |
 | Format | JSON, UTF-8, `Content-Type: application/json`. |
-| Network | Solana **mainnet-beta**, or **devnet** when the API runs with `CHAINTAX_SOLANA_NETWORK=devnet` (see [Devnet mode](#devnet-mode)). Every page says which in `network`. |
+| Network | Solana **devnet** in the demo (`CHAINTAX_SOLANA_NETWORK=devnet`, see [Devnet mode](#devnet-mode)); the API can also read **mainnet-beta**. Every page says which in `network`. |
 | Times | RFC 3339 in UTC with a `Z` suffix and second precision, for example `2026-11-03T14:22:05Z`. The app converts to local time for display. |
 | Decimals | Every amount, price and USD value is a **string** matching `^-?[0-9]+(\.[0-9]+)?$`: no exponent, no thousands separator, never a JSON number. The API never uses floating point for these values. |
 | Unknown fields | The app ignores fields it does not know. New optional fields can be added to v1; removing or changing a field requires `/v2`. |
@@ -225,7 +225,7 @@ with no events.
 
 ## Devnet mode
 
-Mainnet costs money to try, so the API can read **devnet** instead. It is chosen at start-up and never per request:
+The demo runs on **devnet** (test money). The network is chosen at start-up and never per request:
 
 ```dotenv
 CHAINTAX_SOLANA_NETWORK=devnet

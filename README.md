@@ -36,7 +36,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 - Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
 - 3-minute video: `TODO: link, added at submission`
 
-The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet. The API can also read **devnet** (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#devnet-mode)), where every page says `devnet` and prices are the mainnet prices of the same asset.
+The demo runs on **Solana devnet**: the wallet history is read from devnet (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#devnet-mode)) and every page says `devnet`. Nothing is traded on devnet, so a price is the market price of the same asset, and each price says so (`valuation_network`).
 
 ---
 
@@ -67,7 +67,8 @@ COINGECKO_API_KEY=
 
 # Solana RPC used to read wallet history (read-only).
 # May contain a credential: it is never printed or written to the ledger.
-SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
+CHAINTAX_SOLANA_NETWORK=devnet
+SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
 
 # Address the API listens on. ":8080" accepts connections from the whole network,
 # which a phone needs during development. Use "127.0.0.1:8080" when it does not.

@@ -77,7 +77,7 @@ function WalletTimeline({ address }: { address: string }) {
           </>
         }
         ListEmptyComponent={
-          <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
+          <InfoMessage title="No transactions" text="This address has no transactions on Solana devnet." />
         }
         ListFooterComponent={
           <>

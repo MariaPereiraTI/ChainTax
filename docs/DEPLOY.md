@@ -215,7 +215,8 @@ Crie `%LOCALAPPDATA%\ChainTax\run-api.ps1` (troque o caminho do repositório):
 Set-Location 'C:\caminho\para\ChainTax-main\ChainTax-main'
 $install = Join-Path $env:LOCALAPPDATA 'ChainTax'
 if (-not (Test-Path '.env')) {
-    $env:SOLANA_RPC_URL = 'https://api.mainnet-beta.solana.com'
+    $env:CHAINTAX_SOLANA_NETWORK = 'devnet'
+    $env:SOLANA_DEVNET_RPC_URL = 'https://api.devnet.solana.com'
     $env:CHAINTAX_API_ADDR = ':8080'
 }
 $exe = Join-Path $install 'chaintax-api.exe'
@@ -255,7 +256,7 @@ Start-ScheduledTask -TaskName 'ChainTax Tunnel'
 ```
 
 O script carrega `.env` quando ele existe; sem `.env`, usa o RPC público da
-mainnet, que é lento e limitado e não serve para a demonstração. Para trocar a
+devnet, que é lento e limitado e não serve para a demonstração. Para trocar a
 configuração, edite `.env`, reinicie a tarefa
 (`Stop-ScheduledTask`/`Start-ScheduledTask`) e confira
 `$env:LOCALAPPDATA\ChainTax\api.log`. Para remover: `Unregister-ScheduledTask -TaskName 'ChainTax API'`.

@@ -96,10 +96,10 @@
 
 ### [ ] #044 — [QA] Carteira da demo 🟡
 `priority: critical` · `dia: 11/12` · **0,25 dia** · **endereço registrado em 11/12; faltam as transações**
-- [x] Escolher a carteira da mainnet e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
-- [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e o RPC direto mostra 0 assinaturas e saldo 0 na mainnet e na devnet. **A carteira ainda não tem histórico**
-- [ ] **Financiar a carteira e fazer as transações da demo** (trocas entre SOL e USDC e pelo menos um token fora da lista). Só quem tem a chave faz isso; nada disso foi feito ainda
-- **Critério de aceite:** o endereço está registrado no repositório e todos testam com ele
+- [x] Escolher a carteira da demo e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
+- [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e a leitura direta da devnet mostra a carteira só com SOL de teste e sem trocas. **A carteira ainda não tem histórico de demo**
+- [ ] **Fazer as transações da demo na devnet** (SOL de teste, trocas entre SOL e USDC da Circle e pelo menos um token fora da lista). Só quem tem a chave faz isso; nada disso foi feito ainda
+- **Critério de aceite:** o endereço está registrado no repositório, tem as transações acima na devnet e todos testam com ele. A demo roda só na devnet (decisão de 12/12/2026)
 
 ### [ ] #011 — [BACKEND] Leitura da Solana por RPC 🟡
 `priority: critical` · `dia: 11/12` · dep: #010 · **0,5 dia restante**

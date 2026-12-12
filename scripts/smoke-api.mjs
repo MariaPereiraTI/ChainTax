@@ -149,7 +149,7 @@ async function main() {
   if (page.response?.status !== 200) return;
 
   check('the page echoes the address', body?.address === wallet);
-  check('the network is mainnet-beta', body?.network === 'mainnet-beta');
+  check('the network is devnet', body?.network === 'devnet');
   check('transactions is a list of at most 3', Array.isArray(body?.transactions) && body.transactions.length <= 3);
   check(
     'next_cursor is a string or null',
