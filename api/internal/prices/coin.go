@@ -9,6 +9,7 @@ import (
 	"regexp"
 
 	"chaintax/api/internal/events"
+	"chaintax/api/internal/solana"
 )
 
 const (
@@ -19,12 +20,30 @@ const (
 	tokenLookupPath = "/onchain/networks/solana/tokens/"
 )
 
-// knownCoins are the mints that need no lookup. Wrapped SOL is SOL in a token
-// account.
+// knownCoins are the mainnet mints that need no lookup. Wrapped SOL is SOL in a
+// token account.
 var knownCoins = map[string]string{
 	events.WrappedSOLMint: nativeCoinID,
 	events.USDCMint:       "usd-coin",
 	events.USDTMint:       "tether",
+}
+
+// devnetCoins are the mints of devnet that stand for a coin CoinGecko lists on
+// mainnet. Devnet has no market: its prices are the mainnet prices of the same
+// asset, and a claim says so (Valuation). Every other mint of devnet is
+// unsupported, and is never asked about.
+var devnetCoins = map[string]string{
+	events.WrappedSOLMint: nativeCoinID,
+	events.DevnetUSDCMint: "usd-coin",
+}
+
+// coinsOf is the table of mints that need no lookup on a network. An empty
+// network is mainnet.
+func coinsOf(network string) map[string]string {
+	if network == solana.NetworkDevnet {
+		return devnetCoins
+	}
+	return knownCoins
 }
 
 var (
@@ -41,8 +60,11 @@ func (s *Service) coinID(ctx context.Context, mint *string) (string, Reason) {
 	if mint == nil {
 		return nativeCoinID, ""
 	}
-	if id, ok := knownCoins[*mint]; ok {
+	if id, ok := coinsOf(s.network)[*mint]; ok {
 		return id, ""
+	}
+	if s.network == solana.NetworkDevnet {
+		return "", ReasonUnsupportedAsset
 	}
 	if !mintPattern.MatchString(*mint) {
 		return "", ReasonUnsupportedAsset

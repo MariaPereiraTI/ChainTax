@@ -10,7 +10,7 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 |---|---|
 | Base URL | Configured in the app as `EXPO_PUBLIC_CHAINTAX_API_URL` (for example `https://api.example.com`). Every path starts with `/v1`. |
 | Format | JSON, UTF-8, `Content-Type: application/json`. |
-| Network | Solana **mainnet-beta** only. There is no devnet mode. |
+| Network | Solana **mainnet-beta**, or **devnet** when the API runs with `CHAINTAX_SOLANA_NETWORK=devnet` (see [Devnet mode](#devnet-mode)). Every page says which in `network`. |
 | Times | RFC 3339 in UTC with a `Z` suffix and second precision, for example `2026-11-03T14:22:05Z`. The app converts to local time for display. |
 | Decimals | Every amount, price and USD value is a **string** matching `^-?[0-9]+(\.[0-9]+)?$`: no exponent, no thousands separator, never a JSON number. The API never uses floating point for these values. |
 | Unknown fields | The app ignores fields it does not know. New optional fields can be added to v1; removing or changing a field requires `/v2`. |
@@ -208,6 +208,8 @@ with no events.
 | `raw_hash` | string or `null` | SHA-256 (lowercase hex) of the raw CoinGecko response body. |
 | `basis` | `"pools"`, only when present | Present **only** when the price comes from liquidity pools (see below). Absent on every other claim, so a claim without it is exactly the v1 claim. |
 | `pools` | array, only when present | Present with `basis`. Every pool the price looked at; see **Prices from pools**. |
+| `valuation_network` | `"mainnet-beta"`, only when present | Present **only** on a price of a `devnet` page: devnet has no market, so the price is the one observed on that network for the same asset. Absent on every mainnet claim. |
+| `valuation_mint` | string, only when present | Present with `valuation_network` when the price is of another mint than the asset's: the USDC of devnet is valued as the USDC of mainnet. Absent for SOL, whose wrapped form has the same mint on both. |
 
 **`no_price` reasons.** The app shows a readable text for each code.
 
@@ -220,6 +222,21 @@ with no events.
 | `source_unavailable` | CoinGecko failed, its quota ran out, the API has no key, or the page's 8 second pricing budget ended. | Yes, retry later |
 
 **Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
+
+## Devnet mode
+
+Mainnet costs money to try, so the API can read **devnet** instead. It is chosen at start-up and never per request:
+
+```dotenv
+CHAINTAX_SOLANA_NETWORK=devnet
+SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
+```
+
+- **The endpoint is checked.** At start-up the API asks the node for its genesis hash and refuses to start if it is not the one of the network it was told to read, or if the node cannot be asked. A mainnet URL set as devnet, or the other way round, never serves a page with the wrong label.
+- **Devnet never reads the mainnet variables** (`SOLANA_RPC_URL`), so a mainnet key left in the environment is not used for it.
+- **Prices are mainnet prices.** Nothing is traded on devnet, so the API prices only the assets that stand for a mainnet one: native SOL, wrapped SOL, and the USDC Circle's faucet mints on devnet (`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, valued as mainnet USDC). Each such claim carries `valuation_network` (and `valuation_mint` for the USDC). Any other token of devnet is `no_price` with `unsupported_asset`, and CoinGecko is never asked about it. Prices from pools are off on devnet.
+- **A devnet page is not a tax record.** The amounts are test money. The point of devnet mode is to exercise the whole product, including the questions a token without a price raises, without spending anything.
+- `replay` reads the network from the page and rebuilds its prices accordingly.
 
 **Prices from pools (optional, off by default).** When the API runs with `CHAINTAX_POOL_PRICES=1`, a token CoinGecko does not list can be priced from its liquidity pools, instead of being `unsupported_asset`. The rules are fixed and never use one pool on its word:
 

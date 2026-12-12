@@ -44,6 +44,12 @@ func candleParams() map[string]string {
 // price, so every claim is no_price.
 func newReplayRig(t *testing.T, priced bool) *replayRig {
 	t.Helper()
+	return newReplayRigOn(t, priced, "")
+}
+
+// newReplayRigOn is newReplayRig on a network; empty is the default, mainnet.
+func newReplayRigOn(t *testing.T, priced bool, network string) *replayRig {
+	t.Helper()
 	rig := &replayRig{t: t, dir: t.TempDir()}
 	store, err := solana.NewFileStore(rig.dir)
 	if err != nil {
@@ -93,7 +99,7 @@ func newReplayRig(t *testing.T, priced bool) *replayRig {
 		}
 		return prices.Claim{Quote: quote}
 	})
-	handler := newTestServer(t, reader, withPricer(pricer))
+	handler := newTestServer(t, reader, withPricer(pricer), func(c *Config) { c.Network = network })
 	response := get(t, handler, "/v1/wallets/"+testOwner+"/events")
 	if response.Code != 200 {
 		t.Fatalf("status = %d: %s", response.Code, response.Body.String())

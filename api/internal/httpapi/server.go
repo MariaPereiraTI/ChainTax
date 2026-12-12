@@ -27,8 +27,8 @@ const (
 	// at most 20 transactions because the public RPC rate-limits calls.
 	defaultPageLimit = solana.MaxTransactionsPerQuery
 	maxPageLimit     = solana.MaxTransactionsPerQuery
-	// networkMainnet is the only network the API reads.
-	networkMainnet = "mainnet-beta"
+	// networkMainnet is the default network.
+	networkMainnet = solana.NetworkMainnet
 	// maxCursorLength bounds the encoded cursor: every source of a wallet
 	// with MaxTokenAccountsPerQuery token accounts and a full boundary fit.
 	maxCursorLength = 12 << 10
@@ -59,6 +59,10 @@ type Config struct {
 	// TrustedProxyHeader names the forwarded header the deployment host
 	// documents. It is ignored when empty.
 	TrustedProxyHeader string
+	// Network is the network the reader reads: mainnet-beta (the default when
+	// empty) or devnet. It labels every page and the price claims on it; the
+	// reader and the prices must have been built for the same network.
+	Network string
 	// Now is injectable for tests; it defaults to time.Now.
 	Now func() time.Time
 }
@@ -72,6 +76,7 @@ type Server struct {
 	logger         *slog.Logger
 	limiter        *rateLimiter
 	proxyHeader    string
+	network        string
 	now            func() time.Time
 }
 
@@ -98,6 +103,16 @@ func New(cfg Config) (*Server, error) {
 	if now == nil {
 		now = time.Now
 	}
+	network, err := normalizeNetwork(cfg.Network)
+	if err != nil {
+		return nil, err
+	}
+	// A pricer that says which network it prices for must be the server's: a
+	// devnet page priced as mainnet (or the other way round) would be wrong
+	// with no sign of it.
+	if priced, ok := cfg.Prices.(interface{ Network() string }); ok && priced.Network() != network {
+		return nil, fmt.Errorf("httpapi: the prices are for %s but the server reads %s", priced.Network(), network)
+	}
 	limit := cfg.RateLimitPerMinute
 	if limit < 0 {
 		limit = 0
@@ -110,8 +125,21 @@ func New(cfg Config) (*Server, error) {
 		logger:         logger,
 		limiter:        newRateLimiter(limit, rateLimitWindow, now),
 		proxyHeader:    cfg.TrustedProxyHeader,
+		network:        network,
 		now:            now,
 	}, nil
+}
+
+// normalizeNetwork returns the network a configuration names, mainnet-beta for
+// none, and refuses any other.
+func normalizeNetwork(network string) (string, error) {
+	switch network {
+	case "":
+		return networkMainnet, nil
+	case solana.NetworkMainnet, solana.NetworkDevnet:
+		return network, nil
+	}
+	return "", fmt.Errorf("httpapi: unknown network %q", network)
 }
 
 // Handler returns the routes wrapped in request ID, logging, recover and
@@ -173,7 +201,7 @@ func (s *Server) walletEvents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response, err := buildResponse(address, result, s.engine)
+	response, err := buildResponse(s.network, address, result, s.engine)
 	if err != nil {
 		s.logger.Error("derive events failed",
 			"request_id", requestIDFrom(r.Context()),
@@ -380,6 +408,12 @@ type priceClaim struct {
 	// aggregated claim keeps exactly the fields of v1.
 	Basis *string     `json:"basis,omitempty"`
 	Pools []poolClaim `json:"pools,omitempty"`
+	// ValuationNetwork appears only on devnet, where nothing is traded: the
+	// price is the one observed on that network for the same asset.
+	// ValuationMint is the mint it is the price of, when that is not the
+	// asset's own (the USDC of devnet is valued as the USDC of mainnet).
+	ValuationNetwork *string `json:"valuation_network,omitempty"`
+	ValuationMint    *string `json:"valuation_mint,omitempty"`
 }
 
 // poolClaim is one pool a pool-based price looked at, with the pool's own
@@ -418,10 +452,10 @@ type candle struct {
 // buildResponse renders one page without prices, which attachPrices fills. It
 // fails only when the RPC data cannot be rendered exactly, which is an internal
 // error and never a partial number.
-func buildResponse(address solana.Address, result solana.QueryResult, engine *events.Engine) (walletResponse, error) {
+func buildResponse(network string, address solana.Address, result solana.QueryResult, engine *events.Engine) (walletResponse, error) {
 	response := walletResponse{
 		Address:      address.String(),
-		Network:      networkMainnet,
+		Network:      network,
 		Transactions: make([]transactionResponse, 0, len(result.Transactions)),
 		Page: pageResponse{
 			HistoryComplete:      !result.Coverage.Truncated && result.Coverage.SkippedTokenAccounts == 0,

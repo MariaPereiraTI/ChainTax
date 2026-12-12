@@ -57,6 +57,9 @@ type Finding struct {
 
 // Replay is the result of rebuilding a saved page from the stored bodies.
 type Replay struct {
+	// network is the network of the page being replayed, which decides the
+	// coins and the valuation its prices are rebuilt with.
+	network      string
 	Transactions int
 	Events       int
 	// PricesRebuilt counts price claims rebuilt from a stored candle and found
@@ -105,8 +108,14 @@ func ReplayPage(ctx context.Context, page []byte, raw RawReader, engine *events.
 		return report
 	}
 
+	// The page names its network. A name the API does not read is left as the
+	// default, so that the comparison below reports it.
+	report.network = networkMainnet
+	if saved.Network == solana.NetworkDevnet {
+		report.network = solana.NetworkDevnet
+	}
 	rebuilt := saved
-	rebuilt.Network = networkMainnet
+	rebuilt.Network = report.network
 	rebuilt.Transactions = make([]transactionResponse, len(saved.Transactions))
 	report.Transactions = len(saved.Transactions)
 	for i, savedTx := range saved.Transactions {
@@ -223,7 +232,7 @@ func (r *Replay) rebuildPrice(ctx context.Context, raw RawReader, where string, 
 		r.add(OutcomeDiverges, where, "the claim lacks the request, the hash or the time that a price from a candle always carries")
 		return saved
 	}
-	if coin, known := prices.KnownCoin(mint); known && saved.Source.Endpoint != prices.CandleEndpoint(coin) {
+	if coin, known := prices.KnownCoin(r.network, mint); known && saved.Source.Endpoint != prices.CandleEndpoint(coin) {
 		r.add(OutcomeDiverges, where, "the claim cites the candle of another coin than the asset")
 		return saved
 	}
@@ -236,7 +245,7 @@ func (r *Replay) rebuildPrice(ctx context.Context, raw RawReader, where string, 
 		r.add(OutcomeDiverges, where, "the stored candle does not give this claim: %v", err)
 		return saved
 	}
-	rebuilt, err := referenceClaim(quote, amount)
+	rebuilt, err := referenceClaim(quote, amount, prices.ValuationOf(r.network, mint))
 	if err != nil {
 		r.add(OutcomeUnverifiable, where, "the value could not be rendered exactly")
 		return saved

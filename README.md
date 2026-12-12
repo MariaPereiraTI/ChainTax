@@ -36,7 +36,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 - Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
 - 3-minute video: `TODO: link, added at submission`
 
-The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet.
+The demo reads **wallet history and prices from mainnet-beta**. Every demo screen carries that label: only the Circuit Breaker memo anchor is exercised on devnet. The API can also read **devnet** (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#devnet-mode)), where every page says `devnet` and prices are the mainnet prices of the same asset.
 
 ---
 

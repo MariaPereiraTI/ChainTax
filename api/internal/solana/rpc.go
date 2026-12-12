@@ -132,6 +132,36 @@ func NewRPCClient(cfg RPCClientConfig) (*RPCClient, error) {
 	}, nil
 }
 
+// ErrWrongNetwork reports an endpoint that is not on the network it was
+// configured for.
+var ErrWrongNetwork = errors.New("solana RPC is on another network")
+
+// genesisHashes identify the networks: a cluster is named by its first block.
+var genesisHashes = map[string]string{
+	NetworkMainnet: "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+	NetworkDevnet:  "EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG",
+}
+
+// CheckNetwork asks the node for its genesis hash and compares it with the one
+// of the network the API was told to read. It measures the network instead of
+// trusting the URL or its name: a mainnet endpoint set as devnet, or the other
+// way round, would otherwise label real data with the wrong network.
+func (c *RPCClient) CheckNetwork(ctx context.Context, network string) error {
+	want, known := genesisHashes[network]
+	if !known {
+		return fmt.Errorf("%w: %q is not a network the API reads", ErrWrongNetwork, network)
+	}
+	raw, err := c.call(ctx, "getGenesisHash", []any{})
+	if err != nil {
+		return err
+	}
+	var got string
+	if err := json.Unmarshal(raw, &got); err != nil || got != want {
+		return fmt.Errorf("%w: the node is not %s", ErrWrongNetwork, network)
+	}
+	return nil
+}
+
 type rpcRequest struct {
 	JSONRPC string `json:"jsonrpc"`
 	ID      int    `json:"id"`

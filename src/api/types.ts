@@ -9,7 +9,7 @@ export type DecimalString = string;
 /** RFC 3339 UTC timestamp with a `Z` suffix, e.g. "2026-11-03T14:22:05Z". */
 export type IsoUtcTime = string;
 
-export type Network = 'mainnet-beta';
+export type Network = 'mainnet-beta' | 'devnet';
 
 export type TransactionKind = 'swap' | 'payment' | 'receipt' | 'fee' | 'unclassified';
 
@@ -99,6 +99,10 @@ export interface ReferencePriceClaim {
   basis?: 'pools';
   /** Every pool consulted; present with `basis`. */
   pools?: PoolEvidence[];
+  /** Present only on a devnet page: the price was observed on this network for the same asset. */
+  valuation_network?: 'mainnet-beta';
+  /** Present with `valuation_network` when the price is of another mint than the asset's. */
+  valuation_mint?: string;
 }
 
 export interface NoPriceClaim {

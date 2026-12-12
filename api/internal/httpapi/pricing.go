@@ -60,7 +60,7 @@ func (s *Server) claim(ctx context.Context, asset events.Asset, amount string, a
 	if found.Quote == nil {
 		return unpriced(found.Reason)
 	}
-	claim, err := referenceClaim(found.Quote, amount)
+	claim, err := referenceClaim(found.Quote, amount, prices.ValuationOf(s.network, mint))
 	if err != nil {
 		s.logger.Error("price value failed", "request_id", requestIDFrom(ctx), "error", err)
 		return unpriced(prices.ReasonSourceUnavailable)
@@ -74,7 +74,8 @@ func unpriced(reason prices.Reason) priceClaim {
 }
 
 // referenceClaim renders a quote and the value of the amount at that quote.
-func referenceClaim(quote *prices.Quote, amount string) (priceClaim, error) {
+// valuation says what the price is of when it is not the asset's own.
+func referenceClaim(quote *prices.Quote, amount string, valuation prices.Valuation) (priceClaim, error) {
 	quantity, err := decimal.Parse(amount)
 	if err != nil {
 		return priceClaim{}, err
@@ -114,6 +115,12 @@ func referenceClaim(quote *prices.Quote, amount string) (priceClaim, error) {
 		basis := quote.Basis
 		claim.Basis = &basis
 		claim.Pools = poolClaims(quote.Pools)
+	}
+	if valuation.Network != "" {
+		claim.ValuationNetwork = &valuation.Network
+	}
+	if valuation.Mint != "" {
+		claim.ValuationMint = &valuation.Mint
 	}
 	return claim, nil
 }

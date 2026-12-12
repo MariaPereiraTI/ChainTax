@@ -55,12 +55,16 @@ const (
 const (
 	WrappedSOLMint = "So11111111111111111111111111111111111111112"
 	USDCMint       = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+	// DevnetUSDCMint is the USDC Circle's faucet mints on devnet. It is a
+	// different token from USDCMint and has no market of its own.
+	DevnetUSDCMint = "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"
 	USDTMint       = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 )
 
 var knownSymbols = map[string]string{
 	WrappedSOLMint: "wSOL",
 	USDCMint:       "USDC",
+	DevnetUSDCMint: "USDC",
 	USDTMint:       "USDT",
 }
 
