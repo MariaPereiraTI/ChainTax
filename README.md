@@ -403,9 +403,9 @@ Fail-closed errors: `404` with `no_price` and the reason when no source is accep
 |---|---|---|
 | Memo anchor and `cbctl verify` | Circuit Breaker | Exists, verified end to end on devnet |
 | Executor that signs the transfer and records its signature | Circuit Breaker | Not built yet |
-| Evidence bundle export (`cbctl export`) | Circuit Breaker | Planned |
+| Evidence bundle export (`cbctl export`) | Circuit Breaker | Done: format `cb-evidence/1`, [`docs/EXPORT.md`](https://github.com/Santozz-x/circuit-breaker/blob/develop/docs/EXPORT.md) there |
 | `REVIEW` verdict and `fiscal_context` policy rule | Circuit Breaker | Planned |
-| Bundle verifier (`verify-bundle`) | ChainTax | Built on an assumed format until `cbctl export` exists ([`docs/circuit-breaker.md`](docs/circuit-breaker.md)) |
+| Bundle verifier (`verify-bundle`) | ChainTax | Reads the real export, checked against a real devnet run; `proven` needs the anchor found on chain ([`docs/circuit-breaker.md`](docs/circuit-breaker.md)) |
 | Snapshot issuer | ChainTax | Planned |
 
 ### Flow A: Circuit Breaker proves, ChainTax consumes

@@ -1,14 +1,17 @@
-// Command verify-bundle checks a Circuit Breaker evidence bundle on its own
-// (technical document §10.1, RF-18) and prints the result as JSON.
+// Command verify-bundle checks a Circuit Breaker evidence bundle, the file
+// `cbctl export` writes, on its own (technical document §10.1, RF-18) and
+// prints one result per operation as JSON.
 //
 // A bundle names its own gateway key, so who signed it is checked against the
 // key you trust, given with -gateway or CHAINTAX_GATEWAY_PUBKEY. Without it
 // nothing verifies.
 //
-// Exit codes match cbctl verify: 0 verified, 1 does not verify, 2 could not
-// be verified. With -online it also fetches the anchor transaction from the
-// RPC in CHAINTAX_ANCHOR_RPC_URL (anchors live on devnet). The URL is never
-// printed.
+// Exit codes match cbctl verify: 0 every operation verified, 1 some operation
+// does not verify, 2 some could not be verified (or the file has none). With
+// -online it also fetches the anchor transaction from the RPC in
+// CHAINTAX_ANCHOR_RPC_URL (anchors live on devnet). The URL is never printed.
+// Offline, the records only prove they agree with each other: who wrote them
+// is only shown by the anchor on the network.
 package main
 
 import (
@@ -73,25 +76,25 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, fetcher f
 		return exitUnverifiable
 	}
 
-	var result bundle.Result
+	var report bundle.Report
 	if *online {
 		source, err := fetcher()
 		if err != nil {
 			fmt.Fprintln(stderr, "verify-bundle:", err)
 			return exitUnverifiable
 		}
-		result = bundle.VerifyOnline(ctx, parsed, source, *gateway)
+		report = bundle.VerifyFileOnline(ctx, parsed, source, *gateway)
 	} else {
-		result = bundle.Verify(parsed, *gateway)
+		report = bundle.VerifyFile(parsed, *gateway)
 	}
 
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(result); err != nil {
+	if err := encoder.Encode(report); err != nil {
 		fmt.Fprintln(stderr, "verify-bundle: write result:", err)
 		return exitUnverifiable
 	}
-	return exitCode(result.Status)
+	return exitCode(report)
 }
 
 func readBundle(path string) ([]byte, error) {
@@ -109,14 +112,24 @@ func readBundle(path string) ([]byte, error) {
 	return raw, nil
 }
 
-func exitCode(status string) int {
-	switch status {
-	case bundle.StatusVerified:
-		return exitVerified
-	case bundle.StatusDoesNotVerify:
-		return exitDoesNotVerify
+// exitCode is the worst outcome of the report: an operation that does not
+// verify outranks one that could not be verified, and a file with no
+// operation verified nothing.
+func exitCode(report bundle.Report) int {
+	if len(report.Results) == 0 {
+		return exitUnverifiable
 	}
-	return exitUnverifiable
+	code := exitVerified
+	for _, result := range report.Results {
+		switch result.Status {
+		case bundle.StatusVerified:
+		case bundle.StatusDoesNotVerify:
+			return exitDoesNotVerify
+		default:
+			code = exitUnverifiable
+		}
+	}
+	return code
 }
 
 func newFetcher() (bundle.Fetcher, error) {
