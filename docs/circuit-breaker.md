@@ -7,38 +7,62 @@ O verificador é do ChainTax e não importa código do Circuit Breaker. Se os do
 verificadores discordarem sobre o mesmo pacote, isso é um achado de segurança
 (documento 05).
 
+## O formato
+
+É o arquivo que o `cbctl export` do Circuit Breaker grava (documentado em
+`docs/EXPORT.md` do repositório dele, formato `cb-evidence/1`). O ChainTax o lê
+sem importar código do Circuit Breaker. Cada operação é uma decisão aprovada que
+virou transferência:
+
+| Campo | O que é |
+|---|---|
+| `decision` | O registro da decisão (veredito, ativo, preço e a chamada bruta que o originou) |
+| `decision_anchor` | O registro `anc_<id>`: o Memo que fixa o hash da decisão na devnet |
+| `execution` | O registro `exe_<id>`: a transferência, com a assinatura |
+| `execution_anchor` | A âncora da execução, ou `null` enquanto não houver |
+| `quote_call` | A chamada bruta da CoinGecko: endpoint, parâmetros, status, corpo em base64 e `body_sha256` |
+
+O arquivo também traz `gateway_pubkey` e `skipped` (as decisões que o exportador
+deixou de fora, com o motivo). O verificador devolve `skipped` como veio.
+
 ## O que é conferido
+
+Cada operação recebe o seu resultado. A ordem é fixa, e a primeira falha é o motivo.
 
 | Checagem | Falha | Resultado |
 |---|---|---|
-| Versão do formato | `unsupported_format` | Não foi possível verificar (saída 2) |
-| `record_hash` de decisão, âncora e execução (JCS + SHA-256) | `hash_mismatch` | Não confere (saída 1) |
-| Encadeamento: âncora aponta para a decisão, execução para a âncora | `broken_chain` | Não confere |
-| Memo da âncora igual a `scb1:<record_hash da decisão>:<id da decisão>` | `anchor_mismatch` | Não confere |
-| SHA-256 da resposta bruta da CoinGecko igual ao que a decisão registrou | `raw_mismatch` | Não confere |
-| Preço da decisão igual ao preço dentro da resposta bruta | `price_mismatch` | Não confere |
-| O pacote diz ter sido assinado pelo gateway **em que você confia** (chave dada de fora, não a que o pacote traz) | `untrusted_signer` | Não confere |
-| Assinatura ed25519 do gateway em cada registro | `bad_signature` | Não confere |
+| Formato `cb-evidence/1` e `schema_version` 1 | `unsupported_format` | Não foi possível verificar (saída 2) |
+| Registros legíveis, com assinatura de transferência e status `CONFIRMED` ou `FAILED` | `unsupported_format` | Não confere (saída 1) |
+| `hash` de cada registro igual ao SHA-256 da forma canônica (JCS) sem o campo `hash` | `hash_mismatch` | Não confere |
+| A âncora tem o id `anc_<id>`, cita o id e o hash da decisão e o Memo `scb1:<hash>:<id>` | `anchor_mismatch` | Não confere |
+| A execução tem o id `exe_<id>` e cita o id e o hash desta decisão | `broken_chain` | Não confere |
+| A âncora da execução, se houver, cita a execução | `anchor_mismatch` | Não confere |
+| A decisão é `APPROVE` | `not_approved` | Não confere |
+| A chamada citada pela decisão é a do pacote, o corpo bate com `body_sha256` | `raw_mismatch` | Não confere |
+| A chamada é `/simple/token_price/solana`, status 200, e o corpo traz, para o mint da mainnet, o preço que a decisão usou | `price_mismatch` | Não confere |
+| `gateway_pubkey` e o signatário de cada âncora são a chave **em que você confia** | `untrusted_signer` | Não confere |
 | Uma chave de gateway confiável foi informada | `no_trusted_gateway` | Não foi possível verificar (saída 2) |
-| Com `-online`: âncora numa transação com sucesso, assinada pelo gateway, com esse Memo | `anchor_not_on_chain` (`anchor_unreachable` se o RPC falhar) | Não confere (ou saída 2) |
+| Com `-online`: a transação da âncora existe, deu certo, foi assinada por essa chave, tem esse Memo e está no slot registrado | `anchor_not_on_chain` (`anchor_unreachable` se o RPC falhar) | Não confere (ou saída 2) |
 
-**Nível de prova:** o preço da transferência só vira `proven` quando o pacote
-confere e a assinatura da transferência (registro de execução) está no
-histórico da carteira. Todo o resto fica `reference`, e o pacote aparece com o
-motivo: nunca some. Um pacote sem registro de execução não casa com nada
-(§11.4).
+**Nível de prova:** o preço da transferência só vira `proven` quando a operação
+confere **online**, a transferência está `CONFIRMED` e a assinatura dela está no
+histórico da carteira. Todo o resto fica `reference`, e a operação aparece com o
+motivo: nunca some.
 
-**A chave do gateway vem de fora do pacote.** O pacote traz o próprio
-`gateway_pubkey`, então confiar nele deixaria qualquer um assinar um pacote
-consistente com uma chave sua e vê-lo passar. Por isso o verificador exige a
-chave em que você confia (`-gateway` ou `CHAINTAX_GATEWAY_PUBKEY`): um pacote
-assinado por outra chave não confere (`untrusted_signer`, saída 1), e sem chave
-nada é verificado (`no_trusted_gateway`, saída 2).
+**Por que offline não basta.** Os registros do Circuit Breaker não carregam
+assinatura própria: quem assina é a **transação** do Memo. Offline, os registros
+só provam que concordam entre si (o hash, a âncora que cita a decisão, o preço
+que sai do corpo bruto). Quem pode escrever o banco do gateway refaz o hash e a
+âncora juntos, e offline isso passa. Só a transação na rede liga o hash à chave
+do gateway, e por isso só ela dá o nível `proven`.
 
-**Limite da verificação offline:** um registro e uma âncora forjados juntos por
-quem tem a **chave privada** do gateway passam offline. Só a checagem `-online`,
-que busca a transação do Memo na rede e exige que o gateway confiável a tenha
-assinado, estreita esse caso. O resultado diz se a verificação foi online.
+**A chave do gateway vem de fora do pacote.** O arquivo traz o próprio
+`gateway_pubkey` e cada âncora traz o seu `signer`, então confiar neles deixaria
+qualquer um montar um pacote consistente com uma chave sua e vê-lo passar. O
+verificador exige a chave em que você confia (`-gateway` ou
+`CHAINTAX_GATEWAY_PUBKEY`): outra chave dá `untrusted_signer` (saída 1), e sem
+chave nada é verificado (`no_trusted_gateway`, saída 2). O `-online` procura a
+transação com **essa** chave, não com a do arquivo.
 
 ## Uso
 
@@ -49,31 +73,35 @@ go run ./cmd/verify-bundle -gateway <chave pública do gateway> <pacote.json>
 CHAINTAX_ANCHOR_RPC_URL=<RPC da devnet> go run ./cmd/verify-bundle -online -gateway <chave pública> <pacote.json>
 ```
 
-Imprime o resultado em JSON e sai com 0 (confere), 1 (não confere) ou 2 (não
-foi possível verificar), como o `cbctl verify`. A URL do RPC nunca é impressa.
+Imprime um relatório em JSON (`results`, um por operação, e `skipped`) e sai com
+0 se todas conferem, 1 se alguma não confere (isso vence o 2) e 2 se alguma não
+pôde ser verificada ou o arquivo não tem operação, como o `cbctl verify`. A URL
+do RPC nunca é impressa.
 
-## Suposições sobre o formato (para revisar com o Circuit Breaker)
+## Dado real
 
-O `cbctl export` ainda não existe e o repositório não tem um pacote real. Tudo
-abaixo é suposição, e todas ficam em
-[`api/internal/bundle/format.go`](../api/internal/bundle/format.go). O pacote
-sintético que passa por todas as checagens está em
-[`api/internal/bundle/testdata/synthetic_bundle.json`](../api/internal/bundle/testdata/synthetic_bundle.json).
+`api/internal/bundle/testdata/real_bundle.json` é o `cbctl export` rodado no
+banco de amostras do Circuit Breaker (`samples/evidence.db`, uma execução real de
+2026-12-09 na devnet): uma decisão aprovada de 0,002 SOL com preço de US$ 61,11, a
+âncora e a transferência. Os testes conferem o hash desses registros contra o
+hash que o Circuit Breaker gravou, o que mostra que as duas canonizações
+coincidem. Em 12/12 o mesmo pacote foi verificado com `-online` contra a devnet
+pública: a transação da âncora foi encontrada, assinada pela chave do gateway,
+com o Memo e o slot registrados.
 
-| Id | Suposição | Base nos documentos |
-|---|---|---|
-| A1 | Campo `format` com o valor `scb-evidence/1` | Nenhuma; precisa ser definido |
-| A2 | `gateway_pubkey` é uma chave ed25519 em base58 | §11.4 cita o campo; a chave do snapshot é ed25519 (§12) |
-| A3 | `quote_raw` são os bytes exatos da resposta da CoinGecko, em base64 | §11.4 cita `quote_raw`; o formato de transporte não é dito |
-| A4 | `signatures` mapeia o id de cada registro para a assinatura ed25519 do gateway sobre o texto do `record_hash` | §12 fala em conferir o "assinante"; o que é assinado não é dito |
-| A5 | O payload da decisão tem `asset`, `coin`, `price_usd` (texto decimal) e `quote_raw_sha256` | Nenhuma; nomes propostos |
-| A6 | Decisão, âncora e execução formam uma cadeia por `prev_hash`; a âncora tem `memo`, `tx_signature` e `network`; a execução tem `decision_id` e `tx_signature` (a transferência) | Mesmo envelope e encadeamento (documento 05); âncora `anc_<id>` (documento 04) |
-| A7 | A resposta bruta é a de `/simple/price`: `{"<coin>":{"usd":<número>}}` | Nenhuma; o endpoint usado pelo Circuit Breaker não é dito |
-| A8 | Os registros usam o envelope da §8.2, com o `schema_version` do Circuit Breaker | Documento 05: mesmo formato nos dois produtos |
+As outras cinco decisões da amostra são recusas (`BLOCK`), e o exportador as
+lista em `skipped`.
 
-Quando houver um pacote real, troque as suposições em `format.go`, regenere o
-exemplo com `CHAINTAX_UPDATE_FIXTURES=1 go test ./internal/bundle` e grave o
-pacote real em `testdata/`.
+## Limites
+
+- **A transferência não é buscada na rede.** O casamento é pela assinatura: ela
+  precisa estar no histórico da carteira que o ChainTax leu. A carteira da demo
+  precisa ser a que recebe a transferência, na rede em que o Circuit Breaker a
+  enviou (devnet).
+- **Só o preço do ativo transferido.** A decisão traz também o segundo preço e as
+  velas do disjuntor; o ChainTax não as verifica. `cbctl verify` as verifica.
+- **A chamada precisa ser do `/simple/token_price/solana`.** Outro endpoint dá
+  `price_mismatch`.
 
 ## O que ainda não está ligado
 

@@ -166,8 +166,9 @@
 
 ### [ ] #020 — [INTEGRATION] Pacote de evidência do Circuit Breaker (fluxo A) 🔒
 `priority: medium` · dep: #014, exemplo real de pacote · **3 dias**
-- [ ] 🔒 Obter um pacote de exemplo com o responsável pelo Circuit Breaker
-- [x] Verificador próprio; o que bate vira Comprovado, o que não confere aparece e nunca some ([`docs/circuit-breaker.md`](../circuit-breaker.md)); o formato é suposto até haver um pacote real
+- [x] Pacote real: `cbctl export` no Circuit Breaker (PR 1 de `Santozz-x/circuit-breaker`), exportado do banco de amostras de uma execução real na devnet
+- [x] Verificador próprio, no formato real `cb-evidence/1`; o que bate **online** e está no histórico da carteira vira Comprovado, o que não confere aparece e nunca some ([`docs/circuit-breaker.md`](../circuit-breaker.md)). Verificado em 12/12 contra a devnet pública
+- [ ] Ligar o verificador ao app e à API (a API ainda não lê pacotes; `proven` está fora do contrato v1)
 
 **Passaram para Santozz-x em 11/12:** #015 (replay), #016 (lotes e resultado em faixa) e #019 (proteções da API).
 
