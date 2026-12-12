@@ -1,4 +1,4 @@
-import { fetchWalletEvents } from '@/api/client';
+import { fetchCosting, fetchWalletEvents, sealAnswer } from '@/api/client';
 import type { ApiConfig } from '@/api/config';
 import { ApiRequestError } from '@/api/errors';
 import { sampleWalletEvents } from '@/api/sample-data';
@@ -136,6 +136,64 @@ describe('fetchWalletEvents', () => {
     const error = await captureError(
       fetchWalletEvents(ADDRESS, {}, { config: { ...LIVE_CONFIG, network: null }, fetchImpl }),
     );
+
+    expect(error.kind).toBe('config');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchCosting and sealAnswer', () => {
+  const RECORD = {
+    schema_version: 'chaintax/1',
+    type: 'answer',
+    id: 'ans:0000000000000000',
+    prev_hash: '0'.repeat(64),
+    created_at: '2026-12-12T12:00:00Z',
+    payload: { question_id: 'q:s:0', event_id: 's:0', value: 'no_cost' },
+    record_hash: 'a'.repeat(64),
+  };
+
+  it('posts the pages and the chain and returns the queue of questions', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, { method: 'fifo', events: 1, questions: [], skipped: [] }));
+
+    const result = await fetchCosting({ method: 'fifo', network: 'devnet', transactions: [], records: [] }, { config: LIVE_CONFIG, fetchImpl });
+
+    expect(result.questions).toEqual([]);
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(url).toBe('https://api.test/v1/costing');
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body)).toEqual({ method: 'fifo', network: 'devnet', transactions: [], records: [] });
+  });
+
+  it('seals an answer on top of the last record of the device', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, RECORD));
+
+    const sealed = await sealAnswer({ prev_hash: '0'.repeat(64), event_id: 's:0', value: 'no_cost' }, { config: LIVE_CONFIG, fetchImpl });
+
+    expect(sealed.record_hash).toBe('a'.repeat(64));
+    expect(JSON.parse(fetchImpl.mock.calls[0][1].body).value).toBe('no_cost');
+  });
+
+  it('keeps the error code of a refused answer', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(400, { error: { code: 'invalid_answer', message: 'x' } }));
+
+    const error = await captureError(sealAnswer({ prev_hash: 'x', event_id: 's:0', value: 'no_cost' }, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.code).toBe('invalid_answer');
+  });
+
+  it('refuses an answer that is not a sealed record', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, { ok: true }));
+
+    const error = await captureError(sealAnswer({ prev_hash: 'x', event_id: 's:0', value: 'no_cost' }, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.kind).toBe('invalid_response');
+  });
+
+  it('fails with a config error in sample mode instead of calling the network', async () => {
+    const fetchImpl = jest.fn();
+
+    const error = await captureError(fetchCosting({ method: 'fifo', network: 'devnet', transactions: [], records: [] }, { config: { baseUrl: '', useSampleData: true, network: 'devnet' }, fetchImpl }));
 
     expect(error.kind).toBe('config');
     expect(fetchImpl).not.toHaveBeenCalled();

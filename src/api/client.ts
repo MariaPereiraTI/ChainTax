@@ -1,7 +1,18 @@
 import { readApiConfig, type ApiConfig } from './config';
 import { ApiRequestError } from './errors';
 import { sampleWalletEvents } from './sample-data';
-import type { ApiErrorBody, ApiErrorCode, WalletEventsQuery, WalletEventsResponse } from './types';
+import type {
+  AnswerValue,
+  ApiErrorBody,
+  ApiErrorCode,
+  CostingMethod,
+  CostingResponse,
+  LedgerRecord,
+  Network,
+  WalletEventsQuery,
+  WalletEventsResponse,
+  WalletTransaction,
+} from './types';
 
 /** The API host cuts responses at 30 s; the client waits a little longer before giving up. */
 export const REQUEST_TIMEOUT_MS = 35_000;
@@ -10,6 +21,9 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'invalid_address',
   'invalid_cursor',
   'invalid_limit',
+  'invalid_answer',
+  'invalid_request',
+  'invalid_ledger',
   'rate_limited',
   'upstream_unavailable',
   'internal',
@@ -53,6 +67,46 @@ export async function fetchWalletEvents(
   return page;
 }
 
+/** Calls POST /v1/costing: costs the pages already read and builds the queue of questions. */
+export async function fetchCosting(
+  body: { method: CostingMethod; network: Network; transactions: WalletTransaction[]; records: LedgerRecord[] },
+  options: RequestOptions = {},
+): Promise<CostingResponse> {
+  const value = await postJson('/v1/costing', body, options);
+  if (!isRecord(value) || !Array.isArray(value.questions)) {
+    throw new ApiRequestError('invalid_response', 'response does not match the v1 contract');
+  }
+  return value as unknown as CostingResponse;
+}
+
+/** Calls POST /v1/answers: the API seals the answer as the next record of the device's chain. */
+export async function sealAnswer(
+  body: { prev_hash: string; event_id: string; value: AnswerValue },
+  options: RequestOptions = {},
+): Promise<LedgerRecord> {
+  const value = await postJson('/v1/answers', body, options);
+  if (!isRecord(value) || typeof value.record_hash !== 'string' || typeof value.id !== 'string') {
+    throw new ApiRequestError('invalid_response', 'response does not match the v1 contract');
+  }
+  return value as unknown as LedgerRecord;
+}
+
+async function postJson(path: string, body: unknown, options: RequestOptions): Promise<unknown> {
+  const config = options.config ?? readApiConfig();
+  if (config.useSampleData || !config.baseUrl) {
+    throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');
+  }
+  const response = await fetchWithTimeout(`${config.baseUrl}${path}`, options, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw await httpError(response);
+  }
+  return readJson(response);
+}
+
 function buildQueryString(query: WalletEventsQuery): string {
   // Built by hand: React Native's URLSearchParams does not implement every method.
   const parts: string[] = [];
@@ -65,7 +119,11 @@ function buildQueryString(query: WalletEventsQuery): string {
   return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
 
-async function fetchWithTimeout(url: string, options: RequestOptions): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  options: RequestOptions,
+  init: RequestInit = { headers: { Accept: 'application/json' } },
+): Promise<Response> {
   const controller = new AbortController();
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -77,7 +135,7 @@ async function fetchWithTimeout(url: string, options: RequestOptions): Promise<R
 
   try {
     const fetchImpl = options.fetchImpl ?? fetch;
-    return await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: controller.signal });
+    return await fetchImpl(url, { ...init, signal: controller.signal });
   } catch (error) {
     if (timedOut) {
       throw new ApiRequestError('timeout', `request timed out after ${REQUEST_TIMEOUT_MS} ms`);

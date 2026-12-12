@@ -28,6 +28,9 @@ export type ApiErrorCode =
   | 'invalid_address'
   | 'invalid_cursor'
   | 'invalid_limit'
+  | 'invalid_answer'
+  | 'invalid_request'
+  | 'invalid_ledger'
   | 'rate_limited'
   | 'upstream_unavailable'
   | 'internal';
@@ -186,4 +189,44 @@ export interface ApiErrorBody {
     code: ApiErrorCode;
     message: string;
   };
+}
+
+/** What the owner says about a receipt. `dont_know` keeps the question open. */
+export type AnswerValue = 'market_value' | 'no_cost' | 'dont_know';
+
+export type CostingMethod = 'fifo' | 'average_cost';
+
+/** One record of the ledger chain kept on the device (docs/ledger.md). */
+export interface LedgerRecord {
+  schema_version: string;
+  type: string;
+  id: string;
+  prev_hash: string;
+  created_at: IsoUtcTime;
+  payload: Record<string, unknown>;
+  record_hash: string;
+}
+
+/** `prev_hash` of the first record of a chain. */
+export const GENESIS_HASH = '0'.repeat(64);
+
+export type QuestionState = 'open' | 'dont_know' | 'answered';
+
+export interface Question {
+  /** "q:" + the event id. */
+  id: string;
+  event_id: string;
+  asset: string;
+  hypotheses: AnswerValue[];
+  state: QuestionState;
+  /** How much the width of the asset's gain shrinks in the worst case; null without a market price. */
+  voi: DecimalString | null;
+}
+
+export interface CostingResponse {
+  method: CostingMethod;
+  events: number;
+  questions: Question[];
+  /** Event ids the engine could not place in order. */
+  skipped: unknown[];
 }

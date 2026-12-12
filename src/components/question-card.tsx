@@ -1,0 +1,75 @@
+import { Pressable, View } from 'react-native';
+
+import type { AnswerValue } from '@/api/types';
+import type { QuestionItem } from '@/hooks/use-questions';
+import { displayLocalDate, displayLocalTime, displayTokenAmount, displayUsd, shortenAddress } from '@/lib/format';
+import { ANSWER_LABEL } from '@/lib/questions';
+
+import { Text } from './text';
+
+const CHOICES: AnswerValue[] = ['market_value', 'no_cost', 'dont_know'];
+
+interface QuestionCardProps {
+  item: QuestionItem;
+  /** True while this card's answer is being sealed. */
+  saving: boolean;
+  /** True while any answer is being sealed: one at a time keeps the chain in order. */
+  busy: boolean;
+  onAnswer: (eventId: string, value: AnswerValue) => void;
+}
+
+/** One receipt and the question the chain cannot answer: did it cost anything? */
+export function QuestionCard({ item, saving, busy, onAnswer }: QuestionCardProps) {
+  const { event, transaction } = item.receipt;
+  const asset = event.asset.symbol ?? shortenAddress(event.asset.mint ?? 'unknown');
+  const claim = event.price;
+  const market =
+    claim.proof_level === 'reference'
+      ? `Worth about ${displayUsd(claim.value_usd.point)} when it arrived`
+      : 'No market price when it arrived';
+  const when = transaction.block_time
+    ? `${displayLocalDate(transaction.block_time)}, ${displayLocalTime(transaction.block_time)}`
+    : 'Time not given by the network';
+
+  return (
+    <View className="border-b border-rule px-4 py-5" accessibilityLabel={`Question about ${asset}`}>
+      <View className="flex-row items-baseline justify-between gap-3">
+        <Text className="font-plex-medium text-xl text-credit" style={{ fontVariant: ['tabular-nums'] }}>
+          +{displayTokenAmount(event.amount)} {asset}
+        </Text>
+        <Text className="text-xs text-faint">{when}</Text>
+      </View>
+      <Text className="mt-1 text-sm text-muted">{market}</Text>
+      <Text className="mt-3 text-sm leading-5 text-paper">
+        The chain shows this arrived, not why. Did it cost you anything?
+      </Text>
+
+      <View className="mt-3 gap-2">
+        {CHOICES.map((value) => {
+          const selected = item.answer === value;
+          return (
+            <Pressable
+              key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected, disabled: busy }}
+              disabled={busy}
+              className={`min-h-11 justify-center rounded-md border px-3 py-2 active:opacity-60 ${
+                selected ? 'border-brass bg-leaf' : 'border-rule'
+              }`}
+              onPress={() => onAnswer(item.question.event_id, value)}>
+              <Text className={selected ? 'font-plex-semibold text-sm text-brass' : 'text-sm text-paper'}>
+                {ANSWER_LABEL[value]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {saving ? <Text className="mt-2 text-xs text-muted">Sealing your answer…</Text> : null}
+      {item.answer === 'dont_know' ? (
+        <Text className="mt-2 text-xs leading-5 text-muted">
+          Recorded. The question stays open, and the result keeps covering both answers.
+        </Text>
+      ) : null}
+    </View>
+  );
+}

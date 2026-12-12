@@ -6,6 +6,7 @@ import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
 import { NetworkBadge } from '@/components/network-badge';
+import { QuestionsLink } from '@/components/questions-link';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
 import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
@@ -16,6 +17,7 @@ import { TimelineSkeleton } from '@/components/timeline-skeleton';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
 import { shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
+import { receiptsByEventId } from '@/lib/questions';
 import { groupTimeline } from '@/lib/timeline';
 
 export default function WalletTimelineScreen() {
@@ -74,6 +76,7 @@ function WalletTimeline({ address }: { address: string }) {
           <>
             {network ? <NetworkBadge network={network} /> : null}
             {useSampleData ? <SampleDataBanner /> : null}
+            <QuestionsLink address={address} receiptCount={receiptsByEventId(state.transactions).size} />
             <CoverageNote coverage={state.coverage} />
             <UnreadableNote count={state.coverage.unreadableCount} />
           </>
