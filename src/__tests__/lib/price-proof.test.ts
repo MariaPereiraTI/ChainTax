@@ -70,21 +70,38 @@ describe('describeReferenceProof', () => {
   });
 });
 
+// The sample data is a devnet page, so its prices carry `valuation_network`; a mainnet price does not.
+const mainnet = { ...reference, valuation_network: undefined } as ReferencePriceClaim;
+
 describe('verdictLine', () => {
   it('says which candle the value rests on and how far it is from the transaction', () => {
-    expect(verdictLine(reference)).toMatch(/^Priced from the .+ to .+ CoinGecko candle, 22 min 5 s from the transaction\.$/);
+    expect(verdictLine(mainnet)).toMatch(/^Priced from the .+ to .+ CoinGecko candle, 22 min 5 s from the transaction\.$/);
   });
 
   it('drops the distance when it is malformed', () => {
-    const broken = { ...reference, distance_seconds: -1 } as unknown as PriceClaim;
+    const broken = { ...mainnet, distance_seconds: -1 } as unknown as PriceClaim;
 
     expect(verdictLine(broken)).toMatch(/CoinGecko candle\.$/);
   });
 
   it('falls back to a plain sentence without a candle', () => {
-    const broken = { ...reference, candle: null } as unknown as PriceClaim;
+    const broken = { ...mainnet, candle: null } as unknown as PriceClaim;
 
     expect(verdictLine(broken)).toBe('Priced from an hourly CoinGecko candle.');
+  });
+});
+
+describe('verdictLine on devnet', () => {
+  const devnet = { ...mainnet, valuation_network: 'mainnet-beta' } as ReferencePriceClaim;
+
+  it('says first that the price is the mainnet price of the same asset, not a trade price', () => {
+    expect(verdictLine(devnet)).toMatch(
+      /^Devnet has no market\. This is the mainnet price of the same asset, not a trade price\. Priced from the /,
+    );
+  });
+
+  it('leaves a mainnet price without that sentence', () => {
+    expect(verdictLine(mainnet)).not.toMatch(/Devnet/);
   });
 });
 

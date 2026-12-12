@@ -131,6 +131,16 @@ function describePoolProof(claim: ReferencePriceClaim): ProofRow[] {
 
 /** One sentence that says what the value rests on, before any detail. */
 export function verdictLine(claim: PriceClaim): string {
+  // A devnet page has no market of its own: its price is the mainnet price of the same asset.
+  if (claim.proof_level === 'reference' && claim.valuation_network) {
+    return `${DEVNET_PRICE_TEXT} ${baseVerdictLine(claim)}`;
+  }
+  return baseVerdictLine(claim);
+}
+
+const DEVNET_PRICE_TEXT = 'Devnet has no market. This is the mainnet price of the same asset, not a trade price.';
+
+function baseVerdictLine(claim: PriceClaim): string {
   if (claim.proof_level === 'reference' && isPoolPrice(claim)) {
     return poolVerdict(claim);
   }
