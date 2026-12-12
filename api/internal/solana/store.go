@@ -38,6 +38,23 @@ func NewFileStore(dir string) (*FileStore, error) {
 	return &FileStore{dir: dir}, nil
 }
 
+// OpenFileStore opens a store that already exists, without creating anything.
+// Tools that only read, such as the replay, use it so a mistyped directory is
+// an error and not a new empty store.
+func OpenFileStore(dir string) (*FileStore, error) {
+	if dir == "" {
+		return nil, errors.New("raw store: empty directory")
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return nil, fmt.Errorf("open raw store: %w", err)
+	}
+	if !info.IsDir() {
+		return nil, errors.New("open raw store: not a directory")
+	}
+	return &FileStore{dir: dir}, nil
+}
+
 // Put writes data atomically; an existing key is left untouched because keys
 // are content hashes.
 func (s *FileStore) Put(ctx context.Context, key string, data []byte) error {

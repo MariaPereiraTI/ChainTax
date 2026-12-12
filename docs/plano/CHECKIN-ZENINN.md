@@ -31,7 +31,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | 09–10/12 | ✅ #003 contrato da API · #000b CI · #030 + #031 estrutura do app e tela de endereço (PR #4, validado no celular) | — |
 | 11/12 (sex) | Chave para o time · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
-| 12/12 (sáb) | #032 (fim, com a API real) · #041 versão web, se for essa a decisão · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
+| 12/12 (sáb) | #032 (fim, com a API real) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
 | 13/12 (dom) | #045 integração e teste como juiz *(com Wallace e Santozz-x)*. **Congelamento no fim do dia** | #035, #018 |
 | 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com apoio do time)* | tudo acima |
 
@@ -94,8 +94,10 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ### [ ] #039 — [DOCS] README final, screenshots, vídeo e envio *(owner Zeninn, apoio de Wallace e Santozz-x)*
 `priority: critical` · `dia: 14/12` · dep: tudo acima · **0,5 a 1 dia**
-- [ ] Trocar cada `TODO` do README pelo estado real e marcar como planejado tudo o que ficou para depois
-- [ ] 2 a 4 screenshots, link ao vivo (da plataforma decidida) e vídeo de 3 minutos acessível sem login
+- [x] Trocar os `TODO` do README pelo estado real e marcar como planejado tudo o que ficou para depois: feito em 11/12 (branch `docs/039-readme`): status do app, seções da CoinGecko e da Solana, instalação no Android, testes, link do Circuit Breaker. A cadeia até a resposta bruta, o resultado em faixa e a fila de perguntas estão como planejados
+- [ ] Restam 3 `TODO` no README, só para o envio: screenshots, link do APK e link do vídeo
+- [ ] Reler o README contra o código antes do envio (o texto novo foi escrito a partir das rotas e dos endpoints, não linha a linha)
+- [ ] 2 a 4 screenshots, link do APK (depende de gerar o build, #040) e vídeo de 3 minutos acessível sem login
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
@@ -153,9 +155,9 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 | Bloco | Issues | Dias·dev |
 |---|---|---|
 | Entrega 14/12 (o que falta) | urgentes de hoje, #032, #045, #039 | 0,25 + 1 + 1 + 1 = **3,25** |
-| Se a decisão for web | #041 | **+0,5** |
+| Versão web | #041 (cancelada em 11/12) | 0 |
 | Só se sobrar tempo | #042 (feita, falta o PR e a conferência com a API real) | 0,5 |
-| Depois da entrega | #036, #037, #038, #040 | 2,5 + 2 + 2 + 1,5 = 8 |
+| Depois da entrega | #036, #037, #038 (a #040 passou para a entrega: o APK é o app que o avaliador instala) | 2,5 + 2 + 2 = 6,5 |
 
 **Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). Falta a #044 (carteira da demo) para fechar a #032 e a #018 (API publicada, Wallace) para a integração de 13/12.
 
