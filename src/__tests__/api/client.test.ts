@@ -156,13 +156,13 @@ describe('fetchCosting and sealAnswer', () => {
   it('posts the pages and the chain and returns the queue of questions', async () => {
     const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(200, { method: 'fifo', events: 1, questions: [], skipped: [] }));
 
-    const result = await fetchCosting({ method: 'fifo', transactions: [], records: [] }, { config: LIVE_CONFIG, fetchImpl });
+    const result = await fetchCosting({ method: 'fifo', network: 'devnet', transactions: [], records: [] }, { config: LIVE_CONFIG, fetchImpl });
 
     expect(result.questions).toEqual([]);
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe('https://api.test/v1/costing');
     expect(init.method).toBe('POST');
-    expect(JSON.parse(init.body)).toEqual({ method: 'fifo', transactions: [], records: [] });
+    expect(JSON.parse(init.body)).toEqual({ method: 'fifo', network: 'devnet', transactions: [], records: [] });
   });
 
   it('seals an answer on top of the last record of the device', async () => {
@@ -193,7 +193,7 @@ describe('fetchCosting and sealAnswer', () => {
   it('fails with a config error in sample mode instead of calling the network', async () => {
     const fetchImpl = jest.fn();
 
-    const error = await captureError(fetchCosting({ method: 'fifo', transactions: [], records: [] }, { config: { baseUrl: '', useSampleData: true, network: 'devnet' }, fetchImpl }));
+    const error = await captureError(fetchCosting({ method: 'fifo', network: 'devnet', transactions: [], records: [] }, { config: { baseUrl: '', useSampleData: true, network: 'devnet' }, fetchImpl }));
 
     expect(error.kind).toBe('config');
     expect(fetchImpl).not.toHaveBeenCalled();

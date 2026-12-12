@@ -66,7 +66,7 @@ it('reads the history and lists the receipt the API asks about', async () => {
   expect(state.items[0].answer).toBeNull();
   expect(state.historyComplete).toBe(true);
   expect(costing).toHaveBeenCalledWith(
-    expect.objectContaining({ method: 'fifo', records: [] }),
+    expect.objectContaining({ method: 'fifo', network: PAGE.network, records: [] }),
     expect.anything(),
   );
 });

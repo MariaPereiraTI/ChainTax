@@ -61,7 +61,7 @@ export function useQuestions(address: string) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<QuestionsState>({ status: 'loading', pagesRead: 0 });
   // What was read: kept so an answer only costs one more call to the API, not a re-read.
-  const loaded = useRef<{ transactions: WalletTransaction[]; records: LedgerRecord[] } | null>(null);
+  const loaded = useRef<{ network: Network; transactions: WalletTransaction[]; records: LedgerRecord[] } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,11 +88,11 @@ export function useQuestions(address: string) {
       } while (cursor !== undefined && transactions.length < MAX_TRANSACTIONS && !signal.aborted);
 
       const records = await readLedger();
-      const costing = await fetchCosting({ method: QUEUE_METHOD, transactions, records }, { signal });
+      const costing = await fetchCosting({ method: QUEUE_METHOD, network, transactions, records }, { signal });
       if (signal.aborted) {
         return;
       }
-      loaded.current = { transactions, records };
+      loaded.current = { network, transactions, records };
       setState({
         status: 'ready',
         network,
@@ -125,7 +125,7 @@ export function useQuestions(address: string) {
         const sealed = await sealAnswer({ prev_hash: headHash(current.records), event_id: eventId, value });
         const records = await appendRecord(sealed);
         current.records = records;
-        const costing = await fetchCosting({ method: QUEUE_METHOD, transactions: current.transactions, records });
+        const costing = await fetchCosting({ method: QUEUE_METHOD, network: current.network, transactions: current.transactions, records });
         update((ready) => ({
           ...ready,
           items: toItems(costing.questions, current.transactions, records),

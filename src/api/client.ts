@@ -8,6 +8,7 @@ import type {
   CostingMethod,
   CostingResponse,
   LedgerRecord,
+  Network,
   WalletEventsQuery,
   WalletEventsResponse,
   WalletTransaction,
@@ -68,7 +69,7 @@ export async function fetchWalletEvents(
 
 /** Calls POST /v1/costing: costs the pages already read and builds the queue of questions. */
 export async function fetchCosting(
-  body: { method: CostingMethod; transactions: WalletTransaction[]; records: LedgerRecord[] },
+  body: { method: CostingMethod; network: Network; transactions: WalletTransaction[]; records: LedgerRecord[] },
   options: RequestOptions = {},
 ): Promise<CostingResponse> {
   const value = await postJson('/v1/costing', body, options);
