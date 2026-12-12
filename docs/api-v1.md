@@ -122,6 +122,8 @@ Values above are illustrative.
 
 ### Transaction
 
+A page lists a transaction only when the wallet took part in it: it signed, paid the fee, or had a SOL or token balance change (its token accounts included). A transaction that only *names* the wallet, for example as a read-only account, moves nothing for it and is left out, including when it failed. Incomplete balance data never hides a transaction: it stays, as `unclassified`.
+
 | Field | Type | Description |
 |---|---|---|
 | `signature` | string | Transaction signature. Unique key of the transaction. |
