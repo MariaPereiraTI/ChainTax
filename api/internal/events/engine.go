@@ -87,6 +87,12 @@ func (e *Engine) Derive(record solana.TransactionRecord, owner solana.Address) (
 	if !ownerInKeys && len(tokenDeltas) == 0 {
 		return result, false, nil
 	}
+	// Neither is one that only names the owner: no signature, no fee, no
+	// balance moving. Incomplete data never hides a transaction.
+	if ownerInKeys && !ownerSigns(tx.Transaction.Message.AccountKeys, ownerIndex) &&
+		result.Fee == nil && len(tokenDeltas) == 0 && len(raw.sorted()) == 0 && !missingData && !nilOwner {
+		return result, false, nil
+	}
 
 	result.Succeeded = !hasError(meta.Err)
 	if !result.Succeeded {
@@ -297,6 +303,11 @@ func indexOfAccount(keys []solana.AccountKey, pubkey string) int {
 		}
 	}
 	return -1
+}
+
+// ownerSigns reports whether the account at index signed the transaction.
+func ownerSigns(keys []solana.AccountKey, index int) bool {
+	return index >= 0 && index < len(keys) && keys[index].Signer
 }
 
 func balanceDelta(pre, post uint64) *big.Int {
