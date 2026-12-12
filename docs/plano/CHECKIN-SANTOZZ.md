@@ -129,6 +129,22 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] Tipo `Secret` que imprime `[redacted]`, testes de não vazamento em log, varredura de segredos no CI
 - Feito em `api/internal/secret` (tipo e filtro), `api/internal/secretscan` e `api/cmd/scan-secrets` (varredura de arquivos e histórico), com teste de vazamento ponta a ponta contra upstreams hostis em `api/internal/prices/leak_test.go`. A URL do RPC e a chave da CoinGecko usam o tipo; os erros do RPC têm a URL, o host e o token retirados antes do log.
 
+### [ ] #037b — [BACKEND] Rota da resposta bruta *(pedida pelo app em 12/12)*
+`priority: high` · dep: #014 (mesclada), #035 · **1 dia** [estimativa]
+- [ ] Hoje a API v1 só devolve o `raw_hash` de cada resposta (a do RPC em `transactions[].raw_hash` e a da CoinGecko em `price.raw_hash`), sem rota para buscar o conteúdo. O app precisa dele para o último elo de "Por que este número?" (resultado → lote → operação → preço → **resposta bruta** → hash), a #037 do app
+- [ ] Decidir de onde a resposta vem: do livro do aparelho (então o app já a tem e a rota só confere o hash) ou de um guardado do lado da API, que hoje não guarda nada (decisão #002). Combinar com Zeninn antes de começar
+- [ ] Rota somente de leitura, com o hash como chave, que devolve o corpo e confere que o SHA-256 dele é o `raw_hash` pedido; sem segredo no corpo, sem a URL do RPC e sem endereço completo em log
+- [ ] Documentar em [`docs/api-v1.md`](../api-v1.md) (hoje em "Out of v1") e testar o caso de hash que não existe e o de corpo adulterado
+- **Critério de aceite:** dado o `raw_hash` de um preço da carteira da demo, o app obtém o corpo e o SHA-256 dele confere
+
+### [ ] #038b — [BACKEND] Exportação do pacote do contador *(pedida pelo app em 12/12)*
+`priority: medium` · dep: #015 (mesclada), #016 (mesclada), #037b · **2 dias** [estimativa]
+- [ ] Hoje não existe rota de exportação: o pacote do contador está em "Out of v1" no [`docs/api-v1.md`](../api-v1.md). O app (#038) precisa dela para oferecer a exportação
+- [ ] Montar a partir do que o app manda (páginas lidas e cadeia do livro, como o `POST /v1/costing`): CSV dos eventos e dos resultados, a metodologia, as respostas brutas com hash e as respostas do usuário
+- [ ] O pacote tem de poder ser conferido por quem o recebe: o `replay` e o verificador do livro precisam rodar sobre ele
+- [ ] Não cabe antes do congelamento de 13/12; fica como **planejado** no README
+- **Critério de aceite:** um pacote gerado para a carteira da demo passa no `replay` e no verificador do livro
+
 ---
 
 ## Resumo de carga
@@ -138,6 +154,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 | Entrega 14/12 | preparação, revisão do PR #3, #033, #035, #045 | 0,25 + 0,25 + 1 + 0,5 + 1 = **3** (só a #045 falta) |
 | Só se sobrar tempo | #033b | 0,5 (feito) |
 | Depois da entrega | #034, #015, #016, #019 | 2,5 + 1,5 + 2,5 + 1,5 = 8 (#015, #016, #019 e #034 mesclados) |
+| Pedidas pelo app em 12/12 | #037b (resposta bruta), #038b (pacote do contador) | 1 + 2 = 3 (não iniciadas) |
 
 **Dependências que travam Santozz-x:** a chave da CoinGecko (Zeninn, hoje), o PR #3 de Wallace mesclado na `develop` (traz o `Decimal` da #010 e o endpoint da #013) e a API rodando em localhost, com um RPC com chave, para a integração de 13/12 (a publicação da #018 é opcional desde 11/12).
 
