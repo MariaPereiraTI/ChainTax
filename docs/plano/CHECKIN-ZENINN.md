@@ -31,7 +31,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | 09–10/12 | ✅ #003 contrato da API · #000b CI · #030 + #031 estrutura do app e tela de endereço (PR #4, validado no celular) | — |
 | 11/12 (sex) | Chave para o time · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
-| 12/12 (sáb) | #032 (fim, com a API real) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
+| 12/12 (sáb) | #032 (fim, com a API real) · #017 tela de perguntas (feita) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
 | 13/12 (dom) | #045 integração e teste como juiz *(com Wallace e Santozz-x)*. **Congelamento no fim do dia** | #035, #018 |
 | 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com apoio do time)* | tudo acima |
 
@@ -86,6 +86,17 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
 - [x] Primeira página mais rápida (#046): o app pede 8 transações por página em vez de 20 e mostra um esqueleto no formato da lista enquanto carrega. Testado em 11/12 no celular com a API local: primeira página em menos de 1 s com o cache da API quente; uma segunda página fria ainda levou cerca de 20 s na API (PR da branch `feature/046-fast-first-page`)
 - **Critério de aceite:** a carteira da demo aparece inteira e sem travar o celular
+
+### [x] #017 — [FRONT] Tela de perguntas *(a API é de Wallace)*
+`priority: high` · dep: #016 (Santozz-x), #017 da API (Wallace) · feito em 12/12 (PR da branch `feature/017-questions-screen`)
+- [x] Na carteira, o bloco "Answer questions" aparece quando há recebimentos que entram nos totais e abre a tela `questions/[address]`
+- [x] A tela lê o histórico inteiro, chama `POST /v1/costing` e lista um cartão por recebimento, com valor, hora, preço de mercado na chegada e três respostas: paguei ou ganhei, foi de graça, não sei (a pergunta continua aberta)
+- [x] Cada resposta vai para `POST /v1/answers`; o app guarda a cadeia no aparelho (`expo-file-system`) e manda o último `record_hash` como o próximo `prev_hash`. Uma resposta nova ao mesmo recebimento substitui a anterior sem apagá-la. Um arquivo que não é uma cadeia válida é avisado e nunca sobrescrito
+- [x] Testado em 12/12 no celular com a API local em devnet: a tela lista os 2 recebimentos de 5 SOL da carteira da demo, a resposta é selada e continua marcada depois de sair e voltar. O teste achou que `/v1/costing` passou a exigir `network` (#44); o app agora o envia
+- [x] Frase na folha "Why this number?" para preço da devnet: "mainnet price of the same asset, not a trade price" (PR #43, #047)
+- [ ] Testar com um token **sem preço**: depende da #044 (Santozz-x minta um token na carteira da demo)
+- [ ] O resultado em faixa e a fila ordenada pelo valor da pergunta continuam na #036 (depois da entrega); a ordem da fila vem da API
+- **Critério de aceite:** responder uma pergunta da carteira da demo e ver a resposta guardada no aparelho
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
 `priority: critical` · `dia: 13/12` · dep: #035 (Santozz-x), #018 (Wallace) · **1 dia**
@@ -145,6 +156,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
 - [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
 - [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
+- [ ] **Decidir como o avaliador roda o projeto.** A #018 (publicar a API) ficou opcional e a demo roda em localhost, mas um APK instalado não alcança a API do seu computador. Caminho A: Wallace publica a API e o APK usa essa URL. Caminho B: tudo local (`npm run api` e o app no Expo Go) e o README deixa de prometer o APK. Sem uma das duas, o APK abre dizendo que a API não está configurada
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
 
