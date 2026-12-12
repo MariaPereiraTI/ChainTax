@@ -88,6 +88,20 @@ describe('verdictLine', () => {
   });
 });
 
+describe('verdictLine on devnet', () => {
+  const devnet = { ...reference, valuation_network: 'mainnet-beta' } as ReferencePriceClaim;
+
+  it('says first that the price is the mainnet price of the same asset, not a trade price', () => {
+    expect(verdictLine(devnet)).toMatch(
+      /^Devnet has no market\. This is the mainnet price of the same asset, not a trade price\. Priced from the /,
+    );
+  });
+
+  it('leaves a mainnet price without that sentence', () => {
+    expect(verdictLine(reference)).not.toMatch(/Devnet/);
+  });
+});
+
 describe('rangeLine', () => {
   it('shows both ends when they differ', () => {
     expect(rangeLine({ lo: '212.700000', hi: '214.350000' })).toBe('$212.70 to $214.35');
