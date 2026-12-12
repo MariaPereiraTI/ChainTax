@@ -10,7 +10,7 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 |---|---|
 | Base URL | Configured in the app as `EXPO_PUBLIC_CHAINTAX_API_URL` (for example `https://api.example.com`). Every path starts with `/v1`. |
 | Format | JSON, UTF-8, `Content-Type: application/json`. |
-| Network | Solana **mainnet-beta**, or **devnet** when the API runs with `CHAINTAX_SOLANA_NETWORK=devnet` (see [Devnet mode](#devnet-mode)). Every page says which in `network`. |
+| Network | Solana **devnet** in the demo (`CHAINTAX_SOLANA_NETWORK=devnet`, see [Networks](#networks-devnet-by-default-mainnet-on-purpose)); the API can also read **mainnet-beta**, only on purpose. Every page says which in `network`. |
 | Times | RFC 3339 in UTC with a `Z` suffix and second precision, for example `2026-11-03T14:22:05Z`. The app converts to local time for display. |
 | Decimals | Every amount, price and USD value is a **string** matching `^-?[0-9]+(\.[0-9]+)?$`: no exponent, no thousands separator, never a JSON number. The API never uses floating point for these values. |
 | Unknown fields | The app ignores fields it does not know. New optional fields can be added to v1; removing or changing a field requires `/v2`. |
@@ -22,8 +22,10 @@ Status: **draft for the December 14 delivery** (issue #003). Implemented: `GET /
 Already implemented. `GET /healthz` is the same route, and both also answer `HEAD`, which uptime monitors use.
 
 ```json
-{ "status": "ok" }
+{ "status": "ok", "network": "devnet" }
 ```
+
+`network` is the one the server reads (`devnet` or `mainnet-beta`), so a client can check it before it asks for anything.
 
 ## `GET /v1/wallets/{address}/events`
 
@@ -223,19 +225,25 @@ with no events.
 
 **Which assets are priced.** SOL, wrapped SOL, USDC, USDT and every token CoinGecko lists, found by its mint. The price is always the aggregated hourly candle of `/coins/{id}/ohlc/range`, asked with `precision=full`. A price from a single liquidity pool is never used: anyone can create a pool and move its price, and an unsolicited token would then put a made-up value into the USD totals.
 
-## Devnet mode
+## Networks: devnet by default, mainnet on purpose
 
-Mainnet costs money to try, so the API can read **devnet** instead. It is chosen at start-up and never per request:
+The project is built, tested and shown on **devnet** (test money). The API reads one network, chosen at start-up and never per request. The whole choice is configuration, with no code change:
 
-```dotenv
-CHAINTAX_SOLANA_NETWORK=devnet
-SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
-```
+| | Devnet (default) | Mainnet-beta |
+|---|---|---|
+| `CHAINTAX_SOLANA_NETWORK` | `devnet`, or unset | `mainnet-beta` |
+| Second confirmation | none | `CHAINTAX_ALLOW_MAINNET=true` (without it the API refuses to start) |
+| RPC endpoint | `CHAINTAX_SOLANA_DEVNET_RPC_URL` or `SOLANA_DEVNET_RPC_URL` | `CHAINTAX_SOLANA_RPC_URL` or `SOLANA_RPC_URL` |
+| App (`EXPO_PUBLIC_CHAINTAX_NETWORK`) | `devnet`, or unset | `mainnet-beta` |
+| Prices | mainnet prices of the same asset, only for SOL, wrapped SOL and devnet USDC | the asset's own price |
 
-- **The endpoint is checked.** At start-up the API asks the node for its genesis hash and refuses to start if it is not the one of the network it was told to read, or if the node cannot be asked. A mainnet URL set as devnet, or the other way round, never serves a page with the wrong label.
-- **Devnet never reads the mainnet variables** (`SOLANA_RPC_URL`), so a mainnet key left in the environment is not used for it.
-- **Prices are mainnet prices.** Nothing is traded on devnet, so the API prices only the assets that stand for a mainnet one: native SOL, wrapped SOL, and the USDC Circle's faucet mints on devnet (`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, valued as mainnet USDC). Each such claim carries `valuation_network` (and `valuation_mint` for the USDC). Any other token of devnet is `no_price` with `unsupported_asset`, and CoinGecko is never asked about it. Prices from pools are off on devnet.
-- **A devnet page is not a tax record.** The amounts are test money. The point of devnet mode is to exercise the whole product, including the questions a token without a price raises, without spending anything.
+- **One network, one set of variables.** Devnet never reads the mainnet endpoint variables and mainnet never reads the devnet ones, so a mainnet key left in the environment is not used for devnet. The log names the other network's variables that are set and ignored, never their values.
+- **The endpoint is measured.** At start-up the API asks the node for its genesis hash and refuses to start if it is not the one of the network it was told to read, or if the node cannot be asked. A mainnet URL set as devnet, or the other way round, never serves a page with the wrong label. `verify-bundle -online` does the same for the anchor endpoint, which must be devnet.
+- **Nothing is guessed.** An unknown name in `CHAINTAX_SOLANA_NETWORK` stops the start (`devnet` and `mainnet-beta`, exactly). Inside the code the server and the price service refuse a configuration with no network: only `solana.ConfigFromEnv` applies the default.
+- **The network is always said.** `network` is on `GET /v1/health` and on every page. The app is set for one network and refuses a page of another (`wrong_network`). `POST /v1/costing` refuses pages of another network than the server's.
+- **Read only.** The API never signs or sends a transaction on either network.
+- **Prices on devnet are mainnet prices.** Nothing is traded on devnet, so the API prices only the assets that stand for a mainnet one: native SOL, wrapped SOL, and the USDC Circle's faucet mints on devnet (`4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`, valued as mainnet USDC). Each such claim carries `valuation_network: "mainnet-beta"`, and the USDC one also `valuation_mint`. Every other devnet token is `no_price` with `unsupported_asset`, and CoinGecko is never asked about its mint. Pool prices are off on devnet.
+- **A devnet page is not a tax record.** The amounts are test money. The point of devnet is to exercise the whole product, including the questions a token without a price raises, without spending anything.
 - `replay` reads the network from the page and rebuilds its prices accordingly.
 
 **Prices from pools (optional, off by default).** When the API runs with `CHAINTAX_POOL_PRICES=1`, a token CoinGecko does not list can be priced from its liquidity pools, instead of being `unsupported_asset`. The rules are fixed and never use one pool on its word:
@@ -296,12 +304,13 @@ Response `200`: the sealed record, in the envelope of [`ledger.md`](ledger.md), 
 Costs the wallet's history and builds the queue of questions (#016, #017). It is **stateless**: it reads nothing from the chain and calls no price source. Every number comes from the price claims of the transactions the app sends, which are the pages it already read from `GET /v1/wallets/{address}/events`. Body, at most 8 MiB and 2000 transactions, unknown fields refused:
 
 ```json
-{ "method": "fifo", "transactions": [ /* Transaction objects, as the events route returned them */ ], "records": [ /* the device's ledger chain; answers only matter */ ] }
+{ "method": "fifo", "network": "devnet", "transactions": [ /* Transaction objects, as the events route returned them */ ], "records": [ /* the device's ledger chain; answers only matter */ ] }
 ```
 
 | Field | Description |
 |---|---|
 | `method` | Required: `fifo` or `average_cost`. The API never picks one for the user. |
+| `network` | Required: the `network` of the pages the transactions came from. It must be the one the server reads; any other is `400 wrong_network`, so the history of two networks is never costed together. |
 | `transactions` | Pages concatenated, in any order; the engine orders by `block_time`. The same event twice is refused. |
 | `records` | The chain of the ledger on the device. It is verified first (a chain that does not verify is refused with `invalid_ledger`), and a later answer to an event replaces an earlier one. May be omitted. |
 
@@ -350,7 +359,8 @@ Every error returns this body, with a stable `code` the app can switch on. `mess
 | 400 | `invalid_cursor` | The cursor is malformed or does not belong to this address. |
 | 400 | `invalid_limit` | `limit` is not an integer from 1 to 20. |
 | 400 | `invalid_answer` | `POST /v1/answers`: the value, event id or prev_hash is not valid. |
-| 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. `POST /v1/costing` also: a method other than `fifo` or `average_cost`, or an event the engine cannot use. |
+| 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. `POST /v1/costing` also: a method other than `fifo` or `average_cost`, no `network`, or an event the engine cannot use. |
+| 400 | `wrong_network` | `POST /v1/costing`: the `network` of the pages is not the one this server reads. History of two networks is never costed together. |
 | 400 | `invalid_ledger` | `POST /v1/costing`: the `records` chain does not verify or holds an answer that cannot be read. |
 | 429 | `rate_limited` | Too many requests from this client. The `Retry-After` header gives the seconds to wait. |
 | 502 | `upstream_unavailable` | The Solana RPC failed or timed out after retries. Retry later. |

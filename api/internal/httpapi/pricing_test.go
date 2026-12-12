@@ -103,7 +103,8 @@ func TestEventsAndFeeCarryTheContractClaim(t *testing.T) {
 		asked = append(asked, *at)
 		return claim
 	})
-	handler := newTestServer(t, &fakeReader{result: paymentQuery(t, testOwner)}, withPricer(pricer))
+	// The claim of the contract is a mainnet one; devnet adds the valuation fields.
+	handler := newTestServer(t, &fakeReader{result: paymentQuery(t, testOwner)}, onNetwork(solana.NetworkMainnet), withPricer(pricer))
 
 	recorder := get(t, handler, "/v1/wallets/"+testOwner+"/events")
 	if recorder.Code != http.StatusOK {

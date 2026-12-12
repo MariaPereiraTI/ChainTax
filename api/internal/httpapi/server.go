@@ -27,8 +27,6 @@ const (
 	// at most 20 transactions because the public RPC rate-limits calls.
 	defaultPageLimit = solana.MaxTransactionsPerQuery
 	maxPageLimit     = solana.MaxTransactionsPerQuery
-	// networkMainnet is the default network.
-	networkMainnet = solana.NetworkMainnet
 	// maxCursorLength bounds the encoded cursor: every source of a wallet
 	// with MaxTokenAccountsPerQuery token accounts and a full boundary fit.
 	maxCursorLength = 12 << 10
@@ -59,9 +57,10 @@ type Config struct {
 	// TrustedProxyHeader names the forwarded header the deployment host
 	// documents. It is ignored when empty.
 	TrustedProxyHeader string
-	// Network is the network the reader reads: mainnet-beta (the default when
-	// empty) or devnet. It labels every page and the price claims on it; the
-	// reader and the prices must have been built for the same network.
+	// Network is the network the reader reads: devnet or mainnet-beta. It is
+	// required and never defaulted here (the default lives in solana.ConfigFromEnv).
+	// It labels every page and the price claims on it; the reader and the
+	// prices must have been built for the same network.
 	Network string
 	// Now is injectable for tests; it defaults to time.Now.
 	Now func() time.Time
@@ -103,9 +102,10 @@ func New(cfg Config) (*Server, error) {
 	if now == nil {
 		now = time.Now
 	}
-	network, err := normalizeNetwork(cfg.Network)
+	// The network is never guessed: every page says which one it is from.
+	network, err := solana.ParseNetwork(cfg.Network)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("httpapi: %w", err)
 	}
 	// A pricer that says which network it prices for must be the server's: a
 	// devnet page priced as mainnet (or the other way round) would be wrong
@@ -128,18 +128,6 @@ func New(cfg Config) (*Server, error) {
 		network:        network,
 		now:            now,
 	}, nil
-}
-
-// normalizeNetwork returns the network a configuration names, mainnet-beta for
-// none, and refuses any other.
-func normalizeNetwork(network string) (string, error) {
-	switch network {
-	case "":
-		return networkMainnet, nil
-	case solana.NetworkMainnet, solana.NetworkDevnet:
-		return network, nil
-	}
-	return "", fmt.Errorf("httpapi: unknown network %q", network)
 }
 
 // Handler returns the routes wrapped in request ID, logging, recover and
@@ -167,7 +155,7 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		methodNotAllowed(w, http.MethodGet, http.MethodHead)
 		return
 	}
-	writeJSON(w, http.StatusOK, healthResponse{Status: "ok"})
+	writeJSON(w, http.StatusOK, healthResponse{Status: "ok", Network: s.network})
 }
 
 func (s *Server) walletEvents(w http.ResponseWriter, r *http.Request) {
@@ -341,6 +329,9 @@ func encodeCursor(address solana.Address, cursor *solana.Cursor) (string, error)
 
 type healthResponse struct {
 	Status string `json:"status"`
+	// Network is the one the server reads, so a client can check it before it
+	// asks for anything.
+	Network string `json:"network"`
 }
 
 type walletResponse struct {

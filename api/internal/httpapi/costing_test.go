@@ -13,6 +13,7 @@ import (
 	"chaintax/api/internal/events"
 	"chaintax/api/internal/ledger"
 	"chaintax/api/internal/questions"
+	"chaintax/api/internal/solana"
 )
 
 const tokenMint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263"
@@ -111,6 +112,10 @@ func seal(t *testing.T, answers ...[2]string) []ledger.Record {
 
 func postCosting(t *testing.T, handler http.Handler, body any) *httptest.ResponseRecorder {
 	t.Helper()
+	if typed, ok := body.(costingBody); ok && typed.Network == "" {
+		typed.Network = solana.NetworkDevnet
+		body = typed
+	}
 	encoded, ok := body.([]byte)
 	if !ok {
 		var err error
@@ -126,7 +131,10 @@ func postCosting(t *testing.T, handler http.Handler, body any) *httptest.Respons
 }
 
 type costingBody struct {
-	Method       string                `json:"method"`
+	Method string `json:"method"`
+	// Network defaults to devnet in postCosting; a test that wants none or
+	// another sends raw bytes or names it.
+	Network      string                `json:"network"`
 	Transactions []transactionResponse `json:"transactions"`
 	Records      []ledger.Record       `json:"records,omitempty"`
 }
@@ -342,7 +350,8 @@ func TestCostingRefusesWhatItCannotUse(t *testing.T) {
 		"no method":                    {costingBody{Transactions: history()}, "invalid_request"},
 		"unknown method":               {costingBody{Method: "lifo", Transactions: history()}, "invalid_request"},
 		"not json":                     {[]byte("nope"), "invalid_request"},
-		"unknown field":                {[]byte(`{"method":"fifo","transactions":[],"extra":1}`), "invalid_request"},
+		"no network":                   {[]byte(`{"method":"fifo","transactions":[]}`), "invalid_request"},
+		"unknown field":                {[]byte(`{"method":"fifo","network":"devnet","transactions":[],"extra":1}`), "invalid_request"},
 		"an inverted price range":      {costingBody{Method: "fifo", Transactions: broken}, "invalid_request"},
 		"the same event twice":         {costingBody{Method: "fifo", Transactions: duplicated}, "invalid_request"},
 		"an edited answer record":      {costingBody{Method: "fifo", Transactions: history(), Records: chain}, "invalid_ledger"},
@@ -369,7 +378,7 @@ func TestCostingBoundsWhatItReads(t *testing.T) {
 	if recorder := postCosting(t, costingServer(t), costingBody{Method: "fifo", Transactions: many}); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d", recorder.Code)
 	}
-	big := []byte(`{"method":"fifo","transactions":[],"pad":"` + strings.Repeat("x", maxCostingBody) + `"}`)
+	big := []byte(`{"method":"fifo","network":"devnet","transactions":[],"pad":"` + strings.Repeat("x", maxCostingBody) + `"}`)
 	if recorder := postCosting(t, costingServer(t), big); recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d", recorder.Code)
 	}
@@ -440,5 +449,33 @@ func TestCostingTheSameRequestGivesTheSameBody(t *testing.T) {
 		if again := postCosting(t, costingServer(t), body).Body.String(); again != first {
 			t.Fatalf("run %d differs:\n%s\n%s", i, first, again)
 		}
+	}
+}
+
+// A server reads one network, and the pages it priced say which. Costing pages
+// of another network would mix data that must never be mixed, with no sign of
+// it in the numbers.
+func TestCostingRefusesPagesOfAnotherNetwork(t *testing.T) {
+	for _, network := range []string{solana.NetworkMainnet, "testnet"} {
+		recorder := postCosting(t, costingServer(t), costingBody{Method: "fifo", Network: network, Transactions: history()})
+		if recorder.Code != http.StatusBadRequest {
+			t.Fatalf("%s: status = %d, body = %s", network, recorder.Code, recorder.Body.String())
+		}
+		if code, _ := decodeError(t, recorder); code != codeWrongNetwork {
+			t.Fatalf("%s: code = %q, want %q", network, code, codeWrongNetwork)
+		}
+	}
+	if recorder := postCosting(t, costingServer(t), costingBody{Method: "fifo", Network: solana.NetworkDevnet, Transactions: history()}); recorder.Code != http.StatusOK {
+		t.Fatalf("own network: status = %d, body = %s", recorder.Code, recorder.Body.String())
+	}
+}
+
+func TestCostingOnAMainnetServerNeedsMainnetPages(t *testing.T) {
+	handler := newTestServer(t, &fakeReader{}, onNetwork(solana.NetworkMainnet))
+	if recorder := postCosting(t, handler, costingBody{Method: "fifo", Network: solana.NetworkDevnet, Transactions: history()}); recorder.Code != http.StatusBadRequest {
+		t.Fatalf("devnet pages on a mainnet server: status = %d", recorder.Code)
+	}
+	if recorder := postCosting(t, handler, costingBody{Method: "fifo", Network: solana.NetworkMainnet, Transactions: history()}); recorder.Code != http.StatusOK {
+		t.Fatalf("mainnet pages on a mainnet server: status = %d, body = %s", recorder.Code, recorder.Body.String())
 	}
 }

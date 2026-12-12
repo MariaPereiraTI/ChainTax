@@ -47,6 +47,9 @@ export async function fetchWalletEvents(
   if (!config.baseUrl) {
     throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');
   }
+  if (config.network === null) {
+    throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_NETWORK must be devnet or mainnet-beta');
+  }
 
   const url = `${config.baseUrl}/v1/wallets/${encodeURIComponent(address)}/events${buildQueryString(query)}`;
   const response = await fetchWithTimeout(url, options);
@@ -54,7 +57,13 @@ export async function fetchWalletEvents(
   if (!response.ok) {
     throw await httpError(response);
   }
-  return parseWalletEvents(response);
+  const page = await parseWalletEvents(response);
+  // Never show data of another network as if it were this app's: the label on
+  // every screen would be wrong with no sign of it.
+  if (page.network !== config.network) {
+    throw new ApiRequestError('wrong_network', `the API answered for ${page.network}, the app is set for ${config.network}`);
+  }
+  return page;
 }
 
 /** Calls POST /v1/costing: costs the pages already read and builds the queue of questions. */

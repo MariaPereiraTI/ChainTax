@@ -5,6 +5,7 @@ import { SectionList } from 'react-native';
 import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
+import { NetworkBadge } from '@/components/network-badge';
 import { QuestionsLink } from '@/components/questions-link';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
@@ -38,7 +39,7 @@ export default function WalletTimelineScreen() {
 
 function WalletTimeline({ address }: { address: string }) {
   const { state, loadMore, reload } = useWalletTimeline(address);
-  const { useSampleData } = readApiConfig();
+  const { useSampleData, network } = readApiConfig();
   const [proofSubject, setProofSubject] = useState<ProofSubject | null>(null);
 
   if (state.status === 'loading') {
@@ -73,6 +74,7 @@ function WalletTimeline({ address }: { address: string }) {
         stickySectionHeadersEnabled
         ListHeaderComponent={
           <>
+            {network ? <NetworkBadge network={network} /> : null}
             {useSampleData ? <SampleDataBanner /> : null}
             <QuestionsLink address={address} receiptCount={receiptsByEventId(state.transactions).size} />
             <CoverageNote coverage={state.coverage} />
@@ -80,7 +82,7 @@ function WalletTimeline({ address }: { address: string }) {
           </>
         }
         ListEmptyComponent={
-          <InfoMessage title="No transactions" text="This address has no transactions on Solana mainnet." />
+          <InfoMessage title="No transactions" text={`This address has no transactions on Solana ${network === 'mainnet-beta' ? 'mainnet' : 'devnet'}.`} />
         }
         ListFooterComponent={
           <>

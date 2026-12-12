@@ -1,6 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, View } from 'react-native';
 
+import { readApiConfig } from '@/api/config';
+import { NetworkBadge } from '@/components/network-badge';
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
 import { QuestionCard } from '@/components/question-card';
 import { Text } from '@/components/text';
@@ -25,6 +27,7 @@ export default function QuestionsScreen() {
 
 function Questions({ address }: { address: string }) {
   const { state, answer, reload } = useQuestions(address);
+  const { network } = readApiConfig();
 
   if (state.status === 'loading') {
     const text =
@@ -51,6 +54,7 @@ function Questions({ address }: { address: string }) {
       )}
       ListHeaderComponent={
         <View>
+          {network ? <NetworkBadge network={network} /> : null}
           <Text className="px-4 pt-3 text-sm leading-5 text-muted">
             Your answers narrow the result. Each one is kept on this device as a sealed record, and a later answer to
             the same receipt replaces the earlier one without erasing it.

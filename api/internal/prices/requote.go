@@ -60,7 +60,7 @@ func coinOfEndpoint(endpoint string) (string, bool) {
 }
 
 // KnownCoin is the coin that prices an asset without asking the source which
-// coin it is. On mainnet: native SOL, wrapped SOL, USDC and USDT. On devnet:
+// coin it is. A network with no market (devnet, or one not named) has only the devnet table. On mainnet: native SOL, wrapped SOL, USDC and USDT. On devnet:
 // native SOL, wrapped SOL and the USDC of devnet. A nil mint is native SOL.
 func KnownCoin(network string, mint *string) (string, bool) {
 	if mint == nil {

@@ -80,6 +80,8 @@ func newTestServer(t *testing.T, reader Reader, customize ...func(*Config)) http
 		Logger:             slog.New(slog.NewTextHandler(io.Discard, nil)),
 		RateLimitPerMinute: 0,
 		Prices:             keylessPrices(t),
+		// Development, tests and the demo run on devnet.
+		Network: solana.NetworkDevnet,
 	}
 	for _, apply := range customize {
 		apply(&config)
@@ -99,7 +101,7 @@ func (discardStore) Put(context.Context, string, []byte) error { return nil }
 // process and answers source_unavailable.
 func keylessPrices(t *testing.T) Pricer {
 	t.Helper()
-	service, err := prices.New(prices.Config{Store: discardStore{}})
+	service, err := prices.New(prices.Config{Store: discardStore{}, Network: solana.NetworkDevnet})
 	if err != nil {
 		t.Fatalf("new price service: %v", err)
 	}
@@ -257,7 +259,7 @@ func TestHealth(t *testing.T) {
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 			}
-			if got, want := recorder.Body.String(), `{"status":"ok"}`+"\n"; got != want {
+			if got, want := recorder.Body.String(), `{"status":"ok","network":"devnet"}`+"\n"; got != want {
 				t.Fatalf("body = %q, want %q", got, want)
 			}
 			if got := recorder.Header().Get("Content-Type"); got != "application/json; charset=utf-8" {
@@ -295,7 +297,7 @@ func TestWalletEventsPayment(t *testing.T) {
 	if payload.Address != testOwner {
 		t.Fatalf("address = %q, want %q", payload.Address, testOwner)
 	}
-	if payload.Network != "mainnet-beta" {
+	if payload.Network != "devnet" {
 		t.Fatalf("network = %q", payload.Network)
 	}
 	if len(payload.Transactions) != 1 {

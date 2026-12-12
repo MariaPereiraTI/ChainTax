@@ -37,10 +37,9 @@ var devnetCoins = map[string]string{
 	events.DevnetUSDCMint: "usd-coin",
 }
 
-// coinsOf is the table of mints that need no lookup on a network. An empty
-// network is mainnet.
+// coinsOf is the table of mints that need no lookup on a network.
 func coinsOf(network string) map[string]string {
-	if network == solana.NetworkDevnet {
+	if !solana.HasMarket(network) {
 		return devnetCoins
 	}
 	return knownCoins
@@ -63,7 +62,7 @@ func (s *Service) coinID(ctx context.Context, mint *string) (string, Reason) {
 	if id, ok := coinsOf(s.network)[*mint]; ok {
 		return id, ""
 	}
-	if s.network == solana.NetworkDevnet {
+	if !solana.HasMarket(s.network) {
 		return "", ReasonUnsupportedAsset
 	}
 	if !mintPattern.MatchString(*mint) {

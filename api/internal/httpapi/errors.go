@@ -16,6 +16,7 @@ const (
 	codeRateLimited         = "rate_limited"
 	codeInternal            = "internal"
 	codeUpstreamUnavailable = "upstream_unavailable"
+	codeWrongNetwork        = "wrong_network"
 )
 
 type errorEnvelope struct {
