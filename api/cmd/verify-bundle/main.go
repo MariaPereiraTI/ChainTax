@@ -12,6 +12,13 @@
 // CHAINTAX_ANCHOR_RPC_URL (anchors live on devnet). The URL is never printed.
 // Offline, the records only prove they agree with each other: who wrote them
 // is only shown by the anchor on the network.
+//
+// With -page FILE, a page of GET /v1/wallets/{address}/events saved from the
+// API, it also says which transfers reached that wallet and reports each
+// operation's proof level, "proven" or "reference". An operation is proven only
+// when it verified online, its transfer was confirmed, and that transfer is a
+// successful transaction of the page, on the same network. Nothing else ever
+// is: the level is not taken from the bundle or from the page's own claims.
 package main
 
 import (
@@ -64,9 +71,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, fetcher f
 	flags.SetOutput(stderr)
 	online := flags.Bool("online", false, "also look the anchor up on chain")
 	gateway := flags.String("gateway", os.Getenv(envGatewayPubkey), "public key of the trusted gateway ("+envGatewayPubkey+")")
+	pagePath := flags.String("page", "", "a saved page of the wallet's events: also report each transfer's proof level")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 1 {
-		fmt.Fprintln(stderr, "usage: verify-bundle [-online] [-gateway <public key>] <bundle file>")
+		fmt.Fprintln(stderr, "usage: verify-bundle [-online] [-gateway <public key>] [-page <events page>] <bundle file>")
 		return exitUnverifiable
+	}
+	var history *walletHistory
+	if *pagePath != "" {
+		loaded, err := readHistory(*pagePath)
+		if err != nil {
+			fmt.Fprintln(stderr, "verify-bundle:", err)
+			return exitUnverifiable
+		}
+		history = loaded
 	}
 
 	raw, err := readBundle(flags.Arg(0))
@@ -92,9 +109,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, fetcher f
 		report = bundle.VerifyFile(parsed, *gateway)
 	}
 
+	var output any = report
+	if history != nil {
+		output = pagedReport{Report: report, Wallet: history.address, Network: history.network, Proof: proofLevels(report, history)}
+	}
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
-	if err := encoder.Encode(report); err != nil {
+	if err := encoder.Encode(output); err != nil {
 		fmt.Fprintln(stderr, "verify-bundle: write result:", err)
 		return exitUnverifiable
 	}
@@ -165,4 +186,76 @@ func newFetcher() (bundle.Fetcher, error) {
 		return nil, err
 	}
 	return solana.NewReader(solana.ReaderConfig{Client: client, Store: store})
+}
+
+// walletHistory is what a saved page says the wallet received: the signatures
+// of its successful transactions.
+type walletHistory struct {
+	address, network string
+	signatures       map[string]bool
+}
+
+// pagedReport is the report plus, for each operation, how far the wallet's own
+// history backs it.
+type pagedReport struct {
+	bundle.Report
+	Wallet  string       `json:"wallet"`
+	Network string       `json:"network"`
+	Proof   []proofEntry `json:"proof"`
+}
+
+type proofEntry struct {
+	DecisionID        string `json:"decision_id"`
+	TransferSignature string `json:"transfer_signature"`
+	ProofLevel        string `json:"proof_level"`
+}
+
+// maxPageBytes bounds a page read from disk.
+const maxPageBytes = 16 << 20
+
+func readHistory(path string) (*walletHistory, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, fmt.Errorf("open page: %w", err)
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, maxPageBytes+1))
+	if err != nil || len(raw) > maxPageBytes {
+		return nil, fmt.Errorf("read page: not a page")
+	}
+	var page struct {
+		Address      string `json:"address"`
+		Network      string `json:"network"`
+		Transactions []struct {
+			Signature string `json:"signature"`
+			Succeeded bool   `json:"succeeded"`
+		} `json:"transactions"`
+	}
+	if err := json.Unmarshal(raw, &page); err != nil || page.Address == "" || page.Network == "" {
+		return nil, fmt.Errorf("read page: not a page of wallet events")
+	}
+	history := &walletHistory{address: page.Address, network: page.Network, signatures: map[string]bool{}}
+	for _, tx := range page.Transactions {
+		if tx.Succeeded && tx.Signature != "" {
+			history.signatures[tx.Signature] = true
+		}
+	}
+	return history, nil
+}
+
+// proofLevels decides the level of each result. A transfer sent on another
+// network than the page's is never in its history, whatever the signatures say.
+func proofLevels(report bundle.Report, history *walletHistory) []proofEntry {
+	entries := make([]proofEntry, 0, len(report.Results))
+	for _, result := range report.Results {
+		known := history.signatures
+		if result.Cluster != history.network {
+			known = map[string]bool{}
+		}
+		entries = append(entries, proofEntry{
+			DecisionID: result.DecisionID, TransferSignature: result.TransferSignature,
+			ProofLevel: bundle.ProofLevel(result, known),
+		})
+	}
+	return entries
 }
