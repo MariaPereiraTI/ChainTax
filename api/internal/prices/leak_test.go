@@ -101,7 +101,7 @@ func newLogger() (*slog.Logger, *syncBuffer) {
 // newPrices is the real price service, logging where the handler does.
 func newPrices(t *testing.T, key secret.Secret, logger *slog.Logger) *prices.Service {
 	t.Helper()
-	service, err := prices.New(prices.Config{APIKey: key, Store: discardStore{}, Logger: logger})
+	service, err := prices.New(prices.Config{APIKey: key, Store: discardStore{}, Logger: logger, Network: solana.NetworkDevnet})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +111,7 @@ func newPrices(t *testing.T, key secret.Secret, logger *slog.Logger) *prices.Ser
 // serve builds the real handler.
 func serve(t *testing.T, reader httpapi.Reader, pricer httpapi.Pricer, logger *slog.Logger) http.Handler {
 	t.Helper()
-	api, err := httpapi.New(httpapi.Config{Reader: reader, Engine: events.NewEngine(), Prices: pricer, Logger: logger})
+	api, err := httpapi.New(httpapi.Config{Reader: reader, Engine: events.NewEngine(), Prices: pricer, Logger: logger, Network: solana.NetworkDevnet})
 	if err != nil {
 		t.Fatal(err)
 	}

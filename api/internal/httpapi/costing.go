@@ -29,7 +29,10 @@ const (
 // costingRequest is what the app already has: the pages it read from
 // GET /v1/wallets/{address}/events, and the answers chain of its ledger.
 type costingRequest struct {
-	Method       costing.Method        `json:"method"`
+	Method costing.Method `json:"method"`
+	// Network is the network the pages were read from. It must be the one this
+	// server reads: the history of two networks is never costed together.
+	Network      string                `json:"network"`
 	Transactions []transactionResponse `json:"transactions"`
 	// Records is the ledger chain on the device. Only its answers matter here.
 	Records []ledger.Record `json:"records"`
@@ -77,6 +80,12 @@ func (s *Server) costWallet(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case request.Method != costing.FIFO && request.Method != costing.AverageCost:
 		writeError(w, http.StatusBadRequest, codeInvalidRequest, "method must be fifo or average_cost")
+		return
+	case request.Network == "":
+		writeError(w, http.StatusBadRequest, codeInvalidRequest, "network is required")
+		return
+	case request.Network != s.network:
+		writeError(w, http.StatusBadRequest, codeWrongNetwork, "the pages are from another network than the one this server reads")
 		return
 	case len(request.Transactions) > maxCostingTransactions || len(request.Records) > maxVerifyRecords:
 		writeError(w, http.StatusBadRequest, codeInvalidRequest, "too many transactions or records")

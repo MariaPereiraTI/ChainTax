@@ -23,12 +23,16 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"chaintax/api/internal/bundle"
 	"chaintax/api/internal/config"
 	"chaintax/api/internal/secret"
 	"chaintax/api/internal/solana"
 )
+
+// networkCheckTimeout bounds the genesis check of the anchor endpoint.
+const networkCheckTimeout = 15 * time.Second
 
 const (
 	exitVerified      = 0
@@ -144,6 +148,12 @@ func newFetcher() (bundle.Fetcher, error) {
 	}
 	client, err := solana.NewRPCClient(solana.RPCClientConfig{URL: secret.New(rpcURL)})
 	if err != nil {
+		return nil, fmt.Errorf("anchor rpc: %w", err)
+	}
+	// The anchors live on devnet: measure the endpoint instead of trusting its name.
+	ctx, cancel := context.WithTimeout(context.Background(), networkCheckTimeout)
+	defer cancel()
+	if err := client.CheckNetwork(ctx, solana.NetworkDevnet); err != nil {
 		return nil, fmt.Errorf("anchor rpc: %w", err)
 	}
 	dir := strings.TrimSpace(os.Getenv(envRawStoreDir))

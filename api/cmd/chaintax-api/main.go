@@ -64,8 +64,14 @@ func run(logger *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("the RPC endpoint is not %s: %w", solanaConfig.Network, err)
 	}
-	if solanaConfig.Network != solana.NetworkMainnet {
+	if solana.HasMarket(solanaConfig.Network) {
+		logger.Warn("reading "+solanaConfig.Network+": real data, not the development network", "network", solanaConfig.Network)
+	} else {
 		logger.Warn("reading "+solanaConfig.Network+": nothing here is traded, so prices are the mainnet prices of the same asset", "network", solanaConfig.Network)
+	}
+	if len(solanaConfig.Ignored) > 0 {
+		// Names only: the values may hold a key.
+		logger.Warn("variables of the other network are set and not used", "network", solanaConfig.Network, "variables", solanaConfig.Ignored)
 	}
 	store, err := solana.NewFileStore(envOrDefault("CHAINTAX_RAW_STORE_DIR", defaultRawStoreDir))
 	if err != nil {

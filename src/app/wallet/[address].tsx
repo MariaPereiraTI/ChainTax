@@ -5,7 +5,7 @@ import { SectionList } from 'react-native';
 import { readApiConfig } from '@/api/config';
 import { userMessageFor } from '@/api/errors';
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
-import { NetworkBanner } from '@/components/network-banner';
+import { NetworkBadge } from '@/components/network-badge';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
 import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
@@ -14,7 +14,7 @@ import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } f
 import { LedgerEntry } from '@/components/ledger-entry';
 import { TimelineSkeleton } from '@/components/timeline-skeleton';
 import { useWalletTimeline } from '@/hooks/use-wallet-timeline';
-import { networkName, shortenAddress } from '@/lib/format';
+import { shortenAddress } from '@/lib/format';
 import { validateSolanaAddress } from '@/lib/solana-address';
 import { groupTimeline } from '@/lib/timeline';
 
@@ -37,7 +37,7 @@ export default function WalletTimelineScreen() {
 
 function WalletTimeline({ address }: { address: string }) {
   const { state, loadMore, reload } = useWalletTimeline(address);
-  const { useSampleData } = readApiConfig();
+  const { useSampleData, network } = readApiConfig();
   const [proofSubject, setProofSubject] = useState<ProofSubject | null>(null);
 
   if (state.status === 'loading') {
@@ -72,14 +72,14 @@ function WalletTimeline({ address }: { address: string }) {
         stickySectionHeadersEnabled
         ListHeaderComponent={
           <>
+            {network ? <NetworkBadge network={network} /> : null}
             {useSampleData ? <SampleDataBanner /> : null}
-            <NetworkBanner network={state.network} />
             <CoverageNote coverage={state.coverage} />
             <UnreadableNote count={state.coverage.unreadableCount} />
           </>
         }
         ListEmptyComponent={
-          <InfoMessage title="No transactions" text={`This address has no transactions on Solana ${networkName(state.network)}.`} />
+          <InfoMessage title="No transactions" text={`This address has no transactions on Solana ${network === 'mainnet-beta' ? 'mainnet' : 'devnet'}.`} />
         }
         ListFooterComponent={
           <>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { fetchWalletEvents } from '@/api/client';
 import { ApiRequestError, toApiRequestError } from '@/api/errors';
-import type { IsoUtcTime, Network, WalletEventsResponse, WalletTransaction } from '@/api/types';
+import type { IsoUtcTime, WalletEventsResponse, WalletTransaction } from '@/api/types';
 import { appendPage } from '@/lib/timeline';
 
 /**
@@ -32,8 +32,6 @@ export type WalletTimelineState =
   | { status: 'error'; error: ApiRequestError }
   | {
       status: 'ready';
-      /** The network the API read: every page of one wallet comes from the same one. */
-      network: Network;
       transactions: WalletTransaction[];
       nextCursor: string | null;
       coverage: Coverage;
@@ -148,7 +146,6 @@ export function useWalletTimeline(address: string) {
 function firstPageState(page: WalletEventsResponse): ReadyState {
   return {
     status: 'ready',
-    network: page.network,
     transactions: page.transactions,
     nextCursor: page.next_cursor,
     coverage: {

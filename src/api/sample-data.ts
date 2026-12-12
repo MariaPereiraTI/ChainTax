@@ -32,6 +32,8 @@ function referencePrice(
     granularity: '1h',
     queried_at: '2026-12-10T18:04:11Z',
     raw_hash: SAMPLE_HASH,
+    valuation_network: 'mainnet-beta',
+    ...(coinId === 'usd-coin' ? { valuation_mint: MAINNET_USDC_MINT } : {}),
   };
 }
 
@@ -55,10 +57,14 @@ function noPrice(reason: NoPriceReason): NoPriceClaim {
 /** Cursor of the second sample page. The first page is requested without a cursor. */
 export const SAMPLE_SECOND_PAGE_CURSOR = 'sample-page-2';
 
+// Circle's devnet USDC; the API prices it as mainnet USDC and says so on the claim.
+const DEVNET_USDC_MINT = '4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU';
+const MAINNET_USDC_MINT = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
+
 const SOL = { kind: 'native', mint: null, symbol: 'SOL', decimals: 9 } as const;
 const USDC = {
   kind: 'token',
-  mint: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  mint: DEVNET_USDC_MINT,
   symbol: 'USDC',
   decimals: 6,
 } as const;
@@ -89,7 +95,7 @@ export function sampleWalletEvents(address: string, cursor?: string): WalletEven
 function sampleFirstPage(address: string): WalletEventsResponse {
   return {
     address,
-    network: 'mainnet-beta',
+    network: 'devnet',
     transactions: [
       {
         signature: 'SampleSwapSignature1111111111111111111111111111111111111111111',
@@ -170,7 +176,7 @@ function sampleFirstPage(address: string): WalletEventsResponse {
 function sampleSecondPage(address: string): WalletEventsResponse {
   return {
     address,
-    network: 'mainnet-beta',
+    network: 'devnet',
     transactions: [
       {
         signature: 'SamplePaymentSignature1111111111111111111111111111111111111111',
