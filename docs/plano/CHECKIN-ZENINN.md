@@ -80,7 +80,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
 - [x] Validado no celular com os dados de exemplo (duas páginas) em 11/12
 - [x] Testado em 11/12 no celular com a API local (`npm run api`) e uma carteira pública: preços reais com selo Referência, "Sem preço" para token fora da lista, paginação pelo `next_cursor`
-- [ ] Repetir com a carteira da demo (a #044 está fechada: ver o adendo no fim deste arquivo) e, se a #018 sair, com a API publicada
+- [ ] Repetir com a carteira da demo (a #044 está fechada: ver o adendo no fim deste arquivo) e com a API publicada na VM (a #018 é obrigatória desde 12/12)
 - [x] Endereço da carteira da demo criado em 11/12 e registrado em `docs/demo-wallet.json` (`3jpeiA5Lws9cmnUeTh9DnuHomBk8KGdAtqL1sdQ6oBb3`); a chave secreta fica fora do repositório. **Atualização de 12/12:** a demo passou a ser `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe` (a chave do endereço anterior circulou) e a #044 está fechada, com swap, USDC e token fora da lista reais na devnet. A demo roda só na devnet; o app precisa mostrar a rede em cada tela
 - [x] Aviso quando `page.unavailable_count` ou `page.failed_decode_count` for maior que 0: soma as páginas carregadas e diz que essas transações não aparecem nem entram em total. Validado no celular com os dados de exemplo em 11/12 (PR da branch `feature/032b-unreadable-transactions-notice`)
 - ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
@@ -156,7 +156,8 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
 - [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
 - [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
-- [ ] **Decidir como o avaliador roda o projeto.** A #018 (publicar a API) ficou opcional e a demo roda em localhost, mas um APK instalado não alcança a API do seu computador. Caminho A: Wallace publica a API e o APK usa essa URL. Caminho B: tudo local (`npm run api` e o app no Expo Go) e o README deixa de prometer o APK. Sem uma das duas, o APK abre dizendo que a API não está configurada
+- [x] **Decidido em 12/12: caminho A.** A API roda numa VM do time e a Cloudflare expõe com HTTPS (túnel nomeado, URL fixa; a #018 voltou a ser obrigatória, ver `CHECKIN-WALLACE.md`). O APK usa essa URL. O caminho B (tudo local, Expo Go) fica como plano B e o README continua dizendo como rodar assim
+- [ ] **Depende da #018:** o `eas build` só sai depois de existir a URL fixa da API, porque ela fica gravada no APK. Se a URL mudar, o APK precisa ser gerado de novo
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
 
@@ -184,7 +185,7 @@ A #044 está fechada do lado da API e dos dados: a carteira da demo tem históri
 **Carteira da demo:** `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe` (devnet). O endereço anterior (`3jpe…`) deixou de ser a demo: a chave dele circulou em um chat.
 
 **Como rodar**
-1. `CHAINTAX_SOLANA_NETWORK=devnet npm run api` (RPC de devnet no `.env`) e `EXPO_PUBLIC_CHAINTAX_API_URL` apontando para a API local, **sem** `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`.
+1. `CHAINTAX_SOLANA_NETWORK=devnet npm run api` (RPC de devnet no `.env`) e `EXPO_PUBLIC_CHAINTAX_API_URL` apontando para a API local, **sem** `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`. Faça uma vez assim e, quando a VM estiver no ar, **repita contra a URL pública** (é o que o APK usa).
 2. Abra o app e cole o endereço acima. O app deve mostrar a rede **devnet** em cada tela e recusar se a API disser outra rede.
 
 **O que deve aparecer (5 transações reais)**
