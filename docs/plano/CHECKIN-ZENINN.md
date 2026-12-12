@@ -177,7 +177,9 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ## Adendo (12/12/2026): teste de ponta a ponta da #044 no app
 
-A #044 está fechada do lado da API e dos dados: a carteira da demo tem histórico real na devnet e as fixtures estão gravadas. **Falta só o teste no celular com essa carteira, e esse é seu.** Nada aqui exige chave: o app só lê.
+> **O que falta da #044 é exatamente o e2e no app, e ele não foi feito.** Nenhum teste foi aberto no celular com a carteira da demo: o que existe são testes de máquina (API, fixtures, `verify-bundle`). A #044 só vale como entregue para a demo depois que este teste for feito e registrado aqui.
+
+A #044 está fechada do lado da API e dos dados: a carteira da demo tem histórico real na devnet e as fixtures estão gravadas. **Falta o teste no celular com essa carteira, e esse é seu.** Nada aqui exige chave: o app só lê.
 
 **Carteira da demo:** `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe` (devnet). O endereço anterior (`3jpe…`) deixou de ser a demo: a chave dele circulou em um chat.
 
@@ -191,6 +193,8 @@ A #044 está fechada do lado da API e dos dados: a carteira da demo tem históri
 - **Recebimentos de SOL:** dois de 5 SOL do faucet e um de 0,01 SOL vindo do Circuit Breaker (`5RANzouW…`). Os preços de referência dizem que o valor é o preço da mainnet do mesmo ativo, não de negociação. O recebimento mais novo pode estar sem preço até a vela da hora fechar.
 - **Perguntas (#017):** os recebimentos que entram nos totais viram perguntas. Responda uma e veja a resposta ficar no aparelho.
 - **Folha (#032):** confira a folha com os mesmos dados.
+
+**Resultado do e2e: PENDENTE.** Preencha aqui quando fizer.
 
 **O que registrar neste arquivo** (marque os itens acima que fecham a #032 e a #018): o que passou, o que não passou, e uma captura de tela de cada tela. **Nenhuma captura pode mostrar chave, URL de RPC com chave ou o `.env`.** Se algo falhar, anote a tela e o passo, e não conserte no escuro.
 

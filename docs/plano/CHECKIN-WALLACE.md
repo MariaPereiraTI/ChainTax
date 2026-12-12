@@ -14,7 +14,7 @@
 
 ## ⚠️ Urgente (hoje, 11/12)
 
-- [x] **#044 carteira da demo.** Fechada em 12/12: endereço em [`docs/demo-wallet.json`](../demo-wallet.json), histórico real na devnet, fixtures gravadas e a transferência do Circuit Breaker conferida como `proven`. Resta só o teste de ponta a ponta no app, com a Zeninn (adendo em `CHECKIN-ZENINN.md`).
+- [x] **#044 carteira da demo.** Dados e API fechados em 12/12: endereço em [`docs/demo-wallet.json`](../demo-wallet.json), histórico real na devnet, fixtures gravadas e a transferência do Circuit Breaker conferida como `proven`. **O que falta é o teste de ponta a ponta (e2e) no app, no celular, com essa carteira. Ele não foi feito** e é da Zeninn (adendo em `CHECKIN-ZENINN.md`).
 - [ ] **Ajustar e mesclar o PR #3** (#010 a #013 e #018) depois da revisão. Santozz-x começa a #033 em cima do `Decimal` e a #035 em cima do endpoint, então eles precisam estar na `develop` hoje.
 
 ## Padrões obrigatórios
@@ -95,7 +95,7 @@
 ## Entrega 14/12
 
 ### [x] #044 — [QA] Carteira da demo 🟡
-`priority: critical` · `dia: 11/12` · **0,25 dia** · **fechada em 12/12; só falta o teste no app (Zeninn)**
+`priority: critical` · `dia: 11/12` · **0,25 dia** · **dados e API fechados em 12/12; FALTA o e2e no app (Zeninn), ainda não feito**
 - [x] Escolher a carteira da demo e registrar o endereço em [`docs/demo-wallet.json`](../demo-wallet.json). Só o endereço público: o ChainTax nunca precisa da chave privada
 - [x] Conferido em 11/12: a API local, com RPC com chave, responde `200` para ela, e a leitura direta da devnet mostra a carteira só com SOL de teste e sem trocas. **A carteira ainda não tem histórico de demo**
 - [x] **Transações da demo na devnet feitas em 12/12** pelo Jeiel, com as próprias chaves: USDC da Circle, troca de 1 SOL por 10 USDC e um token fora da lista (`7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis`). As assinaturas estão em [`api/testdata/devnet-demo/manifest.json`](../../api/testdata/devnet-demo/manifest.json) e no PR #46
