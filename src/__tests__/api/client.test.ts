@@ -193,7 +193,7 @@ describe('fetchCosting and sealAnswer', () => {
   it('fails with a config error in sample mode instead of calling the network', async () => {
     const fetchImpl = jest.fn();
 
-    const error = await captureError(fetchCosting({ method: 'fifo', transactions: [], records: [] }, { config: { baseUrl: '', useSampleData: true }, fetchImpl }));
+    const error = await captureError(fetchCosting({ method: 'fifo', transactions: [], records: [] }, { config: { baseUrl: '', useSampleData: true, network: 'devnet' }, fetchImpl }));
 
     expect(error.kind).toBe('config');
     expect(fetchImpl).not.toHaveBeenCalled();
