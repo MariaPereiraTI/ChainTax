@@ -1,5 +1,5 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
@@ -28,9 +28,22 @@ export default function ResultScreen() {
 }
 
 function Result({ address }: { address: string }) {
-  const { state, reload } = useResult(address);
+  const { state, reload, refresh } = useResult(address);
   const { network } = readApiConfig();
   const [method, setMethod] = useState<CostingMethod>('fifo');
+
+  // Coming back from the questions costs again, so the range shows the answers just given. The
+  // first focus is the screen opening: it already reads everything.
+  const firstFocus = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      refresh();
+    }, [refresh]),
+  );
 
   if (state.status === 'loading') {
     const text =

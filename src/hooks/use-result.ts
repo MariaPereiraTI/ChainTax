@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { fetchCosting } from '@/api/client';
 import { toApiRequestError, userMessageFor } from '@/api/errors';
-import type { CostingMethod, CostingResponse, Network } from '@/api/types';
+import type { CostingMethod, CostingResponse, Network, WalletTransaction } from '@/api/types';
 import { LedgerStoreError, readLedger } from '@/lib/ledger-store';
 import { readWholeHistory } from '@/lib/read-history';
 
@@ -29,27 +29,20 @@ function messageFor(error: unknown): string {
 export function useResult(address: string) {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<ResultState>({ status: 'loading', pagesRead: 0 });
+  // The history that was read: costing again after an answer needs no new read.
+  const history = useRef<{ network: Network; transactions: WalletTransaction[]; complete: boolean } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
 
     async function load() {
-      const { network, transactions, complete } = await readWholeHistory(address, signal, (pagesRead) =>
+      history.current = await readWholeHistory(address, signal, (pagesRead) =>
         setState({ status: 'loading', pagesRead }),
       );
-      const records = await readLedger();
-      const [fifo, averageCost] = await Promise.all([
-        fetchCosting({ method: 'fifo', network, transactions, records }, { signal }),
-        fetchCosting({ method: 'average_cost', network, transactions, records }, { signal }),
-      ]);
-      if (!signal.aborted) {
-        setState({
-          status: 'ready',
-          network,
-          historyComplete: complete,
-          byMethod: { fifo, average_cost: averageCost },
-        });
+      const next = await costHistory(signal);
+      if (!signal.aborted && next) {
+        setState(next);
       }
     }
 
@@ -61,11 +54,39 @@ export function useResult(address: string) {
     return () => controller.abort();
   }, [address, attempt]);
 
+  /** Costs the history already read under the answers now on the device. */
+  async function costHistory(signal?: AbortSignal): Promise<ResultState | null> {
+    const read = history.current;
+    if (!read) {
+      return null;
+    }
+    const { network, transactions, complete } = read;
+    const records = await readLedger();
+    const [fifo, averageCost] = await Promise.all([
+      fetchCosting({ method: 'fifo', network, transactions, records }, { signal }),
+      fetchCosting({ method: 'average_cost', network, transactions, records }, { signal }),
+    ]);
+    return { status: 'ready', network, historyComplete: complete, byMethod: { fifo, average_cost: averageCost } };
+  }
+
+  /**
+   * Costs again with the history already read. Called when the screen comes back into view, so
+   * an answer given meanwhile narrows the range. A failure keeps the result that is on screen.
+   */
+  const refresh = useCallback(() => {
+    if (!history.current) {
+      return;
+    }
+    costHistory()
+      .then((next) => next && setState(next))
+      .catch(() => undefined);
+  }, []);
+
   // Starting over shows the loading state at once; the effect then reads again.
   const reload = () => {
     setState({ status: 'loading', pagesRead: 0 });
     setAttempt((value) => value + 1);
   };
 
-  return { state, reload };
+  return { state, reload, refresh };
 }

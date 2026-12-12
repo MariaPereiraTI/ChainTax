@@ -1,4 +1,5 @@
 import { renderHook, waitFor } from '@testing-library/react-native';
+import { act } from 'react';
 
 import { fetchCosting, fetchWalletEvents } from '@/api/client';
 import { sampleWalletEvents } from '@/api/sample-data';
@@ -53,4 +54,33 @@ it('shows an error when the costing is refused', async () => {
   const { result: hook } = await renderHook(() => useResult(ADDRESS));
 
   await waitFor(() => expect(hook.current.state.status).toBe('error'));
+});
+
+it('costs again with the history already read, so an answer given meanwhile narrows the range', async () => {
+  const { result: hook } = await renderHook(() => useResult(ADDRESS));
+  await waitFor(() => expect(hook.current.state.status).toBe('ready'));
+  costing.mockImplementation(async (body) => result(body.method, '30.000000'));
+
+  await act(async () => {
+    hook.current.refresh();
+  });
+
+  await waitFor(() => {
+    const state = hook.current.state;
+    expect(state.status === 'ready' && state.byMethod.fifo.total.gain?.lo).toBe('30.000000');
+  });
+  expect(events).toHaveBeenCalledTimes(1);
+  expect(costing).toHaveBeenCalledTimes(4);
+});
+
+it('keeps the result on screen when costing again fails', async () => {
+  const { result: hook } = await renderHook(() => useResult(ADDRESS));
+  await waitFor(() => expect(hook.current.state.status).toBe('ready'));
+  costing.mockRejectedValue(new Error('offline'));
+
+  await act(async () => {
+    hook.current.refresh();
+  });
+
+  expect(hook.current.state.status).toBe('ready');
 });

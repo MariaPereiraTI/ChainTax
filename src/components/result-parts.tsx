@@ -104,7 +104,7 @@ function SaleRow({ sale, totalGain }: { sale: CostedSale; totalGain: CostingResp
       </View>
       {range ? (
         <>
-          <Text className="mt-1 font-plex-medium text-base text-credit" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="mt-1 font-plex-medium text-base text-paper" style={{ fontVariant: ['tabular-nums'] }}>
             {range}
           </Text>
           {share !== null ? (
