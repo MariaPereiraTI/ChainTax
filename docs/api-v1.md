@@ -274,6 +274,41 @@ Request body, at most 4 KiB, unknown fields refused:
 
 Response `200`: the sealed record, in the envelope of [`ledger.md`](ledger.md), with `type: "answer"`, `id: "ans:" + the first 16 digits of prev_hash`, `created_at` from the server clock and `payload: {question_id, event_id, value}`. The question id is `q:` + the event id. A later answer to the same event replaces the earlier one; nothing is edited. Errors: `400 invalid_answer` (value, event id or prev_hash), `400 invalid_request` (body).
 
+## `POST /v1/costing`
+
+Costs the wallet's history and builds the queue of questions (#016, #017). It is **stateless**: it reads nothing from the chain and calls no price source. Every number comes from the price claims of the transactions the app sends, which are the pages it already read from `GET /v1/wallets/{address}/events`. Body, at most 8 MiB and 2000 transactions, unknown fields refused:
+
+```json
+{ "method": "fifo", "transactions": [ /* Transaction objects, as the events route returned them */ ], "records": [ /* the device's ledger chain; answers only matter */ ] }
+```
+
+| Field | Description |
+|---|---|
+| `method` | Required: `fifo` or `average_cost`. The API never picks one for the user. |
+| `transactions` | Pages concatenated, in any order; the engine orders by `block_time`. The same event twice is refused. |
+| `records` | The chain of the ledger on the device. It is verified first (a chain that does not verify is refused with `invalid_ledger`), and a later answer to an event replaces an earlier one. May be omitted. |
+
+**What is costed.** Every event with `in_totals: true`, one holding per asset (`SOL` or the mint). The unit price of an event is the `lo_usd`..`hi_usd` range of its claim, so a result is a range. A `no_price` claim gives an unknown price, never zero. An event with `in_totals: false` and a `fee` are left out: fees are not modelled in v1. An event with no `block_time` cannot be placed in order: it is listed in `skipped` and never guessed.
+
+**Questions.** Each `receipt` (an asset came in, nothing went out) is ambiguous: the chain does not say if it was paid for (`market_value`) or free (`no_cost`). While a question is open its unit cost is the whole range from 0 to the market high, so the result covers both answers. The queue is open questions first, then `dont_know`, then answered; inside each, by value of information (`voi`) descending. `voi` is how much the width of the asset's gain shrinks in the worst case when answered, and `null` when the receipt has no market price. See [`questions.md`](questions.md).
+
+Response `200`:
+
+```json
+{
+  "method": "fifo",
+  "events": 5,
+  "assets": [ { "asset": "<mint or SOL>", "symbol": "USDC", "ledger": { "sales": [ { "id": "<event id>", "gain": { "lo": "20.000000", "hi": "32.000000" }, "reason": "" } ], "remaining": [], "pool": null, "total": {} } } ],
+  "total": { "gain": { "lo": "20.000000", "hi": "32.000000" }, "sales": 1, "known": 1, "unknown": [], "complete": true },
+  "questions": [ { "id": "q:<event id>", "event_id": "<event id>", "asset": "<mint>", "hypotheses": ["market_value", "no_cost"], "state": "open", "voi": "10.000000" } ],
+  "skipped": []
+}
+```
+
+A sale has no `gain` and says why in `reason`: `insufficient_lots` (the history sent does not hold what was sold, usually because older pages were not read), `lot_unpriced` or `sale_unpriced`. `total.gain` adds only the sales whose gain is known; `total.unknown` lists the rest and `total.complete` is `false` while any is left out. Read every page (`history_complete: true`) before trusting a total.
+
+Errors: `invalid_request` (not one JSON object with the documented fields, a `method` that is not one of the two, too many transactions, or an event the engine cannot use such as an inverted price range or a duplicate id) and `invalid_ledger` (the chain does not verify or holds an answer that cannot be read).
+
 ## `POST /v1/ledger/verify`
 
 Checks a chain the device sends, without storing it. Body: `{ "records": [ ... ] }`, at most 1 MiB and 4096 records.
@@ -298,7 +333,8 @@ Every error returns this body, with a stable `code` the app can switch on. `mess
 | 400 | `invalid_cursor` | The cursor is malformed or does not belong to this address. |
 | 400 | `invalid_limit` | `limit` is not an integer from 1 to 20. |
 | 400 | `invalid_answer` | `POST /v1/answers`: the value, event id or prev_hash is not valid. |
-| 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. |
+| 400 | `invalid_request` | `POST` routes: the body is not one JSON object with the documented fields, or is too large. `POST /v1/costing` also: a method other than `fifo` or `average_cost`, or an event the engine cannot use. |
+| 400 | `invalid_ledger` | `POST /v1/costing`: the `records` chain does not verify or holds an answer that cannot be read. |
 | 429 | `rate_limited` | Too many requests from this client. The `Retry-After` header gives the seconds to wait. |
 | 502 | `upstream_unavailable` | The Solana RPC failed or timed out after retries. Retry later. |
 | 500 | `internal` | Unexpected failure. The response never includes stack traces, keys or the RPC URL. |

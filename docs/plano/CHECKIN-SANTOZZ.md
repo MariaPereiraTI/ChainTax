@@ -18,7 +18,7 @@
 | #035 preço nos eventos | ✅ mesclado | PR #9 |
 | #033b token listado fora de SOL, USDC e USDT | ✅ mesclado | PR #10 |
 | #019 proteções da API | ✅ mesclado | PR #13 |
-| #016 lotes e resultado em faixa | ✅ motor mesclado, **não ligado à API** | PR #14 |
+| #016 lotes e resultado em faixa | ✅ motor mesclado; **ligado à API** em `POST /v1/costing` (PR em revisão) | PR #14 |
 | #034 preço por pools (cauda longa) | ✅ mesclado, **desligado por padrão**; o app explica o preço por pools | PR #15 e `feature/034b-app-pool-prices` |
 | #015 replay | ✅ mesclado: `go run ./cmd/replay`, ver [`docs/replay.md`](../replay.md) | PR #32 |
 | #045 integração como juiz | 🔒 falta histórico na carteira da demo (#044: endereço registrado em [`docs/demo-wallet.json`](../demo-wallet.json), sem transações ainda) e um RPC com chave no `.env` local; roda em localhost | PR #22 |
@@ -122,7 +122,7 @@ Os mesmos de todo o time (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#pa
 - [x] Aritmética de intervalos; lotes por FIFO e custo médio; resultado de cada venda como faixa (`api/internal/costing`, 11/12)
 - [x] Testes de propriedade: lote nunca negativo, quantidade conservada, e o resultado exato (calculado à parte, em racionais) sempre dentro da faixa
 - Venda sem preço, lote sem preço ou venda maior que o estoque dá **resultado desconhecido com o motivo** (`sale_unpriced`, `lot_unpriced`, `insufficient_lots`); o total soma só as vendas conhecidas e diz quantas ficaram de fora
-- **Ainda não está ligado à API:** o motor recebe movimentos e devolve o livro, mas nenhum endpoint o chama. Quem monta os movimentos a partir dos eventos e dos preços da #035 é a próxima etapa (#045 ou antes)
+- **Ligado à API em `POST /v1/costing`** (12/12): o app manda as páginas que já leu e a cadeia do livro; a API monta os movimentos a partir dos eventos e das faixas de preço da #035, roda o motor por ativo e devolve o resultado em faixa, o total e a fila de perguntas da #017. Sem estado: não lê a rede nem busca preço. Taxas de rede não entram; só vale com o histórico inteiro (`complete`). Tela de perguntas é do app
 
 ### [x] #019 — [SECURITY] Proteções da API *(PR #13, mesclado em 11/12)*
 `priority: high` · dep: #018 (Wallace) · **1,5 dia**
