@@ -109,6 +109,149 @@ Se o Windows classificar a rede como **Pública**, a regra `Private` não vale.
 Prefira o túnel abaixo a abrir a porta em uma rede pública (Wi-Fi de evento,
 hotel ou universidade). Só use `-Profile Public` se a rede for confiável.
 
+## Rodar numa VM Linux com systemd (sem Docker)
+
+Foi assim que a API subiu para a #018. A VM é Ubuntu 22.04 com IP fixo na rede
+da libvirt; o computador que a hospeda não pode suspender, senão a API e o
+túnel caem junto.
+
+Tudo roda como **serviços de usuário**, sem `root`: a API escuta em
+`127.0.0.1:8080`, que é porta alta, e quem fala com a internet é o `cloudflared`
+rodando na mesma máquina. Nada da API aparece na rede local.
+
+### 1. Compilar fora da VM
+
+A VM não precisa de Go. Compile onde o repositório está e copie o binário:
+
+```bash
+cd api
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 GOTOOLCHAIN=auto \
+  go build -trimpath -ldflags='-s -w' -o /tmp/chaintax-api ./cmd/chaintax-api
+scp /tmp/chaintax-api <usuário>@<vm>:~/apis/bin/
+```
+
+O `cloudflared` **não** pode ser copiado de uma distribuição mais nova: ele é
+ligado dinamicamente à glibc e morre com `GLIBC_ABI_DT_RELR not found`. Baixe o
+oficial dentro da VM:
+
+```bash
+curl -fsSL -o ~/apis/bin/cloudflared \
+  https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+chmod +x ~/apis/bin/cloudflared
+```
+
+### 2. O `.env` da VM
+
+Copie o `.env.example` e preencha. Três variáveis mudam em relação à máquina de
+desenvolvimento:
+
+| Variável | Valor na VM | Por quê |
+|---|---|---|
+| `CHAINTAX_API_ADDR` | `127.0.0.1:8080` | só loopback; quem expõe é o túnel |
+| `CHAINTAX_TRUSTED_PROXY_HEADER` | `CF-Connecting-IP` | sem isso o limite por IP vê todo mundo como `127.0.0.1` |
+| `CHAINTAX_RAW_STORE_DIR` | caminho absoluto | o serviço não roda da raiz do repositório |
+
+A chave da CoinGecko e a URL do RPC ficam **só** no `.env` da VM, em modo `600`.
+O RPC de devnet precisa de chave: o endpoint público devolve `429` e a API passa
+a responder `502`.
+
+### 3. Serviços que sobem no boot
+
+Um serviço de usuário só sobe sem login se o usuário tiver *linger*:
+
+```bash
+loginctl enable-linger "$USER"
+```
+
+`~/.config/systemd/user/chaintax-api.service`:
+
+```ini
+[Unit]
+Description=ChainTax API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/apis/chaintax
+ExecStart=%h/apis/bin/chaintax-api
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+A API lê o `.env` do diretório de trabalho sozinha, então não precisa de
+`EnvironmentFile`.
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now chaintax-api.service
+```
+
+### 4. O túnel e a URL que muda
+
+Um túnel **nomeado**, com domínio na conta da Cloudflare, tem URL fixa e é o que
+a #018 pede: a URL fica gravada no APK, e um túnel rápido quebra o app instalado
+a cada reinício.
+
+Sem domínio, o túnel rápido sorteia um host novo a cada start do `cloudflared`,
+e aí a URL precisa ser lida da saída dele. Um invólucro resolve:
+
+```bash
+#!/bin/bash
+# tunnel.sh <nome> <porta>
+NOME="$1"; PORTA="$2"
+URLFILE="$HOME/apis/run/$NOME.url"
+mkdir -p "$HOME/apis/run"; rm -f "$URLFILE"
+"$HOME/apis/bin/cloudflared" tunnel --no-autoupdate --url "http://127.0.0.1:$PORTA" 2>&1 |
+while IFS= read -r linha; do
+  printf '%s\n' "$linha"
+  if [ ! -s "$URLFILE" ]; then
+    url=$(printf '%s' "$linha" | grep -oE 'https://[a-z0-9][a-z0-9-]*\.trycloudflare\.com' | head -1)
+    [ -n "$url" ] && printf '%s\n' "$url" > "$URLFILE"
+  fi
+done
+```
+
+Registre como outro serviço de usuário, com `After=chaintax-api.service`. Quem
+precisa da URL lê `~/apis/run/<nome>.url`.
+
+### 5. Retenção (obrigatória)
+
+A API não apaga nada: quem apaga é o host. As respostas brutas do RPC contêm o
+endereço e o histórico da carteira, e a decisão #002 limita a guarda a 30 dias.
+
+`~/apis/retencao.sh`:
+
+```bash
+#!/bin/bash
+DIAS=30
+RAW="$HOME/apis/chaintax/data"
+find "$RAW" -maxdepth 1 -name '*.json' -type f -mtime +$DIAS -delete
+journalctl --user --vacuum-time=${DIAS}d
+```
+
+O log de acesso vai para o journal do usuário, então ele entra na mesma janela.
+Com um `.timer` de `OnCalendar=daily` e `Persistent=true`, a limpeza se recupera
+se a VM estiver desligada na hora marcada.
+
+Depois de 30 dias um `raw_hash` antigo passa a responder `404`, e o app precisa
+dizer isso. Uma resposta apagada é buscada e guardada de novo no próximo pedido
+igual.
+
+### 6. Conferir
+
+```bash
+systemctl --user is-active chaintax-api
+ss -ltn | grep 8080          # só 127.0.0.1
+npm run smoke:api -- <url pública> <carteira da demo>
+```
+
+O log de acesso registra o **padrão** da rota, não o valor: `/v1/raw/{hash}` e
+`/v1/wallets/{address}/events` aparecem sem o hash e sem o endereço.
+
 ## Expor na internet com HTTPS
 
 O host escolhido é a própria máquina, com um túnel HTTPS na frente. O túnel
@@ -197,6 +340,9 @@ Sai com código 1 se algo falhar. O limite de requisições por IP vale também
 para ele: se aparecer `429`, espere o `Retry-After` e rode de novo.
 
 ## Manter no ar
+
+Em Linux com systemd, isto está em
+[Serviços que sobem no boot](#3-serviços-que-sobem-no-boot).
 
 Sem um terminal aberto, registre a API no Agendador de Tarefas do Windows para
 ela subir no logon. Compile o binário uma vez:
@@ -301,6 +447,9 @@ A API guarda respostas brutas e o log por **até 30 dias** (decisão #002 em
 contêm o endereço e o histórico da carteira. Uma resposta apagada é buscada e
 guardada de novo no próximo pedido igual.
 
+Em Linux com systemd, use o `.timer` de
+[Retenção (obrigatória)](#5-retenção-obrigatória).
+
 Windows: crie `%LOCALAPPDATA%\ChainTax\cleanup.ps1` (troque o caminho do
 repositório):
 
@@ -368,7 +517,9 @@ formato, então a versão antiga as lê.
 
 ## Host escolhido: máquina local
 
-A API roda na máquina do time, com `cloudflared` na frente para HTTPS. Não há
+A API roda na máquina do time (ou numa VM dela, veja
+[Rodar numa VM Linux com systemd](#rodar-numa-vm-linux-com-systemd-sem-docker)),
+com `cloudflared` na frente para HTTPS. Não há
 custo de nuvem e o armazenamento bruto fica local. Em troca, a máquina precisa
 ficar ligada, sem suspender, e o túnel precisa continuar rodando. O túnel rápido
 muda de URL ao reiniciar; para o avaliador testar depois do envio, use uma URL
