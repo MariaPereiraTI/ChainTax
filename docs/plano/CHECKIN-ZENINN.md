@@ -107,7 +107,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 `priority: critical` · `dia: 14/12` · dep: tudo acima · **0,5 a 1 dia**
 - [x] Trocar os `TODO` do README pelo estado real e marcar como planejado tudo o que ficou para depois: feito em 11/12 (branch `docs/039-readme`): status do app, seções da CoinGecko e da Solana, instalação no Android, testes, link do Circuit Breaker. A cadeia até a resposta bruta, o resultado em faixa e a fila de perguntas estão como planejados
 - [ ] Restam 3 `TODO` no README, só para o envio: screenshots, link do APK e link do vídeo
-- [ ] Reler o README contra o código antes do envio (o texto novo foi escrito a partir das rotas e dos endpoints, não linha a linha)
+- [x] Reler o README contra o código, feito em 12/12 (branch `docs/039-readme-reread`): resumo do estado de hoje com a tela de perguntas, tabela de variáveis no lugar da cópia do `.env.example` (que tinha se desviado), tabela da API com `costing`, `answers` e `ledger/verify`, controles de segurança que já existem, e dois trechos que diziam mais do que o código faz (tabelas de lookup e swap em vários saltos). Falta reler de novo depois da escolha entre os caminhos A e B da #040, que muda a seção "Install on Android"
 - [ ] 2 a 4 screenshots, link do APK (depende de gerar o build, #040) e vídeo de 3 minutos acessível sem login
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
