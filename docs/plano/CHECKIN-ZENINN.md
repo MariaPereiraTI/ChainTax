@@ -31,7 +31,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | 09–10/12 | ✅ #003 contrato da API · #000b CI · #030 + #031 estrutura do app e tela de endereço (PR #4, validado no celular) | — |
 | 11/12 (sex) | Chave para o time · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
-| 12/12 (sáb) | #032 (fim, com a API real) · #017 tela de perguntas (feita) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
+| 12/12 (sáb) | #032 (fim, com a API real) · #017 tela de perguntas (feita) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Santozz-x) |
 | 13/12 (dom) | #045 integração e teste como juiz *(com Wallace e Santozz-x)*. **Congelamento no fim do dia** | #035, #018 |
 | 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com apoio do time)* | tudo acima |
 
@@ -99,7 +99,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - **Critério de aceite:** responder uma pergunta da carteira da demo e ver a resposta guardada no aparelho
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
-`priority: critical` · `dia: 13/12` · dep: #035 (Santozz-x), #018 (Wallace) · **1 dia**
+`priority: critical` · `dia: 13/12` · dep: #035 (Santozz-x), #018 (Santozz-x) · **1 dia**
 - [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
@@ -113,7 +113,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
 ### ~~#041 — [FRONT] Versão web publicada~~ *(cancelada em 11/12: a decisão foi entregar o app React Native)*
-`priority: critical` · `dia: 12/12` · dep: #030, #018 (Wallace) · **0,5 dia**
+`priority: critical` · `dia: 12/12` · dep: #030, #018 (Santozz-x) · **0,5 dia**
 - [ ] Gerar e publicar a versão web do app (o `expo export` para web já funciona; revisar `web.output` no `app.json`)
 - [ ] CORS na API liberando só a origem da versão web (combinar com Wallace)
 - **Critério de aceite:** o link abre num navegador limpo e mostra a linha do tempo da carteira da demo
@@ -156,7 +156,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
 - [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
 - [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
-- [x] **Decidido em 12/12: caminho A.** A API roda numa VM do time e a Cloudflare expõe com HTTPS (túnel nomeado, URL fixa; a #018 voltou a ser obrigatória, ver `CHECKIN-WALLACE.md`). O APK usa essa URL. O caminho B (tudo local, Expo Go) fica como plano B e o README continua dizendo como rodar assim
+- [x] **Decidido em 12/12: caminho A.** A API roda numa VM do time e a Cloudflare expõe com HTTPS (túnel nomeado, URL fixa; a #018 voltou a ser obrigatória, ver `CHECKIN-SANTOZZ.md`). O APK usa essa URL. O caminho B (tudo local, Expo Go) fica como plano B e o README continua dizendo como rodar assim
 - [ ] **Depende da #018:** o `eas build` só sai depois de existir a URL fixa da API, porque ela fica gravada no APK. Se a URL mudar, o APK precisa ser gerado de novo
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
