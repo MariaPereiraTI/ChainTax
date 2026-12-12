@@ -144,11 +144,13 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 ### [ ] #037 — [FRONT] "Por que este número?"
 `priority: high` · dep: #014 (Wallace), #036 · **2 dias**
 - [ ] De qualquer valor: resultado → lote → operação → preço → resposta bruta → hash
+- [ ] **A API já tem a rota da resposta bruta (#037b):** `GET /v1/raw/{hash}` devolve o corpo guardado de um `raw_hash` (de `transactions[].raw_hash`, `price.raw_hash` ou `pools[].raw_hash`) depois de conferir o SHA-256. Contrato em [`docs/api-v1.md`](../api-v1.md). `404` quer dizer que a resposta não está mais guardada: o app mostra o hash e diz isso, sem inventar o corpo
 - [ ] Link para o explorador Solana só por clique explícito
 
 ### [ ] #038 — [FEATURE] Pacote do contador
 `priority: medium` · dep: #014 (Wallace), #015 (Santozz-x), #036 · **2 dias**
 - [ ] CSV + metodologia + respostas brutas com hash + respostas do usuário, exportado pelo app
+- [ ] **A API já monta o pacote (#038b):** `POST /v1/export` com `method`, `network`, `pages` (as páginas **exatamente como a API serviu**, de uma só carteira) e `records` (a cadeia do livro). Responde um ZIP (`application/zip`); o app o salva ou compartilha. Diferente do `/v1/costing`, que recebe só as transações. Contrato em [`docs/api-v1.md`](../api-v1.md)
 
 ### [ ] #040 — [DEVOPS] Build distribuível do app
 `priority: medium` · dep: #030 · **1,5 dia**

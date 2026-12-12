@@ -13,7 +13,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
-> **Today** (Dec 12) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. For a receipt that could have cost nothing, the **questions screen** asks whether it was paid for, free, or unknown, and keeps each answer as a sealed record on the device. The Go API reads the wallet over RPC, derives events from balance changes, prices them with CoinGecko and seals the answers. The result range, the question queue ordered by value, ownership proofs and the accountant package are the target, not what works yet: each is marked **(planned)** below.
+> **Today** (Dec 12) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. For a receipt that could have cost nothing, the **questions screen** asks whether it was paid for, free, or unknown, and keeps each answer as a sealed record on the device. The Go API reads the wallet over RPC, derives events from balance changes, prices them with CoinGecko and seals the answers. The result range, the question queue ordered by value, and ownership proofs are the target, not what works yet: each is marked **(planned)** below. The API can already build the accountant package (`POST /v1/export`) and serve a stored raw response (`GET /v1/raw/{hash}`); the app does not call them yet.
 
 Paste a public Solana address. ChainTax:
 
@@ -21,7 +21,7 @@ Paste a public Solana address. ChainTax:
 2. **Prices every event in USD at the time it happened**, using CoinGecko historical, on-chain and pool data, and shows how much you can trust each price.
 3. **Computes your result as a range** when the data is coarse, instead of pretending to be exact.
 4. **Asks you the few questions that matter most** ("Is this address one of your wallets?") and shows how much each answer would narrow the range.
-5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline.
+5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline. The API builds the package today (`POST /v1/export`); the export button in the app is **(planned)**.
 
 ChainTax is read-only. It never asks for a private key, never signs a transaction for you, and never moves funds.
 
@@ -109,13 +109,15 @@ npx eas-cli@latest build -p android --profile preview
 
 `EXPO_PUBLIC_CHAINTAX_API_URL` is embedded in the APK at build time and is public, so it must point to the published API and never carry a secret. Until the API is published, run the app with Expo Go as described above.
 
-### 4. Check the numbers yourself (planned)
+### 4. Check the numbers yourself
 
 ```bash
-chaintax replay
+cd api
+go run ./cmd/replay -raw data/raw page.json      # a saved page of GET /v1/wallets/{address}/events
+go run ./cmd/verify-ledger ledger.jsonl          # the answers chain
 ```
 
-`replay` recomputes every total from the raw responses stored in the ledger, **with no network calls and no AI**, and compares the output byte for byte. Exit codes: `0` identical, `1` differs, `2` could not verify.
+`replay` rebuilds a saved page from the raw responses it cites, **with no network calls and no AI**, and compares it with the page. Exit codes: `0` identical, `1` differs, `2` could not verify. What it rebuilds and what it leaves out is in [`docs/replay.md`](docs/replay.md) (Portuguese). The accountant package from `POST /v1/export` carries the pages, the raw responses and the ledger so the receiver can run both commands on it. Replaying the costs of a whole ledger is **(planned)**.
 
 ### 5. Run the tests
 
@@ -198,7 +200,7 @@ Each answer is stored as a sealed record and becomes part of the evidence. "I do
 
 Every value opens its chain: result → lot → operation → price → raw CoinGecko response → hash.
 
-Today, tapping a USD value opens a sheet with the price per unit, the candle it came from, the distance to the transaction, the request that was made and the SHA-256 of the raw response. The API returns only that hash, not the response itself, so the last link of the chain, the raw response, is **(planned)**.
+Today, tapping a USD value opens a sheet with the price per unit, the candle it came from, the distance to the transaction, the request that was made and the SHA-256 of the raw response. The API keeps the response and serves it by that hash (`GET /v1/raw/{hash}`), but the app does not show it yet, so the last link of the chain in the app is **(planned)**.
 
 ---
 
@@ -366,6 +368,8 @@ The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1
 | `POST /v1/costing` | `method`, `network`, the pages already read, the ledger chain | The result per asset and the queue of questions |
 | `POST /v1/answers` | `prev_hash`, `event_id`, `value` | The answer sealed as the next record of the chain on the device |
 | `POST /v1/ledger/verify` | `records` | Whether the chain verifies and where it breaks |
+| `GET /v1/raw/{hash}` | `hash` (path): the `raw_hash` of a transaction or a price | The stored response, after checking it hashes to `hash` |
+| `POST /v1/export` | `method`, `network`, the pages exactly as served, the ledger chain | A ZIP: CSV of events and results, methodology, answers, pages and the raw responses they cite, checkable with `replay` and `verify-ledger` |
 | `GET /v1/price` (planned) | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 
 A missing price is not an error: it is a `no_price` claim inside a `200`. `429` carries `Retry-After` when a client sends too many requests.
@@ -468,7 +472,7 @@ One rule runs through both projects: **external data can only add caution, never
 | Fake token or address poisoning | Quarantine, outside every total |
 | Forged rule pack | Signature checked against a known public key; without a valid one the lens does not run |
 | Edited ledger | Hash chain and replay catch it |
-| Address exposure | The API receives public wallet addresses. It logs only an abbreviated address, deletes raw responses and logs after 30 days, and keeps no ledger: the ledger lives on the device, and the API seals and verifies records without storing them (decision #002). It is served over TLS with a per-IP rate limit; authentication is not decided. Explorer links open only on click |
+| Address exposure | The API receives public wallet addresses. It logs only an abbreviated address, keeps raw responses and logs for 30 days at most (the host deletes them with the cleanup job in [`docs/DEPLOY.md`](docs/DEPLOY.md); the API process does not), and keeps no ledger: the ledger lives on the device, and the API seals and verifies records without storing them (decision #002). It is served over TLS with a per-IP rate limit; authentication is not decided. Explorer links open only on click |
 | Secret in logs or errors | Secrets wrapped in a type that prints `[redacted]`; secret scanning in CI; HTTP clients refuse redirects and use fixed hosts |
 | Generated text with an invented number | No language model in the number path; any future generated text passes a mechanical number checker |
 
