@@ -108,11 +108,11 @@ func ReplayPage(ctx context.Context, page []byte, raw RawReader, engine *events.
 		return report
 	}
 
-	// The page names its network. A name the API does not read is left as the
-	// default, so that the comparison below reports it.
-	report.network = networkMainnet
-	if saved.Network == solana.NetworkDevnet {
-		report.network = solana.NetworkDevnet
+	// The page names its network. A name the API does not read is replaced by
+	// the default, so that the comparison below reports it.
+	report.network = solana.DefaultNetwork
+	if known, err := solana.ParseNetwork(saved.Network); err == nil {
+		report.network = known
 	}
 	rebuilt := saved
 	rebuilt.Network = report.network

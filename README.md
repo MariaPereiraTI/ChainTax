@@ -36,7 +36,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 - Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
 - 3-minute video: `TODO: link, added at submission`
 
-The demo runs on **Solana devnet**: the wallet history is read from devnet (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#devnet-mode)) and every page says `devnet`. Nothing is traded on devnet, so a price is the market price of the same asset, and each price says so (`valuation_network`).
+The demo runs on **Solana devnet**: the wallet history is read from devnet (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#networks-devnet-by-default-mainnet-on-purpose)) and every page says `devnet`. Nothing is traded on devnet, so a price is the market price of the same asset, and each price says so (`valuation_network`).
 
 ---
 
@@ -69,6 +69,7 @@ COINGECKO_API_KEY=
 # May contain a credential: it is never printed or written to the ledger.
 CHAINTAX_SOLANA_NETWORK=devnet
 SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
+EXPO_PUBLIC_CHAINTAX_NETWORK=devnet
 
 # Address the API listens on. ":8080" accepts connections from the whole network,
 # which a phone needs during development. Use "127.0.0.1:8080" when it does not.
@@ -99,6 +100,8 @@ npm run api      # API on :8080 (health and wallet events)
 ```
 
 Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](docs/rodar-no-celular.md).
+
+**Networks.** Everything runs on devnet: the API (`CHAINTAX_SOLANA_NETWORK`, devnet when unset), the app (`EXPO_PUBLIC_CHAINTAX_NETWORK`, devnet when unset), the tests and the demo. Mainnet-beta is supported and off: it needs its own endpoint, `CHAINTAX_SOLANA_NETWORK=mainnet-beta` and `CHAINTAX_ALLOW_MAINNET=true`, with no code change. The API checks the node's genesis hash at start-up, and the app refuses a page of another network. Details and the table of variables: [`docs/api-v1.md`](docs/api-v1.md#networks-devnet-by-default-mainnet-on-purpose).
 
 Paste a Solana address and wait for the timeline. The app reads the API at
 `EXPO_PUBLIC_CHAINTAX_API_URL`; on a phone, use the computer's LAN IP or the

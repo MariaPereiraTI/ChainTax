@@ -1,6 +1,6 @@
 # Contexto da entrega da API v1 — #010, #011, #012, #013 e #018
 
-> **Histórico (12/12/2026):** este documento descreve a API quando ela lia só a mainnet-beta. A demo agora roda só na devnet (`CHAINTAX_SOLANA_NETWORK=devnet`); o que vale hoje está em [`docs/api-v1.md`](../api-v1.md#devnet-mode).
+> **Histórico (12/12/2026):** este documento descreve a API quando ela lia só a mainnet-beta. A demo agora roda só na devnet (`CHAINTAX_SOLANA_NETWORK=devnet`); o que vale hoje está em [`docs/api-v1.md`](../api-v1.md#networks-devnet-by-default-mainnet-on-purpose).
 
 > **Última atualização:** 11/12/2026.
 > **PR ativo:** [#5 — feat(api): deliver the v1 wallet events contract](https://github.com/MariaPereiraTI/ChainTax/pull/5) (`feature/018-publish-api` → `develop`).

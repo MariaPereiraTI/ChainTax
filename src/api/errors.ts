@@ -6,7 +6,8 @@ export type ApiRequestErrorKind =
   | 'timeout'
   | 'aborted'
   | 'http'
-  | 'invalid_response';
+  | 'invalid_response'
+  | 'wrong_network';
 
 interface ApiRequestErrorDetails {
   status?: number;
@@ -50,6 +51,8 @@ export function userMessageFor(error: ApiRequestError): string {
       return 'ChainTax took too long to answer. Try again in a moment.';
     case 'invalid_response':
       return 'ChainTax sent an unexpected answer. Try again later.';
+    case 'wrong_network':
+      return 'The ChainTax API is reading a different Solana network than this app is set for.';
     case 'aborted':
       return 'The request was cancelled.';
     case 'http':

@@ -118,7 +118,7 @@
 - [x] Limite simples de requisições, para a chave da CoinGecko não se esgotar
 - [x] URL do RPC só em HTTPS (`http://` só para loopback), a porta só é anunciada depois de aberta e `HEAD` na rota de saúde, para monitor de uptime *(revisão de 11/12, Santozz-x)*
 - [x] `npm run smoke:api -- <url> [carteira]` confere a API publicada: HTTPS, saúde, formato dos erros e uma página de eventos
-- [ ] **RPC com chave, também para a demo local.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência. A URL com a chave vai só no `.env` local (ignorado pelo Git) em `CHAINTAX_SOLANA_RPC_URL`. **Esta linha não é opcional**
+- [ ] **RPC com chave, também para a demo local.** O RPC público devolve `429` (e `403` para clientes Go nesta máquina); com ele a API responde `502` com frequência. A URL com a chave (RPC da devnet) vai só no `.env` local (ignorado pelo Git) em `SOLANA_DEVNET_RPC_URL`. **Esta linha não é opcional**
 - [ ] *(opcional)* Escolher o host, publicar com HTTPS e guardar os segredos (chave da CoinGecko, URL do RPC) só nas variáveis de ambiente do host
 - [ ] *(opcional)* Passar a URL pública para o app (`EXPO_PUBLIC_CHAINTAX_API_URL`)
 - [ ] *(opcional)* Manter a API no ar até o resultado (22/12). Sem publicação, a entrega precisa ser reproduzível (#045)

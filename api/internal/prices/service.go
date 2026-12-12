@@ -88,13 +88,10 @@ func New(cfg Config) (*Service, error) {
 	if now == nil {
 		now = time.Now
 	}
-	network := cfg.Network
-	switch network {
-	case "":
-		network = solana.NetworkMainnet
-	case solana.NetworkMainnet, solana.NetworkDevnet:
-	default:
-		return nil, fmt.Errorf("prices: unknown network %q", network)
+	// The network is never guessed: a price for the wrong network looks right.
+	network, err := solana.ParseNetwork(cfg.Network)
+	if err != nil {
+		return nil, fmt.Errorf("prices: %w", err)
 	}
 	slots := make(chan struct{}, maxConcurrentRequests)
 	return &Service{
@@ -122,7 +119,7 @@ func (s *Service) Price(ctx context.Context, mint *string, at *time.Time) Claim 
 		return noPrice(ReasonMissingBlockTime)
 	}
 	coin, reason := s.coinID(ctx, mint)
-	if reason == ReasonUnsupportedAsset && s.poolPrices && s.network != solana.NetworkDevnet && mint != nil && mintPattern.MatchString(*mint) {
+	if reason == ReasonUnsupportedAsset && s.poolPrices && solana.HasMarket(s.network) && mint != nil && mintPattern.MatchString(*mint) {
 		return s.priceFromPools(ctx, *mint, *at)
 	}
 	if reason != "" {
