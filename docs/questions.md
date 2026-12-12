@@ -60,5 +60,18 @@ aparelho mandar. O contrato das duas rotas está em [`api-v1.md`](api-v1.md).
 
 ## O que falta para o usuário ver as perguntas
 
-A fila de uma carteira precisa do motor de custo sobre o histórico inteiro, com
-preços. Esse passo ainda não existe na API (#016). A tela de perguntas é do app.
+`POST /v1/costing` liga as duas partes: o app manda as páginas que já leu de
+`GET /v1/wallets/{address}/events` e a cadeia do livro, e recebe o resultado em
+faixa por ativo, o total e a fila de perguntas. Cada recebimento (`receipt`) com
+`in_totals: true` vira uma pergunta; trocas e pagamentos não, porque o custo
+deles está nas pernas da própria operação. O contrato está em
+[`api-v1.md`](api-v1.md).
+
+Limites desta etapa, ditos para ninguém confiar no que não está lá:
+
+- **Só vale com o histórico inteiro.** Com páginas faltando, uma venda pode ter
+  gasto lotes que não foram lidos e sai `insufficient_lots`, sem ganho; o total
+  diz `complete: false`.
+- **Taxas de rede não entram no custo.** A taxa em SOL não é tratada como venda.
+- **Transferência entre carteiras próprias** continua sem hipótese (acima).
+- **A tela de perguntas é do app** (#017).
