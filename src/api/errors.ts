@@ -64,6 +64,10 @@ function userMessageForCode(error: ApiRequestError): string {
     case 'invalid_cursor':
     case 'invalid_limit':
       return 'The app sent an invalid request. Go back and try again.';
+    case 'invalid_answer':
+    case 'invalid_request':
+    case 'invalid_ledger':
+      return 'ChainTax could not use that answer. Go back and try again.';
     case 'rate_limited':
       return error.retryAfterSeconds
         ? `Too many requests. Try again in ${error.retryAfterSeconds} seconds.`
