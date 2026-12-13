@@ -7,6 +7,7 @@ import { intervalText, saleReasonText, shareOfRange } from '@/lib/result';
 import { explorerUrl, findSaleSource } from '@/lib/why';
 
 import { CoinGeckoAttribution } from './coingecko-attribution';
+import { Diamond } from './diamond';
 import { noPriceReasonText } from './proof-mark';
 import { RawCheckRow } from './raw-check-row';
 import { METHOD_LABEL } from './result-parts';
@@ -28,7 +29,10 @@ interface WhySheetProps {
 
 function Step({ number, title, children }: { number: number; title: string; children: React.ReactNode }) {
   return (
-    <View className="mt-5 border-l-2 border-brass pl-3">
+    <View className="ml-1 mt-5 border-l border-rule pl-4">
+      <View className="absolute -left-[4.5px] top-1.5">
+        <Diamond size={8} />
+      </View>
       <Text accessibilityRole="header" className="font-plex-semibold text-sm text-paper">
         {number}. {title}
       </Text>
@@ -55,7 +59,8 @@ export function WhySheet({ subject, transactions, network, onClose }: WhySheetPr
       <View className="flex-1 justify-end bg-black/60">
         <Pressable accessibilityLabel="Dismiss" className="flex-1" onPress={onClose} />
         {subject ? (
-          <View className="max-h-[92%] rounded-t-2xl border-t border-rule bg-leaf">
+          <View className="max-h-[92%] rounded-t-3xl border-t border-brass/40 bg-leaf">
+            <View importantForAccessibility="no" className="mt-2.5 h-1 w-10 self-center rounded-full bg-rule" />
             <View className="flex-row items-center justify-between px-5 pt-2">
               <Text accessibilityRole="header" className="font-plex-semibold text-lg text-paper">
                 Why this number?
@@ -90,7 +95,7 @@ function WhyChain({ subject, transactions, network }: { subject: WhySubject; tra
     <>
       <Step number={1} title="The result">
         {range ? (
-          <Text className="mt-1 font-plex-medium text-2xl text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+          <Text className="mt-1 font-plex-medium text-3xl text-paper" style={{ fontVariant: ['tabular-nums'] }}>
             {range}
           </Text>
         ) : (
