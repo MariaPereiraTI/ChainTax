@@ -1,10 +1,12 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
 import type { CostingMethod } from '@/api/types';
 import { ExportButton } from '@/components/export-button';
+import { Diamond } from '@/components/diamond';
+import { PressableScale } from '@/components/motion';
 import { NetworkBadge } from '@/components/network-badge';
 import { WhySheet, type WhySubject } from '@/components/why-sheet';
 import { AssetSales, MethodPicker, ResultHeadline } from '@/components/result-parts';
@@ -66,18 +68,25 @@ function Result({ address }: { address: string }) {
       <ResultHeadline result={result} historyComplete={state.historyComplete} />
       <MethodPicker selected={method} byMethod={state.byMethod} onSelect={setMethod} />
       {openQuestions > 0 ? (
-        <Pressable
+        <PressableScale
           accessibilityRole="button"
           accessibilityLabel={`Answer ${openQuestions} open questions to narrow the range`}
-          className="mx-4 mt-4 min-h-11 justify-center border-l-2 border-brass bg-leaf px-3 py-2.5 active:opacity-60"
+          wrapperStyle={{ marginHorizontal: 16, marginTop: 16 }}
+          className="min-h-11 flex-row items-start gap-3 rounded-lg border border-rule bg-leaf px-4 py-3 active:bg-ink"
           onPress={() => router.push({ pathname: '/questions/[address]', params: { address } })}>
-          <Text className="font-plex-semibold text-sm text-brass">
-            {openQuestions} open {openQuestions === 1 ? 'question' : 'questions'}
-          </Text>
-          <Text className="mt-0.5 text-xs leading-5 text-muted">
-            While a receipt is unanswered its cost covers both cases, so the range is wider than it needs to be.
-          </Text>
-        </Pressable>
+          <View className="pt-1.5">
+            <Diamond />
+          </View>
+          <View className="flex-1">
+            <Text className="font-plex-semibold text-sm text-brass">
+              {openQuestions} open {openQuestions === 1 ? 'question' : 'questions'}
+            </Text>
+            <Text className="mt-0.5 text-xs leading-5 text-muted">
+              While a receipt is unanswered its cost covers both cases, so the range is wider than it needs to be.
+            </Text>
+          </View>
+          <Text className="font-plex-medium text-lg text-brass">›</Text>
+        </PressableScale>
       ) : null}
       <View>
         {result.assets.map((asset) => (

@@ -9,12 +9,16 @@
   <meta property="og:title" content="ChainTax — every number in your Solana wallet, with proof" />
   <meta property="og:description" content="Read-only. Every US dollar value linked to the source and the raw response it came from." />
   <meta property="og:type" content="website" />
+  <meta property="og:image" content="/assets/og.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="ChainTax: every number in your wallet, with the proof behind it." />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" />
-  <link rel="preload" as="image" href="assets/jacarezin.png" imagesrcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x" />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-serif-600.woff2" crossorigin />
+  <link rel="preload" as="font" type="font/woff2" href="assets/fonts/ibm-plex-sans.woff2" crossorigin />
+  <link rel="preload" as="image" href="assets/jaca-peek.webp" type="image/webp" />
   <link rel="stylesheet" href="styles.css" />
 
   <script>document.documentElement.classList.add('js');</script>
@@ -55,22 +59,16 @@
           </ul>
         </div>
 
-        <!-- The counter: the mascot serves from behind the card -->
+        <!-- The counter: the mascot peeks over the edge of the card, magnifying glass in hand -->
         <div class="counter">
           <div class="mascot" id="mascot" aria-hidden="true">
             <div class="mascot__rise">
-              <img class="mascot__img" src="assets/jacarezin.png" srcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x"
-                   width="331" height="447" alt="" fetchpriority="high" decoding="async" />
+              <img class="mascot__img" src="assets/jaca-peek.webp" width="886" height="430" alt="" fetchpriority="high" decoding="async" />
             </div>
           </div>
 
           <div class="audit-card" id="open-wallet">
             <div class="audit-card__head">
-              <div class="jaca" id="jaca" data-state="idle" aria-hidden="true">
-                <span class="jaca__ripple"></span>
-                <span class="jaca__ripple jaca__ripple--late"></span>
-                <img class="jaca__img" src="assets/jacarezin-agua.png" width="441" height="213" alt="" decoding="async" />
-              </div>
               <p class="audit-card__status" id="status" role="status" aria-live="polite">
                 Paste a Solana address to open it in the app, or see a sample report.
               </p>
@@ -162,27 +160,75 @@
       </div>
     </section>
 
-    <!-- WHY -->
-    <section class="section" aria-labelledby="benefits-title">
+    <!-- WHY: three claims, each one shown rather than only told -->
+    <section class="section beats" aria-labelledby="benefits-title">
       <div class="container">
         <h2 class="section__title reveal" id="benefits-title">No black box between your wallet and your accountant.</h2>
-        <div class="benefits">
-          <article class="benefit reveal">
-            <p class="benefit__num">01</p>
-            <h3 class="benefit__title">Read-only</h3>
-            <p class="benefit__text">You give the public address and nothing else. No private key, no seed phrase, no transaction to sign.</p>
-          </article>
-          <article class="benefit reveal" style="--delay:120ms">
-            <p class="benefit__num">02</p>
-            <h3 class="benefit__title">Priced at the right time</h3>
-            <p class="benefit__text">Every transaction gets its CoinGecko US dollar price at the moment it happened, with the range of that hour.</p>
-          </article>
-          <article class="benefit reveal" style="--delay:240ms">
-            <p class="benefit__num">03</p>
-            <h3 class="benefit__title">Proof on every value</h3>
-            <p class="benefit__text">Tap a number to see its source, its price candle and the hash of the raw response. What has no price is shown, never dropped.</p>
-          </article>
-        </div>
+        <ol class="beat-list">
+
+          <li class="beat">
+            <div class="beat__copy">
+              <p class="beat__num">01</p>
+              <h3 class="beat__title">Read-only</h3>
+              <p class="beat__text">You give the public address and nothing else. No private key, no seed phrase, no transaction to sign.</p>
+            </div>
+            <div class="stage stage--ask" role="group" aria-label="What ChainTax asks for: the public address. Never a private key, a seed phrase or a signature.">
+              <p class="stage__kicker">What ChainTax asks for</p>
+              <ul class="ask" aria-hidden="true">
+                <li><span class="ask__what">Public address <code>7xKX…gAsU</code></span><span class="ask__tag ask__tag--yes">asked</span></li>
+                <li class="is-no" style="--d:650ms"><span class="ask__what">Private key</span><span class="ask__tag ask__tag--no">never</span></li>
+                <li class="is-no" style="--d:800ms"><span class="ask__what">Seed phrase</span><span class="ask__tag ask__tag--no">never</span></li>
+                <li class="is-no" style="--d:920ms"><span class="ask__what">Signature</span><span class="ask__tag ask__tag--no">never</span></li>
+              </ul>
+            </div>
+          </li>
+
+          <li class="beat">
+            <div class="beat__copy">
+              <p class="beat__num">02</p>
+              <h3 class="beat__title">Priced at the right time</h3>
+              <p class="beat__text">Every transaction gets its CoinGecko US dollar price at the moment it happened, with the range of that hour.</p>
+            </div>
+            <div class="stage stage--price" role="group" aria-label="Example: 12 SOL received on Nov 3, 2026 at 09:14 UTC. The hour ranged from $181.90 to $182.85 and $182.40 was used, so the value is $2,188.80.">
+              <p class="stage__kicker">Received · 12 SOL · Nov 3, 2026 09:14 UTC</p>
+              <div aria-hidden="true">
+                <div class="range">
+                  <span class="range__band"></span>
+                  <span class="range__pin" style="--at:52.6%" data-label="$182.40 used"></span>
+                </div>
+                <div class="range__ends"><span>$181.90<small>low of the hour</small></span><span>$182.85<small>high of the hour</small></span></div>
+                <p class="stage__formula"><span>12 × $182.40</span><strong data-count="218880">$2,188.80</strong></p>
+              </div>
+              <p class="stage__source">CoinGecko · 1 h candle from 09:00</p>
+            </div>
+          </li>
+
+          <li class="beat">
+            <div class="beat__copy">
+              <p class="beat__num">03</p>
+              <h3 class="beat__title">Proof on every value</h3>
+              <p class="beat__text">Tap a number to see its source, its price candle and the hash of the raw response. What has no price is shown, never dropped.</p>
+            </div>
+            <div class="stage stage--lens">
+              <p class="stage__kicker"><span class="lens__hint-fine">Move over the number to read its proof</span><span class="lens__hint-touch">Touch and drag over the number</span></p>
+              <div class="lens" id="lens">
+                <div class="lens__face lens__face--value">
+                  <p class="lens__big">$2,188.80</p>
+                  <p class="lens__sub">12 SOL received · Nov 3, 2026</p>
+                  <p class="lens__sub">Proof level: reference</p>
+                </div>
+                <div class="lens__face lens__face--proof">
+                  <p class="lens__big">4f1c2a9e07b3</p>
+                  <p class="lens__sub">SHA-256 of the raw response</p>
+                  <p class="lens__sub">Signature 5xR9kL…Ka7Lm3</p>
+                </div>
+                <span class="lens__ring" aria-hidden="true"></span>
+              </div>
+              <button type="button" class="btn--link" id="lens-toggle" aria-pressed="false">Show the whole proof</button>
+            </div>
+          </li>
+
+        </ol>
       </div>
     </section>
 
@@ -201,6 +247,7 @@
         </div>
 
         <div class="statement reveal" id="statement" role="img" aria-label="Sample monthly summary: received $3,112.80, sent $1,013.10, net for the month $2,099.70, with one transaction without a price.">
+          <span class="statement__stamp" aria-hidden="true">Proof: reference</span>
           <div class="statement__head">
             <div>
               <p class="statement__kicker">Monthly summary · sample</p>
@@ -217,6 +264,27 @@
             <span>4 transactions, each with its proof</span>
             <button type="button" class="btn--link btn--on-paper" id="export">Download the sample as CSV</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- THE APP -->
+    <section class="section showcase" aria-labelledby="app-title">
+      <div class="container showcase__grid">
+        <div class="showcase__copy">
+          <h2 class="section__title" id="app-title">The same proof, in your pocket.</h2>
+          <p class="section__lead">ChainTax is an Android app. Paste an address and every result is a range, with each sale linked to its transaction and its price.</p>
+          <a href="https://github.com/MariaPereiraTI/ChainTax#install-on-android" class="btn btn--ghost" rel="noopener">Install it on Android</a>
+        </div>
+        <div class="phones">
+          <figure class="phone phone--back">
+            <img src="assets/app-questions.webp" width="600" height="1086" loading="lazy" decoding="async"
+                 alt="The ChainTax questions screen: each receipt asks whether it cost you anything, with three answers to choose from." />
+          </figure>
+          <figure class="phone phone--front">
+            <img src="assets/app-result.webp" width="600" height="1086" loading="lazy" decoding="async"
+                 alt="The ChainTax result screen: a realized result of $57.77 to $58.13 under FIFO, and $28.70 to $58.13 under average cost." />
+          </figure>
         </div>
       </div>
     </section>
@@ -246,6 +314,18 @@
           <a href="#open-wallet" class="btn btn--primary" data-focus-input>Open my wallet</a>
           <p>Takes less than a minute. No account needed.</p>
         </div>
+      </div>
+    </section>
+
+    <!-- READ-ONLY, BY DESIGN -->
+    <section class="guard" aria-labelledby="guard-title">
+      <div class="container guard__grid">
+        <div class="guard__copy">
+          <p class="guard__kicker">Read-only, by design</p>
+          <h2 class="section__title" id="guard-title">Your keys stay with you.</h2>
+          <p class="section__lead">ChainTax never asks for a private key, a seed phrase, a wallet connection or a signature of any kind, and it never moves funds. The public address is enough.</p>
+        </div>
+        <img class="guard__img" src="assets/jaca-guard.webp" width="509" height="766" loading="lazy" decoding="async" alt="" />
       </div>
     </section>
 
@@ -280,6 +360,7 @@
 
     <!-- FINAL CTA -->
     <section class="section final-cta" aria-labelledby="final-title">
+      <img class="cta__mascot" src="assets/jaca-wave.webp" width="663" height="894" loading="lazy" decoding="async" alt="" />
       <div class="container reveal">
         <h2 class="section__title" id="final-title">Close the month with numbers you can prove.</h2>
         <p class="section__lead">Paste an address and see every value next to where it came from.</p>

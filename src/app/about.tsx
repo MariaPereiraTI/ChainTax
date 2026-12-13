@@ -3,6 +3,8 @@ import Constants from 'expo-constants';
 import { Linking, Pressable, ScrollView, View } from 'react-native';
 
 import { CoinGeckoAttribution } from '@/components/coingecko-attribution';
+import { Mascot } from '@/components/mascot';
+import { Reveal } from '@/components/motion';
 import { Text } from '@/components/text';
 
 const SOURCE_URL = 'https://github.com/MariaPereiraTI/ChainTax';
@@ -29,8 +31,13 @@ export default function AboutScreen() {
     <>
       <Stack.Screen options={{ title: 'About' }} />
       <ScrollView className="bg-ink" contentInsetAdjustmentBehavior="automatic" contentContainerClassName="px-5 pb-8 pt-4">
-        <Text className="font-plex-semibold text-3xl text-paper">ChainTax</Text>
-        {version ? <Text className="mt-1 text-xs text-faint">Version {version}</Text> : null}
+        <Reveal style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <View>
+            <Text className="font-plex-semibold text-3xl text-paper">ChainTax</Text>
+            {version ? <Text className="mt-1 text-xs text-faint">Version {version}</Text> : null}
+          </View>
+          <Mascot pose="guard" width={72} />
+        </Reveal>
         <Text className="mt-3 text-base leading-6 text-muted">
           A read-only ledger of a Solana wallet in US dollars. Every value shows the price behind it, and a result is
           a range, never a single number the data cannot support.

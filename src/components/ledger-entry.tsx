@@ -46,15 +46,35 @@ function signedAmount(event: WalletEvent): string {
 function DateColumn({ blockTime }: { blockTime: string | null }) {
   const date = localDayAndMonth(blockTime);
   return (
-    <View className="w-11 items-start pt-0.5">
+    <View className="h-14 w-12 items-center justify-center rounded-md border border-rule bg-ink">
       {date ? (
         <>
-          <Text className="font-plex-semibold text-lg leading-6 text-muted">{date.day}</Text>
-          <Text className="text-xs text-faint">{date.month}</Text>
+          <Text className="font-plex-semibold text-lg leading-6 text-paper">{date.day}</Text>
+          <Text className="text-[11px] uppercase leading-4 text-faint">{date.month}</Text>
         </>
       ) : (
         <Text className="font-plex-semibold text-lg leading-6 text-faint">–</Text>
       )}
+    </View>
+  );
+}
+
+const KIND_GLYPH: Record<TransactionKind, string> = {
+  swap: '⇄',
+  payment: '↗',
+  receipt: '↙',
+  fee: '·',
+  unclassified: '?',
+};
+
+/** A small round glyph that says what kind of movement this is before the words are read. */
+function KindGlyph({ kind }: { kind: TransactionKind }) {
+  return (
+    <View
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden
+      className="h-6 w-6 items-center justify-center rounded-full border border-brass/40">
+      <Text className="font-plex-medium text-xs text-brass">{KIND_GLYPH[kind] ?? KIND_GLYPH.unclassified}</Text>
     </View>
   );
 }
@@ -81,7 +101,7 @@ function Tappable({ subject, onExplain, className, hitSlop, children }: Tappable
       accessibilityHint="Shows where this value comes from"
       hitSlop={hitSlop}
       android_ripple={{ color: `${colors.brass}2a` }}
-      className={`${className} active:bg-leaf`}
+      className={`${className} active:opacity-60`}
       onPress={() => onExplain(subject)}>
       {children}
     </Pressable>
@@ -96,7 +116,7 @@ function EventLine({ event, onExplain }: { event: WalletEvent; onExplain?: Expla
   return (
     <Tappable subject={subject} onExplain={onExplain} className="min-h-11 justify-center gap-1 py-2">
       <View className="flex-row items-baseline justify-between gap-3">
-        <Text className={`flex-1 font-plex-medium text-[15px] ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
+        <Text className={`flex-1 font-plex-medium text-base ${amountColor}`} style={{ fontVariant: ['tabular-nums'] }}>
           {subject.title}
         </Text>
         {price.proof_level === 'reference' ? (
@@ -154,12 +174,15 @@ export function LedgerEntry({
   const { kind, block_time: blockTime, succeeded, events, fee, signature } = transaction;
 
   return (
-    <View className="flex-row gap-3 border-b border-rule bg-ink px-4 py-4">
+    <View className="mx-4 mb-3 flex-row gap-3 rounded-lg border border-rule bg-leaf p-3">
       <DateColumn blockTime={blockTime} />
 
       <View className="flex-1">
         <View className="flex-row items-baseline justify-between gap-3">
-          <Text className="font-plex-semibold text-base text-paper">{kindLabel(kind)}</Text>
+          <View className="flex-row items-center gap-2">
+            <KindGlyph kind={kind} />
+            <Text className="font-plex-semibold text-base text-paper">{kindLabel(kind)}</Text>
+          </View>
           <Text className="text-xs text-faint">
             {blockTime ? displayLocalTime(blockTime) : 'Time unknown'}
           </Text>
@@ -176,7 +199,7 @@ export function LedgerEntry({
         ) : null}
 
         {fee ? <FeeLine fee={fee} onExplain={onExplain} /> : null}
-        <Text selectable className="pt-1 text-xs text-faint">
+        <Text selectable className="mt-2 border-t border-rule pt-2 text-xs text-faint">
           {shortenAddress(signature, 8)}
         </Text>
       </View>

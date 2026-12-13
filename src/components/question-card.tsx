@@ -1,10 +1,12 @@
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import type { AnswerValue } from '@/api/types';
 import type { QuestionItem } from '@/hooks/use-questions';
 import { displayLocalDate, displayLocalTime, displayTokenAmount, displayUsd, shortenAddress } from '@/lib/format';
 import { ANSWER_LABEL, narrowingText } from '@/lib/questions';
 
+import { Diamond } from './diamond';
+import { PressableScale } from './motion';
 import { Text } from './text';
 
 const CHOICES: AnswerValue[] = ['market_value', 'no_cost', 'dont_know'];
@@ -34,7 +36,7 @@ export function QuestionCard({ item, saving, busy, onAnswer }: QuestionCardProps
     : 'Time not given by the network';
 
   return (
-    <View className="border-b border-rule px-4 py-5" accessibilityLabel={`Question about ${asset}`}>
+    <View className="mx-4 mb-3 rounded-lg border border-rule bg-leaf p-4" accessibilityLabel={`Question about ${asset}`}>
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="font-plex-medium text-xl text-credit" style={{ fontVariant: ['tabular-nums'] }}>
           +{displayTokenAmount(event.amount)} {asset}
@@ -47,23 +49,25 @@ export function QuestionCard({ item, saving, busy, onAnswer }: QuestionCardProps
         The chain shows this arrived, not why. Did it cost you anything?
       </Text>
 
-      <View className="mt-3 gap-2">
+      <View className="mt-3">
         {CHOICES.map((value) => {
           const selected = item.answer === value;
           return (
-            <Pressable
+            <PressableScale
               key={value}
+              wrapperStyle={{ marginTop: 8 }}
               accessibilityRole="button"
               accessibilityState={{ selected, disabled: busy }}
               disabled={busy}
-              className={`min-h-11 justify-center rounded-md border px-3 py-2 active:opacity-60 ${
-                selected ? 'border-brass bg-leaf' : 'border-rule'
+              className={`min-h-11 flex-row items-center gap-2.5 rounded-md border px-3 py-2 ${
+                selected ? 'border-brass bg-ink' : 'border-rule'
               }`}
               onPress={() => onAnswer(item.question.event_id, value)}>
+              <Diamond size={8} hollow={!selected} />
               <Text className={selected ? 'font-plex-semibold text-sm text-brass' : 'text-sm text-paper'}>
                 {ANSWER_LABEL[value]}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>

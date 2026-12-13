@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
-import { Pressable } from 'react-native';
+import { View } from 'react-native';
 
+import { Diamond } from './diamond';
+import { PressableScale } from './motion';
 import { Text } from './text';
 
 interface QuestionsLinkProps {
@@ -16,15 +18,20 @@ export function QuestionsLink({ address, receiptCount }: QuestionsLinkProps) {
   }
   const subject = receiptCount === 1 ? '1 receipt' : `${receiptCount} receipts`;
   return (
-    <Pressable
+    <PressableScale
+      wrapperStyle={{ marginHorizontal: 16, marginTop: 12 }}
       accessibilityRole="button"
       accessibilityLabel={`Answer questions about ${subject}`}
-      className="mx-4 mt-3 min-h-11 justify-center border-l-2 border-brass bg-leaf px-3 py-2.5 active:opacity-60"
+      className="min-h-11 flex-row items-start gap-3 rounded-lg border border-rule bg-leaf px-4 py-3 active:bg-ink"
       onPress={() => router.push({ pathname: '/questions/[address]', params: { address } })}>
-      <Text className="font-plex-semibold text-sm text-brass">Answer questions</Text>
-      <Text className="mt-0.5 text-xs leading-5 text-muted">
-        {subject} may have cost nothing. Your answers narrow the result.
-      </Text>
-    </Pressable>
+      <View className="pt-1.5"><Diamond /></View>
+      <View className="flex-1">
+        <Text className="font-plex-semibold text-sm text-brass">Answer questions</Text>
+        <Text className="mt-0.5 text-xs leading-5 text-muted">
+          {subject} may have cost nothing. Your answers narrow the result.
+        </Text>
+      </View>
+      <Text className="font-plex-medium text-lg text-brass">›</Text>
+    </PressableScale>
   );
 }

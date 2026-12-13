@@ -11,7 +11,7 @@ import { Text } from './text';
 export function NetworkBadge({ network }: { network: Network }) {
   if (network === 'devnet') {
     return (
-      <View className="mx-4 mt-3 border-l-2 border-brass bg-leaf px-3 py-2.5">
+      <View className="mx-4 mt-3 rounded-lg border border-rule bg-leaf px-4 py-3">
         <Text className="font-plex-semibold text-sm text-brass">Solana devnet</Text>
         <Text className="mt-0.5 text-xs leading-5 text-muted">
           This is a test network. Nothing is traded here, so its prices are mainnet prices of the same asset.

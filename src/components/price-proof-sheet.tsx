@@ -46,17 +46,19 @@ function ReferenceBody({ claim }: { claim: ReferencePriceClaim }) {
 
   return (
     <>
-      <View className="mt-1 flex-row items-baseline justify-between gap-3">
-        <Text className="font-plex-medium text-3xl text-paper" style={{ fontVariant: ['tabular-nums'] }}>
-          ≈ {displayUsd(claim.value_usd.point)}
-        </Text>
-        <ProofMark level="reference" />
+      <View className="mt-3 rounded-lg border border-rule bg-ink p-4">
+        <View className="flex-row items-baseline justify-between gap-3">
+          <Text className="font-plex-medium text-4xl text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+            ≈ {displayUsd(claim.value_usd.point)}
+          </Text>
+          <ProofMark level="reference" />
+        </View>
+        {range ? (
+          <Text className="mt-1 text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+            Range {range}
+          </Text>
+        ) : null}
       </View>
-      {range ? (
-        <Text className="mt-0.5 text-sm text-muted" style={{ fontVariant: ['tabular-nums'] }}>
-          Range {range}
-        </Text>
-      ) : null}
       <Text className="mt-3 text-sm leading-5 text-paper">{verdictLine(claim)}</Text>
 
       <View className="mt-3 border-t border-rule">
@@ -88,7 +90,7 @@ function ReferenceBody({ claim }: { claim: ReferencePriceClaim }) {
 function NoPriceBody({ claim }: { claim: NoPriceClaim }) {
   return (
     <>
-      <View className="mt-1 flex-row items-baseline justify-between gap-3">
+      <View className="mt-3 flex-row items-baseline justify-between gap-3 rounded-lg border border-rule bg-ink p-4">
         <Text className="font-plex-medium text-2xl text-paper">No price</Text>
         <ProofMark level="no_price" />
       </View>
@@ -114,7 +116,8 @@ export function PriceProofSheet({ subject, onClose }: PriceProofSheetProps) {
       <View className="flex-1 justify-end bg-black/60">
         <Pressable accessibilityLabel="Dismiss" className="flex-1" onPress={onClose} />
         {subject ? (
-          <View className="max-h-[90%] rounded-t-2xl border-t border-rule bg-leaf">
+          <View className="max-h-[90%] rounded-t-3xl border-t border-brass/40 bg-leaf">
+            <View importantForAccessibility="no" className="mt-2.5 h-1 w-10 self-center rounded-full bg-rule" />
             <View className="flex-row items-center justify-between px-5 pt-2">
               <Text accessibilityRole="header" className="font-plex-semibold text-lg text-paper">
                 Why this number?
