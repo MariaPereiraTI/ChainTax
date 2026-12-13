@@ -79,7 +79,7 @@ function Questions({ address }: { address: string }) {
         </View>
       }
       ListEmptyComponent={
-        <InfoMessage title="Nothing to ask" text="No receipt in this wallet needs an answer." />
+        <InfoMessage pose="wave" title="Nothing to ask" text="No receipt in this wallet needs an answer." />
       }
       className="bg-ink"
       contentInsetAdjustmentBehavior="automatic"
