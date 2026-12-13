@@ -47,12 +47,16 @@ export const ANSWER_LABEL: Record<AnswerValue, string> = {
 };
 
 /**
- * How much an answer narrows the range, in the API's own words: the value of information is the
- * least the range shrinks whatever the answer is. Null when it is unknown or would not narrow it.
+ * How much an answer narrows the range, in the API's own terms: the value of information is the
+ * least the range shrinks whatever the answer is. Null when the API gave none (a receipt with no
+ * market price has nothing to measure).
  */
 export function narrowingText(voi: DecimalString | null | undefined): string | null {
-  if (typeof voi !== 'string' || /^0*(\.0*)?$/.test(voi)) {
+  if (typeof voi !== 'string') {
     return null;
+  }
+  if (/^0*(\.0*)?$/.test(voi)) {
+    return 'Answering does not narrow the range today.';
   }
   const amount = displayUsd(voi);
   return amount === UNAVAILABLE_TEXT ? null : `Answering narrows the range by at least ${amount}, whatever you answer.`;
