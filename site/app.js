@@ -63,7 +63,6 @@ const form = $('audit-form');
 const submit = $('submit');
 const submitLabel = $('submit-label');
 const statusEl = $('status');
-const jaca = $('jaca');
 const mascot = $('mascot');
 const results = $('sample-report');
 const rowsEl = $('ledger-rows');
@@ -72,7 +71,6 @@ const rowsEl = $('ledger-rows');
 // Mascots
 // ===========================================================================
 function setStatus(state, message, tone) {
-  jaca.dataset.state = state;
   if (message) statusEl.textContent = message;
   if (tone) statusEl.dataset.tone = tone; else delete statusEl.dataset.tone;
 }
@@ -86,7 +84,7 @@ function react(kind) {
   mascot.addEventListener('animationend', () => mascot.classList.remove(cls), { once: true });
 }
 
-// He leans toward the pointer and ducks behind the counter as you scroll away.
+// He leans toward the pointer.
 function followPointer() {
   const hero = document.querySelector('.hero');
   let frame = 0;
@@ -96,22 +94,10 @@ function followPointer() {
     frame = requestAnimationFrame(() => {
       const r = mascot.getBoundingClientRect();
       const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-      mascot.style.setProperty('--tilt', `${Math.max(-5, Math.min(5, dx * 12)).toFixed(2)}deg`);
+      mascot.style.setProperty('--tilt', `${Math.max(-3, Math.min(3, dx * 8)).toFixed(2)}deg`);
     });
   });
   hero.addEventListener('pointerleave', () => mascot.style.setProperty('--tilt', '0deg'));
-}
-
-function duckOnScroll() {
-  let ticking = false;
-  const update = () => {
-    ticking = false;
-    if (reduceMotion.matches) return;
-    mascot.style.setProperty('--sink', `${Math.min(window.scrollY * 0.22, 70).toFixed(1)}px`);
-  };
-  window.addEventListener('scroll', () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(update); }
-  }, { passive: true });
 }
 
 // ===========================================================================
@@ -166,11 +152,16 @@ function toast(message) {
 // ===========================================================================
 // Form: opens the wallet in the app
 // ===========================================================================
+let wasValid = false;
 input.addEventListener('input', () => {
   const v = input.value.trim();
   input.removeAttribute('aria-invalid');
+  const valid = isValid(v);
+  // He pops up once, the moment the address becomes valid: feedback, not decoration.
+  if (valid && !wasValid) react('hop');
+  wasValid = valid;
   if (!v) return setStatus('idle', 'Paste a Solana address to open it in the app, or see a sample report.');
-  if (isValid(v)) return setStatus('ready', 'Valid address. Tap Open in the ChainTax app.', 'ok');
+  if (valid) return setStatus('ready', 'Valid address. Tap Open in the ChainTax app.', 'ok');
   setStatus('idle', `This address has ${v.length} characters. Solana addresses have 32 to 44.`);
 });
 
@@ -357,7 +348,7 @@ const revealer = new IntersectionObserver((entries) => {
     });
   });
 }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-document.querySelectorAll('.reveal').forEach((el) => revealer.observe(el));
+document.querySelectorAll('.reveal, .beat, .showcase, .guard').forEach((el) => revealer.observe(el));
 
 // The brass line under the steps fills as the section crosses the screen.
 function trackSteps() {
@@ -382,5 +373,63 @@ new IntersectionObserver(([e]) => sticky.classList.toggle('is-visible', !e.isInt
   .observe($('open-wallet'));
 
 followPointer();
-duckOnScroll();
 trackSteps();
+
+// ===========================================================================
+// The lens: the number turns into its proof under the pointer. Both faces share one grid cell
+// (see styles.css), so only the mask moves. Keyboard and screen reader users get the button.
+// ===========================================================================
+function setupLens() {
+  const lens = $('lens');
+  const toggle = $('lens-toggle');
+  const face = lens.querySelector('.lens__face');
+  let frame = 0;
+  let sweeping = 0;
+
+  const place = (x, y) => {
+    lens.style.setProperty('--mx', `${x.toFixed(1)}px`);
+    lens.style.setProperty('--my', `${y.toFixed(1)}px`);
+  };
+  const follow = (e) => {
+    cancelAnimationFrame(sweeping);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const r = face.getBoundingClientRect();
+      place(e.clientX - r.left, e.clientY - r.top);
+    });
+  };
+  const rest = () => lens.removeAttribute('data-active');
+
+  lens.addEventListener('pointerenter', (e) => { lens.dataset.active = ''; follow(e); });
+  lens.addEventListener('pointerdown', (e) => { lens.dataset.active = ''; follow(e); });
+  lens.addEventListener('pointermove', follow);
+  lens.addEventListener('pointerleave', rest);
+  lens.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') rest(); });
+  lens.addEventListener('pointercancel', rest);
+
+  toggle.addEventListener('click', () => {
+    const open = lens.toggleAttribute('data-open');
+    toggle.setAttribute('aria-pressed', String(open));
+    toggle.textContent = open ? 'Hide the proof' : 'Show the whole proof';
+  });
+
+  // Once, the first time it is on screen, the lens sweeps across so the trick is seen before it is read.
+  if (reduceMotion.matches) return;
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    const start = performance.now() + 700;
+    const duration = 1500;
+    const tick = (now) => {
+      if (lens.matches('[data-active]')) return;
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const r = face.getBoundingClientRect();
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      lens.dataset.active = '';
+      place(r.width * (0.1 + 0.62 * eased), r.height * 0.32);
+      if (t < 1) { sweeping = requestAnimationFrame(tick); } else { lens.removeAttribute('data-active'); }
+    };
+    sweeping = requestAnimationFrame(tick);
+  }, { threshold: 0.6 }).observe(lens);
+}
+setupLens();
