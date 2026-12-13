@@ -4,6 +4,7 @@ import { ScrollView, View } from 'react-native';
 
 import { readApiConfig } from '@/api/config';
 import type { CostingMethod } from '@/api/types';
+import { ExportButton } from '@/components/export-button';
 import { Diamond } from '@/components/diamond';
 import { PressableScale } from '@/components/motion';
 import { NetworkBadge } from '@/components/network-badge';
@@ -97,6 +98,7 @@ function Result({ address }: { address: string }) {
           />
         ))}
       </View>
+      <ExportButton address={address} method={method} />
       <WhySheet subject={why} transactions={state.transactions} network={state.network} onClose={() => setWhy(null)} />
     </ScrollView>
   );

@@ -25,10 +25,10 @@ export function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     let active = true;
-    AccessibilityInfo.isReduceMotionEnabled?.()
+    Promise.resolve(AccessibilityInfo.isReduceMotionEnabled?.())
       .then((value) => {
         if (active) {
-          setReduce(value);
+          setReduce(value === true);
         }
       })
       .catch(() => undefined);

@@ -37,6 +37,37 @@ const sigs = (address: string) => readCachedHistory(address)?.transactions.map((
 
 beforeEach(() => clearHistoryCache());
 
+describe('history cache pages', () => {
+  it('keeps every page exactly as it was served, in reading order', () => {
+    const first = page(['a'], 'c2');
+    const second = page(['b'], null);
+    storeFirstPage(ADDRESS, first);
+    storeNextPage(ADDRESS, 'c2', second);
+
+    const pages = readCachedHistory(ADDRESS)?.pages;
+
+    expect(pages).toEqual([first, second]);
+    expect(pages?.[0]).toBe(first);
+  });
+
+  it('keeps a repeated transaction in the page that carried it, even though the list is deduplicated', () => {
+    storeFirstPage(ADDRESS, page(['a'], 'c2'));
+    storeNextPage(ADDRESS, 'c2', page(['a', 'b'], null));
+
+    const cached = readCachedHistory(ADDRESS);
+
+    expect(cached?.transactions.map((item) => item.signature)).toEqual(['a', 'b']);
+    expect(cached?.pages.map((item) => item.transactions.length)).toEqual([1, 2]);
+  });
+
+  it('starts the pages over with the first page of a wallet', () => {
+    storeFirstPage(ADDRESS, page(['a'], 'c2'));
+    storeFirstPage(ADDRESS, page(['z'], null));
+
+    expect(readCachedHistory(ADDRESS)?.pages).toHaveLength(1);
+  });
+});
+
 describe('history cache', () => {
   it('knows nothing about a wallet that was never read', () => {
     expect(readCachedHistory(ADDRESS)).toBeNull();
@@ -84,7 +115,7 @@ describe('history cache', () => {
 
   it('forgets a history after its time is up', () => {
     const now = 1_000_000;
-    storeHistory(ADDRESS, { network: 'devnet', transactions: [transaction('a')], nextCursor: null, historyComplete: true }, now);
+    storeHistory(ADDRESS, { network: 'devnet', transactions: [transaction('a')], nextCursor: null, historyComplete: true, pages: [] }, now);
 
     expect(readCachedHistory(ADDRESS, now + HISTORY_TTL_MS)).not.toBeNull();
     expect(readCachedHistory(ADDRESS, now + HISTORY_TTL_MS + 1)).toBeNull();

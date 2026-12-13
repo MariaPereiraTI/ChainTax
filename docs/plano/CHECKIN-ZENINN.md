@@ -148,9 +148,9 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] **A API já tem a rota da resposta bruta (#037b):** `GET /v1/raw/{hash}` devolve o corpo guardado de um `raw_hash` (de `transactions[].raw_hash`, `price.raw_hash` ou `pools[].raw_hash`) depois de conferir o SHA-256. Contrato em [`docs/api-v1.md`](../api-v1.md). `404` quer dizer que a resposta não está mais guardada: o app mostra o hash e diz isso, sem inventar o corpo
 - [ ] Link para o explorador Solana só por clique explícito
 
-### [ ] #038 — [FEATURE] Pacote do contador
+### [x] #038 — [FEATURE] Pacote do contador
 `priority: medium` · dep: #014 (Wallace), #015 (Santozz-x), #036 · **2 dias**
-- [ ] CSV + metodologia + respostas brutas com hash + respostas do usuário, exportado pelo app
+- [x] CSV + metodologia + respostas brutas com hash + respostas do usuário, exportado pelo app (botão "Export for your accountant" na tela de resultado, 13/12; o ZIP gerado pela API com as páginas que o app guarda saiu com `replay` 0 e `verify-ledger` 0 na carteira da demo)
 - [ ] **A API já monta o pacote (#038b):** `POST /v1/export` com `method`, `network`, `pages` (as páginas **exatamente como a API serviu**, de uma só carteira) e `records` (a cadeia do livro). Responde um ZIP (`application/zip`); o app o salva ou compartilha. Diferente do `/v1/costing`, que recebe só as transações. Contrato em [`docs/api-v1.md`](../api-v1.md)
 
 ### [ ] #040 — [DEVOPS] Build distribuível do app

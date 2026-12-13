@@ -94,6 +94,29 @@ export async function sealAnswer(
   return value as unknown as LedgerRecord;
 }
 
+/**
+ * Calls POST /v1/export: the accountant's package, as the bytes of a ZIP. The pages go out exactly as
+ * the API served them (the package carries them byte for byte), with the device's answers.
+ */
+export async function fetchExport(
+  body: { method: CostingMethod; network: Network; pages: WalletEventsResponse[]; records: LedgerRecord[] },
+  options: RequestOptions = {},
+): Promise<ArrayBuffer> {
+  const config = options.config ?? readApiConfig();
+  if (config.useSampleData || !config.baseUrl) {
+    throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');
+  }
+  const response = await fetchWithTimeout(`${config.baseUrl}/v1/export`, options, {
+    method: 'POST',
+    headers: { Accept: 'application/zip', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    throw await httpError(response);
+  }
+  return response.arrayBuffer();
+}
+
 /** Calls GET /v1/raw/{hash}: the stored bytes a `raw_hash` names, untouched so they can be hashed again. */
 export async function fetchRawBody(hash: string, options: RequestOptions = {}): Promise<ArrayBuffer> {
   const config = options.config ?? readApiConfig();
