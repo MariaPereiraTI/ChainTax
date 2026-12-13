@@ -174,7 +174,7 @@ code { font-family: var(--f-mono); }
   transform-origin: 50% 100%;
   transform: rotate(var(--tilt, 0deg));
   transition: transform .4s var(--ease-out);
-  clip-path: inset(-30% -10% 8px -10%); /* the hill line he stands behind stays out of sight */
+  clip-path: inset(-30% -10% 5% -10%); /* the hill line he stands behind stays out of sight */
   pointer-events: none;
 }
 .mascot__img { display: block; width: 100%; height: auto; transform-origin: 50% 100%; }
@@ -506,6 +506,16 @@ code { font-family: var(--f-mono); }
 @media (min-width: 980px) {
   .cta__mascot { position: absolute; right: max(2rem, calc((100vw - var(--max)) / 2 + 1rem)); bottom: 0; width: clamp(10rem, 17vw, 15rem); margin: 0; }
 }
+
+/* A tablet is wide, not tall: keep the counter a card's width so the mascot stays in scale. */
+@media (min-width: 561px) and (max-width: 979px) { .counter { width: 100%; max-width: 30rem; margin-inline: auto; } }
+/* Narrow laptops: give the card a little more room so its button stays on one line. */
+@media (min-width: 980px) and (max-width: 1180px) {
+  .hero__grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, .95fr); gap: 3rem; }
+  .audit-card__submit { font-size: .9375rem; }
+}
+.site-header .btn { white-space: nowrap; }
+@media (max-width: 360px) { .site-header .btn { padding-inline: .875rem; } .brand__name { font-size: 1.15rem; } }
 
 /* On a phone the form comes right after the headline; the explanation follows it. */
 @media (max-width: 979px) {
