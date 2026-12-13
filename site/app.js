@@ -348,7 +348,7 @@ const revealer = new IntersectionObserver((entries) => {
     });
   });
 }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-document.querySelectorAll('.reveal, .beat').forEach((el) => revealer.observe(el));
+document.querySelectorAll('.reveal, .beat, .showcase, .guard').forEach((el) => revealer.observe(el));
 
 // The brass line under the steps fills as the section crosses the screen.
 function trackSteps() {

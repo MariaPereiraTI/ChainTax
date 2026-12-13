@@ -67,7 +67,7 @@ body {
 h1, h2, h3 { margin: 0; font-family: var(--f-display); font-weight: 600; line-height: 1.08; letter-spacing: -.015em; text-wrap: balance; }
 p { margin: 0; text-wrap: pretty; }
 a { color: inherit; }
-img { max-width: 100%; }
+img { max-width: 100%; height: auto; }
 button, input { font: inherit; color: inherit; }
 code { font-family: var(--f-mono); }
 ::selection { background: var(--brass); color: var(--ink); }
@@ -165,10 +165,6 @@ code { font-family: var(--f-mono); }
 }
 .hero__facts li { padding-inline: 1rem; border-left: 1px solid var(--rule); }
 .hero__facts li:first-child { padding-left: 0; border-left: 0; }
-@media (max-width: 560px) {
-  .hero__facts { flex-direction: column; gap: .5rem; }
-  .hero__facts li { padding: 0 0 .5rem; border-left: 0; border-bottom: 1px solid var(--rule); }
-}
 
 /* The counter: the mascot peeks over the top edge of the card. The card hides his lower half. */
 .counter { position: relative; padding-top: calc(100% / 2.06 - 12px); }
@@ -474,6 +470,58 @@ code { font-family: var(--f-mono); }
 .final-cta .section__lead { margin-inline: auto; }
 .final-cta .btn { margin-top: 2rem; min-height: 52px; padding-inline: 2rem; font-size: 1.0625rem; }
 
+/* ==========================================================================
+   The app, the read-only promise and the closing call
+   ========================================================================== */
+.showcase__grid { display: grid; gap: 3.5rem; align-items: center; }
+@media (min-width: 980px) { .showcase__grid { grid-template-columns: 5fr 6fr; gap: 5rem; } }
+.showcase__copy .btn { margin-top: 2rem; }
+
+.phones { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0; max-width: 40rem; margin-inline: auto; }
+.phone {
+  position: relative; margin: 0; width: 100%; max-width: 19rem; aspect-ratio: 600 / 1086;
+  border: 7px solid #07100c; border-radius: 2.4rem; background: var(--ink); overflow: hidden;
+  box-shadow: 0 0 0 1px var(--rule), 0 40px 60px -32px rgba(0, 0, 0, .85);
+}
+.phone::after { content: ""; position: absolute; top: 10px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #000; }
+.phone img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.phone--back { justify-self: end; margin-right: -6%; margin-top: 3.5rem; z-index: 0; }
+.phone--front { justify-self: start; margin-left: -6%; z-index: 1; }
+
+.guard { padding-top: var(--section); overflow: clip; background: var(--paper); color: var(--ink); }
+.guard__grid { display: grid; align-items: end; }
+.guard__copy { padding-bottom: clamp(2.5rem, 6vw, 4rem); }
+@media (min-width: 980px) { .guard__copy { align-self: center; padding-block: 2rem; } }
+.guard__kicker { margin-bottom: 1.25rem; font-family: var(--f-mono); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: #4a5f54; }
+.guard .section__title { max-width: 14ch; font-size: clamp(2.3rem, 5vw, 4rem); }
+.guard .section__lead { color: #3d5247; }
+.guard__img { display: block; width: min(60%, 15rem); margin-inline: auto; }
+@media (min-width: 980px) {
+  .guard__grid { grid-template-columns: 4fr 6fr; gap: 4rem; }
+  .guard__img { order: -1; width: min(100%, 20rem); }
+}
+
+.final-cta { position: relative; overflow: clip; }
+.cta__mascot { display: block; width: 8.5rem; margin: 0 auto 1.5rem; transform-origin: 50% 100%; }
+@media (min-width: 980px) {
+  .cta__mascot { position: absolute; right: max(2rem, calc((100vw - var(--max)) / 2 + 1rem)); bottom: 0; width: clamp(10rem, 17vw, 15rem); margin: 0; }
+}
+
+/* On a phone the form comes right after the headline; the explanation follows it. */
+@media (max-width: 979px) {
+  .hero__copy { display: contents; }
+  .hero__title { order: 1; }
+  .counter { order: 2; }
+  .hero__lead { order: 3; margin-top: 0; }
+  .hero__facts { order: 4; margin-top: 0; }
+  .hero__grid { gap: 2rem; }
+}
+@media (max-width: 560px) {
+  .hero__lead { font-size: 1.0625rem; }
+  .hero__facts { flex-direction: row; flex-wrap: wrap; gap: .25rem 1.25rem; }
+  .hero__facts li { padding: 0; border: 0; }
+}
+
 .site-footer { padding-block: 3rem calc(3rem + env(safe-area-inset-bottom)); border-top: 1px solid var(--rule); font-size: var(--fs-small); color: var(--faint); }
 .site-footer strong { color: var(--paper); }
 .site-footer a { color: var(--muted); text-underline-offset: 3px; }
@@ -549,6 +597,23 @@ code { font-family: var(--f-mono); }
   .js .statement.reveal.is-visible .statement__stamp { animation: stamp-green .5s 1.45s var(--ease-out) both; }
   .js .statement.reveal:not(.is-visible) .statement__stamp { opacity: 0; }
 
+
+  /* The phones rise with different travel, the front one further, so they read as two objects. */
+  .js .phone { opacity: 0; transition: opacity .7s var(--ease-out), transform .9s var(--ease-out); }
+  .js .phone--back { transform: translateY(46px); transition-delay: .12s; }
+  .js .phone--front { transform: translateY(80px); transition-delay: .26s; }
+  .js .showcase.is-visible .phone { opacity: 1; transform: none; }
+  .js .showcase__copy { opacity: 0; transform: translateY(14px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+  .js .showcase.is-visible .showcase__copy { opacity: 1; transform: none; }
+
+  /* He steps into the band from below, then the words arrive. */
+  .js .guard__img { opacity: 0; transform: translateY(18%); transition: opacity .5s var(--ease-out), transform .9s var(--ease-out); }
+  .js .guard__copy { opacity: 0; transform: translateY(14px); transition: opacity .6s .3s var(--ease-out), transform .6s .3s var(--ease-out); }
+  .js .guard.is-visible .guard__img, .js .guard.is-visible .guard__copy { opacity: 1; transform: none; }
+
+  .js .final-cta .cta__mascot { opacity: 0; }
+  .js .final-cta:has(.is-visible) .cta__mascot { opacity: 1; animation: wave 1.3s .5s var(--ease-out) both; transition: opacity .5s var(--ease-out); }
+
   /* Results: rows come in one by one; the stamp lands on every new proof. */
   .results.is-entering { animation: fade-up .6s var(--ease-out) both; }
   .ledger__row { animation: fade-up .5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 90ms); }
@@ -561,6 +626,7 @@ code { font-family: var(--f-mono); }
 @keyframes rise-behind { to { transform: none; } }
 @keyframes hop { 0% { transform: none; } 35% { transform: translateY(-9%); } 100% { transform: none; } }
 @keyframes no-no { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-4deg); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+@keyframes wave { 0% { transform: rotate(0); } 25% { transform: rotate(-4deg); } 50% { transform: rotate(3deg); } 75% { transform: rotate(-2deg); } 100% { transform: rotate(0); } }
 @keyframes stamp-green { 0% { opacity: 0; transform: rotate(-16deg) scale(1.8); } 60% { opacity: .9; transform: rotate(-7deg) scale(.95); } 100% { opacity: .9; transform: rotate(-8deg) scale(1); } }
 @keyframes stamp { 0% { opacity: 0; transform: rotate(-14deg) scale(1.8); } 60% { opacity: 1; transform: rotate(-5deg) scale(.94); } 100% { transform: rotate(-6deg) scale(1); } }
 
