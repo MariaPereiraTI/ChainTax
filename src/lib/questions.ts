@@ -1,4 +1,5 @@
-import type { AnswerValue, LedgerRecord, WalletEvent, WalletTransaction } from '@/api/types';
+import { displayUsd, UNAVAILABLE_TEXT } from '@/lib/format';
+import type { AnswerValue, DecimalString, LedgerRecord, WalletEvent, WalletTransaction } from '@/api/types';
 
 /** A receipt an answer is about: what came in, when, and the transaction it belongs to. */
 export interface ReceiptSubject {
@@ -44,6 +45,22 @@ export const ANSWER_LABEL: Record<AnswerValue, string> = {
   no_cost: 'It was free: an airdrop or a gift',
   dont_know: "I don't know",
 };
+
+/**
+ * How much an answer narrows the range, in the API's own terms: the value of information is the
+ * least the range shrinks whatever the answer is. Null when the API gave none (a receipt with no
+ * market price has nothing to measure).
+ */
+export function narrowingText(voi: DecimalString | null | undefined): string | null {
+  if (typeof voi !== 'string') {
+    return null;
+  }
+  if (/^0*(\.0*)?$/.test(voi)) {
+    return 'Answering does not narrow the range today.';
+  }
+  const amount = displayUsd(voi);
+  return amount === UNAVAILABLE_TEXT ? null : `Answering narrows the range by at least ${amount}, whatever you answer.`;
+}
 
 /** Events that enter the totals in the transactions loaded so far. */
 export function countEventsInTotals(transactions: WalletTransaction[]): number {
