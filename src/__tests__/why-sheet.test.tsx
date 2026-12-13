@@ -5,6 +5,10 @@ import { WhySheet, type WhySubject } from '@/components/why-sheet';
 import { checkRawResponse } from '@/lib/raw-check';
 import { explorerUrl, findSaleSource } from '@/lib/why';
 
+// The first render of this sheet loads a wide module graph. With a cold Jest cache (a clean CI
+// checkout) that alone can pass the default 5 s.
+jest.setTimeout(30_000);
+
 jest.mock('@/lib/raw-check', () => ({ checkRawResponse: jest.fn() }));
 
 const transactions = sampleWalletEvents('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v').transactions;
