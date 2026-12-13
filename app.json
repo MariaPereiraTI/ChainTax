@@ -39,6 +39,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "cb5a39fe-efc6-4012-9a76-1730e4bd1641"
+      }
+    },
+    "owner": "zeninn"
   }
 }
