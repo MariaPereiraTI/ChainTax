@@ -39,3 +39,23 @@ test('does not accept another answer while one is being sealed', async () => {
   expect(onAnswer).not.toHaveBeenCalled();
   expect(screen.getByText('Sealing your answer…')).toBeOnTheScreen();
 });
+
+test('says how much an unanswered question narrows the range, as the API measured it', async () => {
+  const withVoi = { ...item, question: { ...item.question, voi: '10.000000' } };
+  await render(<QuestionCard item={withVoi} saving={false} busy={false} onAnswer={jest.fn()} />);
+
+  expect(screen.getByText('Answering narrows the range by at least $10.00, whatever you answer.')).toBeOnTheScreen();
+});
+
+test('says nothing about narrowing when there is no value, a zero, or an answer already', async () => {
+  const { rerender } = await render(<QuestionCard item={item} saving={false} busy={false} onAnswer={jest.fn()} />);
+  expect(screen.queryByText(/narrows the range/)).toBeNull();
+
+  const zero = { ...item, question: { ...item.question, voi: '0.000000' } };
+  await rerender(<QuestionCard item={zero} saving={false} busy={false} onAnswer={jest.fn()} />);
+  expect(screen.queryByText(/narrows the range/)).toBeNull();
+
+  const answered = { ...item, answer: 'no_cost' as const, question: { ...item.question, voi: '10.000000' } };
+  await rerender(<QuestionCard item={answered} saving={false} busy={false} onAnswer={jest.fn()} />);
+  expect(screen.queryByText(/narrows the range/)).toBeNull();
+});
