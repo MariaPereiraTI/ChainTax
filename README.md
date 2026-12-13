@@ -13,7 +13,7 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
-> **Today** (Dec 12) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. For a receipt that could have cost nothing, the **questions screen** asks whether it was paid for, free, or unknown, and keeps each answer as a sealed record on the device. The Go API reads the wallet over RPC, derives events from balance changes, prices them with CoinGecko and seals the answers. The result range, the question queue ordered by value, and ownership proofs are the target, not what works yet: each is marked **(planned)** below. The API can already build the accountant package (`POST /v1/export`) and serve a stored raw response (`GET /v1/raw/{hash}`); the app does not call them yet.
+> **Today** (Dec 12) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. For a receipt that could have cost nothing, the **questions screen** asks whether it was paid for, free, or unknown, and keeps each answer as a sealed record on the device. The Go API reads the wallet over RPC, derives events from balance changes, prices them with CoinGecko and seals the answers. The result range, the question queue ordered by value, and ownership proofs are the target, not what works yet: each is marked **(planned)** below. The result screen can export the accountant package (`POST /v1/export`).
 
 Paste a public Solana address. ChainTax:
 
@@ -21,7 +21,7 @@ Paste a public Solana address. ChainTax:
 2. **Prices every event in USD at the time it happened**, using CoinGecko historical, on-chain and pool data, and shows how much you can trust each price.
 3. **Computes your result as a range** when the data is coarse, instead of pretending to be exact.
 4. **Asks you the few questions that matter most** ("Is this address one of your wallets?") and shows how much each answer would narrow the range.
-5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline. The API builds the package today (`POST /v1/export`); the export button in the app is **(planned)**.
+5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline. The result screen has an **Export for your accountant** button that builds the package through `POST /v1/export` and hands the ZIP to the share sheet. The package was checked with `replay` and `verify-ledger` (both exit `0`) on the demo wallet.
 
 ChainTax is read-only. It never asks for a private key, never signs a transaction for you, and never moves funds.
 
