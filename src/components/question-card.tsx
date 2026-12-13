@@ -3,7 +3,7 @@ import { Pressable, View } from 'react-native';
 import type { AnswerValue } from '@/api/types';
 import type { QuestionItem } from '@/hooks/use-questions';
 import { displayLocalDate, displayLocalTime, displayTokenAmount, displayUsd, shortenAddress } from '@/lib/format';
-import { ANSWER_LABEL } from '@/lib/questions';
+import { ANSWER_LABEL, narrowingText } from '@/lib/questions';
 
 import { Text } from './text';
 
@@ -27,6 +27,8 @@ export function QuestionCard({ item, saving, busy, onAnswer }: QuestionCardProps
     claim.proof_level === 'reference'
       ? `Worth about ${displayUsd(claim.value_usd.point)} when it arrived`
       : 'No market price when it arrived';
+  // Only while the question is unanswered: afterwards the range already moved.
+  const narrowing = item.answer === null ? narrowingText(item.question.voi) : null;
   const when = transaction.block_time
     ? `${displayLocalDate(transaction.block_time)}, ${displayLocalTime(transaction.block_time)}`
     : 'Time not given by the network';
@@ -40,6 +42,7 @@ export function QuestionCard({ item, saving, busy, onAnswer }: QuestionCardProps
         <Text className="text-xs text-faint">{when}</Text>
       </View>
       <Text className="mt-1 text-sm text-muted">{market}</Text>
+      {narrowing ? <Text className="mt-1 text-xs leading-5 text-brass">{narrowing}</Text> : null}
       <Text className="mt-3 text-sm leading-5 text-paper">
         The chain shows this arrived, not why. Did it cost you anything?
       </Text>

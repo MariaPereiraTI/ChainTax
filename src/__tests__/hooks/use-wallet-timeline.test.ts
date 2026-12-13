@@ -4,6 +4,7 @@ import { fetchWalletEvents } from '@/api/client';
 import { ApiRequestError } from '@/api/errors';
 import type { WalletEventsResponse, WalletTransaction } from '@/api/types';
 import { PAGE_SIZE, useWalletTimeline } from '@/hooks/use-wallet-timeline';
+import { clearHistoryCache, readCachedHistory } from '@/lib/history-cache';
 
 jest.mock('@/api/client', () => ({ fetchWalletEvents: jest.fn() }));
 
@@ -58,6 +59,7 @@ function signatures(result: { current: ReturnType<typeof useWalletTimeline> }) {
 }
 
 beforeEach(() => {
+  clearHistoryCache();
   fetchMock.mockReset();
 });
 
@@ -210,4 +212,18 @@ it('starts over for a new address and ignores the answer for the old one', async
   await act(async () => resolveOld(FIRST_PAGE));
 
   expect(signatures(result)).toEqual(['b', 'c']);
+});
+
+it('hands the pages it loaded to the screens that read the whole history', async () => {
+  fetchMock.mockResolvedValueOnce(FIRST_PAGE).mockResolvedValueOnce(SECOND_PAGE);
+  const { result } = await renderHook(() => useWalletTimeline(ADDRESS));
+  await waitFor(() => expect(result.current.state.status).toBe('ready'));
+  expect(readCachedHistory(ADDRESS)).toMatchObject({ nextCursor: 'cursor-2' });
+
+  await act(async () => result.current.loadMore());
+  await waitFor(() => expect(signatures(result)).toEqual(['a', 'b', 'c']));
+
+  const cached = readCachedHistory(ADDRESS);
+  expect(cached?.transactions.map((item) => item.signature)).toEqual(['a', 'b', 'c']);
+  expect(cached?.nextCursor).toBeNull();
 });

@@ -10,6 +10,7 @@ import { AssetSales, MethodPicker, ResultHeadline } from '@/components/result-pa
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
 import { Text } from '@/components/text';
 import { useResult } from '@/hooks/use-result';
+import { readingText } from '@/lib/loading-text';
 import { validateSolanaAddress } from '@/lib/solana-address';
 
 export default function ResultScreen() {
@@ -48,10 +49,7 @@ function Result({ address }: { address: string }) {
   );
 
   if (state.status === 'loading') {
-    const text =
-      state.pagesRead === 0
-        ? 'Reading the whole history of this wallet…'
-        : `Reading the whole history of this wallet… ${state.pagesRead} ${state.pagesRead === 1 ? 'page' : 'pages'} so far.`;
+    const text = readingText(state.pagesRead, state.waitSeconds);
     return <LoadingMessage text={text} />;
   }
   if (state.status === 'error') {

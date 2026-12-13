@@ -7,6 +7,7 @@ import { InfoMessage, LoadingMessage } from '@/components/screen-message';
 import { QuestionCard } from '@/components/question-card';
 import { Text } from '@/components/text';
 import { useQuestions } from '@/hooks/use-questions';
+import { readingText } from '@/lib/loading-text';
 import { validateSolanaAddress } from '@/lib/solana-address';
 
 export default function QuestionsScreen() {
@@ -30,10 +31,7 @@ function Questions({ address }: { address: string }) {
   const { network } = readApiConfig();
 
   if (state.status === 'loading') {
-    const text =
-      state.pagesRead === 0
-        ? 'Reading the whole history of this wallet…'
-        : `Reading the whole history of this wallet… ${state.pagesRead} ${state.pagesRead === 1 ? 'page' : 'pages'} so far.`;
+    const text = readingText(state.pagesRead, state.waitSeconds);
     return <LoadingMessage text={text} />;
   }
   if (state.status === 'error') {
@@ -56,10 +54,17 @@ function Questions({ address }: { address: string }) {
         <View>
           {network ? <NetworkBadge network={network} /> : null}
           {state.items.length > 0 ? (
-            <Text className="px-4 pt-3 text-sm leading-5 text-muted">
-              Your answers narrow the result. Each one is kept on this device as a sealed record, and a later answer to
-              the same receipt replaces the earlier one without erasing it.
-            </Text>
+            <>
+              <Text className="px-4 pt-3 text-sm leading-5 text-muted">
+                Your answers narrow the result. Each one is kept on this device as a sealed record, and a later answer
+                to the same receipt replaces the earlier one without erasing it.
+              </Text>
+              <Text className="px-4 pt-2 text-sm leading-5 text-muted">
+                Open questions come first, then the ones you marked “I don’t know”, then the answered ones. Inside each
+                group the answer that narrows the result most is at the top, and a receipt with no market price goes
+                last.
+              </Text>
+            </>
           ) : null}
           {!state.historyComplete ? (
             <Text accessibilityRole="alert" className="px-4 pt-2 text-xs leading-5 text-debit">
