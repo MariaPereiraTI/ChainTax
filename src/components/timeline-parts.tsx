@@ -6,6 +6,7 @@ import { displayLocalDate } from '@/lib/format';
 import type { TimelineSection } from '@/lib/timeline';
 import { colors } from '@/theme/colors';
 
+import { Diamond } from './diamond';
 import { Text } from './text';
 
 const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
@@ -17,11 +18,15 @@ const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
 export function TimelineSectionHeader({ section }: { section: TimelineSection }) {
   const note = SECTION_NOTE[section.kind];
   return (
-    <View className="border-b border-rule bg-ink px-4 pb-2 pt-5">
-      <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
-        {section.title}
-      </Text>
-      {note ? <Text className="mt-0.5 text-xs leading-5 text-muted">{note}</Text> : null}
+    <View className="bg-ink px-4 pb-3 pt-5">
+      <View className="flex-row items-center gap-3">
+        <Diamond size={7} />
+        <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
+          {section.title}
+        </Text>
+        <View className="h-px flex-1 bg-rule" />
+      </View>
+      {note ? <Text className="mt-1 text-xs leading-5 text-muted">{note}</Text> : null}
     </View>
   );
 }

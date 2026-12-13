@@ -15,9 +15,9 @@ export function ResultLink({ address, eventCount }: { address: string; eventCoun
       wrapperStyle={{ marginHorizontal: 16, marginTop: 12 }}
       accessibilityRole="button"
       accessibilityLabel="See the result of this wallet"
-      className="min-h-11 flex-row items-center gap-3 rounded-lg border border-rule bg-leaf px-4 py-3 active:bg-ink"
+      className="min-h-11 flex-row items-start gap-3 rounded-lg border border-rule bg-leaf px-4 py-3 active:bg-ink"
       onPress={() => router.push({ pathname: '/result/[address]', params: { address } })}>
-      <Diamond />
+      <View className="pt-1.5"><Diamond /></View>
       <View className="flex-1">
         <Text className="font-plex-semibold text-sm text-brass">See the result</Text>
         <Text className="mt-0.5 text-xs leading-5 text-muted">

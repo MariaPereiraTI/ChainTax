@@ -11,6 +11,7 @@ import { ResultLink } from '@/components/result-link';
 import { SampleDataBanner } from '@/components/sample-data-banner';
 import { InfoMessage } from '@/components/screen-message';
 import { PriceProofSheet, type ProofSubject } from '@/components/price-proof-sheet';
+import { Reveal } from '@/components/motion';
 import { Text } from '@/components/text';
 import { CoverageNote, LoadMoreFooter, TimelineSectionHeader, UnreadableNote } from '@/components/timeline-parts';
 import { LedgerEntry } from '@/components/ledger-entry';
@@ -70,7 +71,17 @@ function WalletTimeline({ address }: { address: string }) {
       <SectionList
         sections={groupTimeline(state.transactions)}
         keyExtractor={(transaction) => transaction.signature}
-        renderItem={({ item }) => <LedgerEntry transaction={item} onExplain={setProofSubject} />}
+        renderItem={({ item, index }) => {
+          const entry = <LedgerEntry transaction={item} onExplain={setProofSubject} />;
+          // Only the first rows above the fold play the entrance, so scrolling never replays it.
+          return index < 4 ? (
+            <Reveal delay={80 + index * 60} distance={10}>
+              {entry}
+            </Reveal>
+          ) : (
+            entry
+          );
+        }}
         renderSectionHeader={({ section }) => <TimelineSectionHeader section={section} />}
         stickySectionHeadersEnabled
         ListHeaderComponent={
