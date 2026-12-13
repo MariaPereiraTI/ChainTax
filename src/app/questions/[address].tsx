@@ -55,10 +55,12 @@ function Questions({ address }: { address: string }) {
       ListHeaderComponent={
         <View>
           {network ? <NetworkBadge network={network} /> : null}
-          <Text className="px-4 pt-3 text-sm leading-5 text-muted">
-            Your answers narrow the result. Each one is kept on this device as a sealed record, and a later answer to
-            the same receipt replaces the earlier one without erasing it.
-          </Text>
+          {state.items.length > 0 ? (
+            <Text className="px-4 pt-3 text-sm leading-5 text-muted">
+              Your answers narrow the result. Each one is kept on this device as a sealed record, and a later answer to
+              the same receipt replaces the earlier one without erasing it.
+            </Text>
+          ) : null}
           {!state.historyComplete ? (
             <Text accessibilityRole="alert" className="px-4 pt-2 text-xs leading-5 text-debit">
               The history was not read in full, so some receipts may be missing here.
