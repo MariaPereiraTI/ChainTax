@@ -63,7 +63,6 @@ const form = $('audit-form');
 const submit = $('submit');
 const submitLabel = $('submit-label');
 const statusEl = $('status');
-const jaca = $('jaca');
 const mascot = $('mascot');
 const results = $('sample-report');
 const rowsEl = $('ledger-rows');
@@ -72,7 +71,6 @@ const rowsEl = $('ledger-rows');
 // Mascots
 // ===========================================================================
 function setStatus(state, message, tone) {
-  jaca.dataset.state = state;
   if (message) statusEl.textContent = message;
   if (tone) statusEl.dataset.tone = tone; else delete statusEl.dataset.tone;
 }
@@ -86,7 +84,7 @@ function react(kind) {
   mascot.addEventListener('animationend', () => mascot.classList.remove(cls), { once: true });
 }
 
-// He leans toward the pointer and ducks behind the counter as you scroll away.
+// He leans toward the pointer.
 function followPointer() {
   const hero = document.querySelector('.hero');
   let frame = 0;
@@ -96,22 +94,10 @@ function followPointer() {
     frame = requestAnimationFrame(() => {
       const r = mascot.getBoundingClientRect();
       const dx = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
-      mascot.style.setProperty('--tilt', `${Math.max(-5, Math.min(5, dx * 12)).toFixed(2)}deg`);
+      mascot.style.setProperty('--tilt', `${Math.max(-3, Math.min(3, dx * 8)).toFixed(2)}deg`);
     });
   });
   hero.addEventListener('pointerleave', () => mascot.style.setProperty('--tilt', '0deg'));
-}
-
-function duckOnScroll() {
-  let ticking = false;
-  const update = () => {
-    ticking = false;
-    if (reduceMotion.matches) return;
-    mascot.style.setProperty('--sink', `${Math.min(window.scrollY * 0.22, 70).toFixed(1)}px`);
-  };
-  window.addEventListener('scroll', () => {
-    if (!ticking) { ticking = true; requestAnimationFrame(update); }
-  }, { passive: true });
 }
 
 // ===========================================================================
@@ -166,11 +152,16 @@ function toast(message) {
 // ===========================================================================
 // Form: opens the wallet in the app
 // ===========================================================================
+let wasValid = false;
 input.addEventListener('input', () => {
   const v = input.value.trim();
   input.removeAttribute('aria-invalid');
+  const valid = isValid(v);
+  // He pops up once, the moment the address becomes valid: feedback, not decoration.
+  if (valid && !wasValid) react('hop');
+  wasValid = valid;
   if (!v) return setStatus('idle', 'Paste a Solana address to open it in the app, or see a sample report.');
-  if (isValid(v)) return setStatus('ready', 'Valid address. Tap Open in the ChainTax app.', 'ok');
+  if (valid) return setStatus('ready', 'Valid address. Tap Open in the ChainTax app.', 'ok');
   setStatus('idle', `This address has ${v.length} characters. Solana addresses have 32 to 44.`);
 });
 
@@ -382,5 +373,4 @@ new IntersectionObserver(([e]) => sticky.classList.toggle('is-visible', !e.isInt
   .observe($('open-wallet'));
 
 followPointer();
-duckOnScroll();
 trackSteps();
