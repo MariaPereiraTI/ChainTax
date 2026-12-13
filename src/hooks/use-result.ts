@@ -4,6 +4,7 @@ import { fetchCosting } from '@/api/client';
 import { toApiRequestError, userMessageFor } from '@/api/errors';
 import type { CostingMethod, CostingResponse, Network, WalletTransaction } from '@/api/types';
 import { LedgerStoreError, readLedger } from '@/lib/ledger-store';
+import { withRateLimitPatience } from '@/lib/rate-limit-patience';
 import { readWholeHistory } from '@/lib/read-history';
 
 export type ResultState =
@@ -39,14 +40,15 @@ export function useResult(address: string) {
     const { signal } = controller;
 
     async function load() {
+      const onWait = (waitSeconds: number | null) =>
+        setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous));
       history.current = await readWholeHistory(
         address,
         signal,
         (pagesRead) => setState({ status: 'loading', pagesRead, waitSeconds: null }),
-        (waitSeconds) =>
-          setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous)),
+        onWait,
       );
-      const next = await costHistory(signal);
+      const next = await costHistory(signal, onWait);
       if (!signal.aborted && next) {
         setState(next);
       }
@@ -61,17 +63,22 @@ export function useResult(address: string) {
   }, [address, attempt]);
 
   /** Costs the history already read under the answers now on the device. */
-  async function costHistory(signal?: AbortSignal): Promise<ResultState | null> {
+  async function costHistory(
+    signal?: AbortSignal,
+    onWait?: (seconds: number | null) => void,
+  ): Promise<ResultState | null> {
     const read = history.current;
     if (!read) {
       return null;
     }
     const { network, transactions, complete } = read;
     const records = await readLedger();
-    const [fifo, averageCost] = await Promise.all([
-      fetchCosting({ method: 'fifo', network, transactions, records }, { signal }),
-      fetchCosting({ method: 'average_cost', network, transactions, records }, { signal }),
-    ]);
+    // Only the first costing, with a signal, waits out the API's request limit; a refresh stays quiet.
+    const cost = (method: CostingMethod) => {
+      const call = () => fetchCosting({ method, network, transactions, records }, { signal });
+      return signal ? withRateLimitPatience(call, signal, onWait) : call();
+    };
+    const [fifo, averageCost] = await Promise.all([cost('fifo'), cost('average_cost')]);
     return { status: 'ready', network, historyComplete: complete, transactions, byMethod: { fifo, average_cost: averageCost } };
   }
 
