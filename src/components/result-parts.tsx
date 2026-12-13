@@ -93,11 +93,21 @@ export function MethodPicker({ selected, byMethod, onSelect }: MethodPickerProps
   );
 }
 
-function SaleRow({ sale, totalGain }: { sale: CostedSale; totalGain: CostingResponse['total']['gain'] }) {
+interface SaleRowProps {
+  sale: CostedSale;
+  totalGain: CostingResponse['total']['gain'];
+  onSelect: (sale: CostedSale) => void;
+}
+
+function SaleRow({ sale, totalGain, onSelect }: SaleRowProps) {
   const range = intervalText(sale.gain);
   const share = shareOfRange(sale, totalGain);
   return (
-    <View className="border-t border-rule py-3">
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Shows where this number comes from"
+      className="min-h-11 border-t border-rule py-3 active:opacity-60"
+      onPress={() => onSelect(sale)}>
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-paper">Sold {displayTokenAmount(sale.quantity)}</Text>
         <Text className="text-xs text-faint">{displayLocalDate(sale.at)}</Text>
@@ -114,12 +124,21 @@ function SaleRow({ sale, totalGain }: { sale: CostedSale; totalGain: CostingResp
       ) : (
         <Text className="mt-1 text-xs leading-5 text-debit">Result unknown. {saleReasonText(sale.reason)}</Text>
       )}
-    </View>
+      <Text className="mt-1 text-xs text-brass">Why this number?</Text>
+    </Pressable>
   );
 }
 
 /** One asset and the sales that make up its part of the result. */
-export function AssetSales({ asset, totalGain }: { asset: CostedAsset; totalGain: CostingResponse['total']['gain'] }) {
+export function AssetSales({
+  asset,
+  totalGain,
+  onSelectSale,
+}: {
+  asset: CostedAsset;
+  totalGain: CostingResponse['total']['gain'];
+  onSelectSale: (sale: CostedSale, assetName: string) => void;
+}) {
   const { sales } = asset.ledger;
   if (sales.length === 0) {
     return null;
@@ -134,7 +153,7 @@ export function AssetSales({ asset, totalGain }: { asset: CostedAsset; totalGain
         {intervalText(asset.ledger.total.gain) ?? 'No result yet'}
       </Text>
       {sales.map((sale) => (
-        <SaleRow key={sale.id} sale={sale} totalGain={totalGain} />
+        <SaleRow key={sale.id} sale={sale} totalGain={totalGain} onSelect={(picked) => onSelectSale(picked, name)} />
       ))}
     </View>
   );

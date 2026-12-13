@@ -24,6 +24,9 @@ const API_ERROR_CODES: readonly ApiErrorCode[] = [
   'invalid_answer',
   'invalid_request',
   'invalid_ledger',
+  'invalid_hash',
+  'not_found',
+  'raw_body_corrupt',
   'rate_limited',
   'upstream_unavailable',
   'internal',
@@ -89,6 +92,19 @@ export async function sealAnswer(
     throw new ApiRequestError('invalid_response', 'response does not match the v1 contract');
   }
   return value as unknown as LedgerRecord;
+}
+
+/** Calls GET /v1/raw/{hash}: the stored bytes a `raw_hash` names, untouched so they can be hashed again. */
+export async function fetchRawBody(hash: string, options: RequestOptions = {}): Promise<ArrayBuffer> {
+  const config = options.config ?? readApiConfig();
+  if (config.useSampleData || !config.baseUrl) {
+    throw new ApiRequestError('config', 'EXPO_PUBLIC_CHAINTAX_API_URL is not set');
+  }
+  const response = await fetchWithTimeout(`${config.baseUrl}/v1/raw/${encodeURIComponent(hash)}`, options);
+  if (!response.ok) {
+    throw await httpError(response);
+  }
+  return response.arrayBuffer();
 }
 
 async function postJson(path: string, body: unknown, options: RequestOptions): Promise<unknown> {

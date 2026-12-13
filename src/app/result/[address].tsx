@@ -5,6 +5,7 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { readApiConfig } from '@/api/config';
 import type { CostingMethod } from '@/api/types';
 import { NetworkBadge } from '@/components/network-badge';
+import { WhySheet, type WhySubject } from '@/components/why-sheet';
 import { AssetSales, MethodPicker, ResultHeadline } from '@/components/result-parts';
 import { InfoMessage, LoadingMessage } from '@/components/screen-message';
 import { Text } from '@/components/text';
@@ -31,6 +32,7 @@ function Result({ address }: { address: string }) {
   const { state, reload, refresh } = useResult(address);
   const { network } = readApiConfig();
   const [method, setMethod] = useState<CostingMethod>('fifo');
+  const [why, setWhy] = useState<WhySubject | null>(null);
 
   // Coming back from the questions costs again, so the range shows the answers just given. The
   // first focus is the screen opening: it already reads everything.
@@ -80,9 +82,15 @@ function Result({ address }: { address: string }) {
       ) : null}
       <View>
         {result.assets.map((asset) => (
-          <AssetSales key={asset.asset} asset={asset} totalGain={result.total.gain} />
+          <AssetSales
+            key={asset.asset}
+            asset={asset}
+            totalGain={result.total.gain}
+            onSelectSale={(sale, assetName) => setWhy({ sale, assetName, method, totalGain: result.total.gain })}
+          />
         ))}
       </View>
+      <WhySheet subject={why} transactions={state.transactions} network={state.network} onClose={() => setWhy(null)} />
     </ScrollView>
   );
 }
