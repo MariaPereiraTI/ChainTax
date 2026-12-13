@@ -80,6 +80,7 @@ export default function AddressEntryScreen() {
                 value={input}
               />
               <PressableScale
+                fill
                 accessibilityRole="button"
                 className="justify-center rounded-md border border-rule px-4 active:bg-ink"
                 onPress={pasteFromClipboard}>

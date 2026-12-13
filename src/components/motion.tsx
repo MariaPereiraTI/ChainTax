@@ -86,12 +86,15 @@ interface PressableScaleProps extends PressableProps {
   wrapperStyle?: StyleProp<ViewStyle>;
   /** How small it gets while pressed. Subtle: 0.95 to 0.98. */
   scaleTo?: number;
+  /** Stretch the pressable to the height of the wrapper, for a button beside a taller sibling in a row. */
+  fill?: boolean;
 }
 
 /** A pressable that gives back a small, quick press, so the screen feels like it heard the touch. */
 export function PressableScale({
   wrapperStyle,
   scaleTo = 0.97,
+  fill = false,
   onPressIn,
   onPressOut,
   disabled,
@@ -113,7 +116,7 @@ export function PressableScale({
       <Pressable
         {...props}
         disabled={disabled}
-        style={style as StyleProp<ViewStyle>}
+        style={[fill ? { flexGrow: 1 } : null, style as StyleProp<ViewStyle>]}
         onPressIn={(event) => {
           to(scaleTo, 110);
           onPressIn?.(event);
