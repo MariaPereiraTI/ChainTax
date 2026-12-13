@@ -40,6 +40,17 @@ beforeEach(() => {
 });
 
 describe('readWholeHistory', () => {
+  it('returns the pages as served, the ones already cached first', async () => {
+    const cachedFirst = page(['a'], 'c2');
+    const next = page(['b'], null);
+    storeFirstPage(ADDRESS, cachedFirst);
+    fetchMock.mockResolvedValueOnce(next);
+
+    const history = await readWholeHistory(ADDRESS, signal());
+
+    expect(history.pages).toEqual([cachedFirst, next]);
+  });
+
   it('reads every page from the start when nothing was read before', async () => {
     fetchMock.mockResolvedValueOnce(page(['a'], 'c2')).mockResolvedValueOnce(page(['b'], null));
 

@@ -12,6 +12,8 @@ export const MAX_TRANSACTIONS = 2000;
 export interface WholeHistory {
   network: Network;
   transactions: WalletTransaction[];
+  /** The pages exactly as the API served them, in reading order: what the accountant's package carries. */
+  pages: WalletEventsResponse[];
   /** False when the reading stopped early: costs and results may be missing. */
   complete: boolean;
 }
@@ -42,6 +44,7 @@ export async function readWholeHistory(
 ): Promise<WholeHistory> {
   const cached = readCachedHistory(address);
   const transactions: WalletTransaction[] = cached ? [...cached.transactions] : [];
+  const pages: WalletEventsResponse[] = cached ? [...cached.pages] : [];
   let cursor: string | undefined = cached ? (cached.nextCursor ?? undefined) : undefined;
   let network: Network = cached?.network ?? 'mainnet-beta';
   let historyComplete = cached?.historyComplete ?? false;
@@ -52,6 +55,7 @@ export async function readWholeHistory(
     while (more && transactions.length < MAX_TRANSACTIONS && !signal.aborted) {
       const page = await fetchPage(address, cursor, signal, onWait);
       transactions.push(...page.transactions);
+      pages.push(page);
       network = page.network;
       historyComplete = page.page.history_complete;
       cursor = page.next_cursor ?? undefined;
@@ -64,12 +68,12 @@ export async function readWholeHistory(
   } catch (error) {
     // What was read stays, so "Try again" continues from the failed page instead of starting over.
     if (!signal.aborted && transactions.length > 0) {
-      storeHistory(address, { network, transactions, nextCursor: cursor ?? null, historyComplete: false });
+      storeHistory(address, { network, transactions, nextCursor: cursor ?? null, historyComplete: false, pages });
     }
     throw error;
   }
   if (!signal.aborted) {
-    storeHistory(address, { network, transactions, nextCursor: cursor ?? null, historyComplete });
+    storeHistory(address, { network, transactions, nextCursor: cursor ?? null, historyComplete, pages });
   }
-  return { network, transactions, complete: historyComplete && cursor === undefined };
+  return { network, transactions, pages, complete: historyComplete && cursor === undefined };
 }

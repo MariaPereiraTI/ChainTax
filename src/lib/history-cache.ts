@@ -17,6 +17,8 @@ export interface CachedHistory {
   nextCursor: string | null;
   /** The `history_complete` of the last page read. */
   historyComplete: boolean;
+  /** The pages exactly as the API served them, in the order they were read: the export carries them as they are. */
+  pages: WalletEventsResponse[];
 }
 
 interface Entry extends CachedHistory {
@@ -27,7 +29,12 @@ const entries = new Map<string, Entry>();
 
 function remember(address: string, history: CachedHistory, now: number) {
   entries.delete(address);
-  entries.set(address, { ...history, transactions: [...history.transactions], storedAt: now });
+  entries.set(address, {
+    ...history,
+    transactions: [...history.transactions],
+    pages: [...history.pages],
+    storedAt: now,
+  });
   while (entries.size > MAX_WALLETS) {
     const oldest = entries.keys().next().value;
     if (oldest === undefined) {
@@ -48,7 +55,7 @@ export function readCachedHistory(address: string, now = Date.now()): CachedHist
     return null;
   }
   const { storedAt: _storedAt, ...history } = entry;
-  return { ...history, transactions: [...history.transactions] };
+  return { ...history, transactions: [...history.transactions], pages: [...history.pages] };
 }
 
 /** Stores a history read from the first page on, replacing what was kept for the wallet. */
@@ -65,6 +72,7 @@ export function storeFirstPage(address: string, page: WalletEventsResponse, now 
       transactions: page.transactions,
       nextCursor: page.next_cursor,
       historyComplete: page.page.history_complete,
+      pages: [page],
     },
     now,
   );
@@ -87,6 +95,7 @@ export function storeNextPage(address: string, cursor: string, page: WalletEvent
       transactions: [...entry.transactions, ...page.transactions.filter((transaction) => !seen.has(transaction.signature))],
       nextCursor: page.next_cursor,
       historyComplete: page.page.history_complete,
+      pages: [...entry.pages, page],
     },
     entry.storedAt,
   );
