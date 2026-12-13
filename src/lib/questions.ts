@@ -61,3 +61,8 @@ export function narrowingText(voi: DecimalString | null | undefined): string | n
   const amount = displayUsd(voi);
   return amount === UNAVAILABLE_TEXT ? null : `Answering narrows the range by at least ${amount}, whatever you answer.`;
 }
+
+/** Events that enter the totals in the transactions loaded so far. */
+export function countEventsInTotals(transactions: WalletTransaction[]): number {
+  return transactions.reduce((count, transaction) => count + transaction.events.filter((event) => event.in_totals).length, 0);
+}

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ChainTax — every number in your Solana wallet, with proof of where it came from</title>
+  <meta name="description" content="Paste a public Solana address. ChainTax gives every transaction a US dollar value at the moment it happened and shows the source, the price range and the raw response behind each number. Read-only." />
+  <meta name="theme-color" content="#0f1f1a" />
+  <meta property="og:title" content="ChainTax — every number in your Solana wallet, with proof" />
+  <meta property="og:description" content="Read-only. Every US dollar value linked to the source and the raw response it came from." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" />
+  <link rel="preload" as="image" href="assets/jacarezin.png" imagesrcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script>document.documentElement.classList.add('js');</script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <a href="#open-wallet" class="skip-link">Skip to the form</a>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a href="#" class="brand" aria-label="ChainTax, home">
+        <img class="brand__mark" src="assets/favicon.svg" width="28" height="28" alt="" />
+        <span class="brand__name">ChainTax</span>
+      </a>
+      <a href="#open-wallet" class="btn btn--ghost" data-focus-input>Open my wallet</a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <h1 id="hero-title" class="hero__title">
+            <span class="line"><span class="line__in">Every number in</span></span>
+            <span class="line"><span class="line__in">your wallet, with</span></span>
+            <span class="line"><span class="line__in">the <span class="mark">proof<svg class="mark__stroke" viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11 C 48 4, 120 3, 197 8" /></svg></span> behind it.</span></span>
+          </h1>
+          <p class="hero__lead">
+            Paste a public Solana address. ChainTax gives every transaction a US dollar value at the moment it happened, and shows the source, the price range and the raw response behind each number.
+          </p>
+          <ul class="hero__facts">
+            <li>Read-only</li>
+            <li>Never asks for a private key</li>
+            <li>Prices from CoinGecko</li>
+          </ul>
+        </div>
+
+        <!-- The counter: the mascot serves from behind the card -->
+        <div class="counter">
+          <div class="mascot" id="mascot" aria-hidden="true">
+            <div class="mascot__rise">
+              <img class="mascot__img" src="assets/jacarezin.png" srcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x"
+                   width="331" height="447" alt="" fetchpriority="high" decoding="async" />
+            </div>
+          </div>
+
+          <div class="audit-card" id="open-wallet">
+            <div class="audit-card__head">
+              <div class="jaca" id="jaca" data-state="idle" aria-hidden="true">
+                <span class="jaca__ripple"></span>
+                <span class="jaca__ripple jaca__ripple--late"></span>
+                <img class="jaca__img" src="assets/jacarezin-agua.png" width="441" height="213" alt="" decoding="async" />
+              </div>
+              <p class="audit-card__status" id="status" role="status" aria-live="polite">
+                Paste a Solana address to open it in the app, or see a sample report.
+              </p>
+            </div>
+
+            <form id="audit-form" novalidate>
+              <label class="field__label" for="wallet">Public wallet address</label>
+              <div class="field__control">
+                <input
+                  id="wallet" name="wallet" type="text" class="field__input"
+                  inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                  placeholder="7xKXtg2CW87d97TXJSDpbD5jBkhe…"
+                  aria-describedby="wallet-hint"
+                />
+                <button type="button" class="field__paste" id="paste">Paste</button>
+              </div>
+              <p class="field__hint" id="wallet-hint">32 to 44 characters, with no 0, O, I or l.</p>
+
+              <button type="submit" class="btn btn--primary audit-card__submit" id="submit">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="submit-label">Open in the ChainTax app</span>
+              </button>
+            </form>
+
+            <p class="audit-card__install">
+              Don't have the app yet? <a href="https://github.com/MariaPereiraTI/ChainTax#install-on-android" rel="noopener">Install it on Android</a>.
+            </p>
+
+            <div class="audit-card__samples">
+              <span>Want a look first?</span>
+              <button type="button" class="btn--link" id="sample">See a sample report</button>
+            </div>
+
+            <p class="audit-card__privacy">
+              The address is only used to read its history, which is already public on the blockchain. No signature is ever requested.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SAMPLE REPORT -->
+    <section class="results" id="sample-report" aria-labelledby="results-title" hidden>
+      <div class="container">
+        <div class="results__head">
+          <h2 class="results__title" id="results-title">Sample report · <span id="res-period">November 2026</span></h2>
+          <p class="results__meta">Wallet <code id="res-wallet"></code> · up to slot <span id="res-block"></span></p>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <p class="metric__label">Received this month</p>
+            <p class="metric__value is-credit" id="res-in">$0.00</p>
+            <p class="metric__note">US dollar value at the time of each inflow</p>
+          </div>
+          <div class="metric">
+            <p class="metric__label">Sent this month</p>
+            <p class="metric__value is-over" id="res-out">$0.00</p>
+            <p class="metric__note">US dollar value at the time of each outflow</p>
+          </div>
+          <div class="metric metric--tax">
+            <p class="metric__label">No price</p>
+            <p class="metric__value" id="res-unpriced">0</p>
+            <p class="metric__note" id="res-unpriced-note">Kept out of the totals, with the reason</p>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <p class="ledger__caption" id="ledger-caption">This month's entries. Select one to see where its number came from.</p>
+          <div id="ledger-rows" role="group" aria-labelledby="ledger-caption"></div>
+        </div>
+
+        <div class="proof" aria-live="polite">
+          <div class="proof__top">
+            <h3 class="proof__title">Why this number?</h3>
+            <span class="stamp" id="stamp" aria-hidden="true"></span>
+          </div>
+          <dl class="proof__list">
+            <div class="proof__item"><dt>Transaction signature</dt><dd><code id="pf-hash"></code></dd></div>
+            <div class="proof__item"><dt>Slot and time (UTC)</dt><dd id="pf-slot"></dd></div>
+            <div class="proof__item"><dt>Price source</dt><dd id="pf-source"></dd></div>
+            <div class="proof__item"><dt>Price range of the hour</dt><dd id="pf-range"></dd></div>
+            <div class="proof__item"><dt>Price used</dt><dd id="pf-price"></dd></div>
+            <div class="proof__item"><dt>Calculation</dt><dd id="pf-formula"></dd></div>
+            <div class="proof__item"><dt>Raw response (SHA-256)</dt><dd><code id="pf-raw"></code></dd></div>
+            <div class="proof__item proof__item--total"><dt>US dollar value</dt><dd id="pf-usd"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY -->
+    <section class="section" aria-labelledby="benefits-title">
+      <div class="container">
+        <h2 class="section__title reveal" id="benefits-title">No black box between your wallet and your accountant.</h2>
+        <div class="benefits">
+          <article class="benefit reveal">
+            <p class="benefit__num">01</p>
+            <h3 class="benefit__title">Read-only</h3>
+            <p class="benefit__text">You give the public address and nothing else. No private key, no seed phrase, no transaction to sign.</p>
+          </article>
+          <article class="benefit reveal" style="--delay:120ms">
+            <p class="benefit__num">02</p>
+            <h3 class="benefit__title">Priced at the right time</h3>
+            <p class="benefit__text">Every transaction gets its CoinGecko US dollar price at the moment it happened, with the range of that hour.</p>
+          </article>
+          <article class="benefit reveal" style="--delay:240ms">
+            <p class="benefit__num">03</p>
+            <h3 class="benefit__title">Proof on every value</h3>
+            <p class="benefit__text">Tap a number to see its source, its price candle and the hash of the raw response. What has no price is shown, never dropped.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATEMENT -->
+    <section class="section section--leaf" aria-labelledby="statement-title">
+      <div class="container proof-split">
+        <div class="reveal">
+          <h2 class="section__title" id="statement-title">A month-end your accountant reads at a glance.</h2>
+          <p class="section__lead">Every transaction becomes one line: date, asset, amount, US dollar value, proof level and the raw response with its hash. Tax rules stay with whoever signs the return; ChainTax records the facts.</p>
+          <ol class="entries">
+            <li>US dollar value at the time of each transaction</li>
+            <li>A proof level on every line: reference or no price</li>
+            <li>Your answers kept as sealed records on your device</li>
+          </ol>
+          <p class="sources"><strong>Where the numbers come from:</strong> the Solana network (transactions and slots) and CoinGecko (historical US dollar prices).</p>
+        </div>
+
+        <div class="statement reveal" id="statement" role="img" aria-label="Sample monthly summary: received $3,112.80, sent $1,013.10, net for the month $2,099.70, with one transaction without a price.">
+          <div class="statement__head">
+            <div>
+              <p class="statement__kicker">Monthly summary · sample</p>
+              <p class="statement__title">November 2026</p>
+            </div>
+            <p class="statement__kicker">Values in USD</p>
+          </div>
+          <div class="statement__row" style="--i:0"><span>Received this month</span><span class="is-gain">3,112.80</span></div>
+          <div class="statement__row" style="--i:1"><span>Sent this month</span><span>1,013.10</span></div>
+          <div class="statement__row" style="--i:2"><span>Transactions with a reference price</span><span>3</span></div>
+          <div class="statement__row" style="--i:3"><span>No price (out of the total, with the reason)</span><span>1</span></div>
+          <div class="statement__total" style="--i:4"><span>Net for the month</span><span data-count="209970">$2,099.70</span></div>
+          <div class="statement__foot" style="--i:5">
+            <span>4 transactions, each with its proof</span>
+            <button type="button" class="btn--link btn--on-paper" id="export">Download the sample as CSV</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="section" aria-labelledby="process-title" id="process">
+      <div class="container">
+        <h2 class="section__title reveal" id="process-title">From address to proof in three steps.</h2>
+        <div class="steps-wrap">
+          <span class="steps__track" aria-hidden="true"><span class="steps__progress" id="steps-progress"></span></span>
+          <ol class="steps">
+            <li class="step reveal">
+              <h3 class="step__title">We read the public history</h3>
+              <p class="step__text">We query the Solana network and list the transactions of the wallet and its token accounts, without touching any funds.</p>
+            </li>
+            <li class="step reveal" style="--delay:120ms">
+              <h3 class="step__title">We price every transaction</h3>
+              <p class="step__text">Each transaction gets its CoinGecko US dollar price at that moment. Without a reliable price, it is shown as no price, with the reason.</p>
+            </li>
+            <li class="step reveal" style="--delay:240ms">
+              <h3 class="step__title">We ask what only you know</h3>
+              <p class="step__text">Was a receipt paid for, or free? Your answer becomes a sealed record, kept on your device.</p>
+            </li>
+          </ol>
+        </div>
+        <div class="steps__cta reveal">
+          <a href="#open-wallet" class="btn btn--primary" data-focus-input>Open my wallet</a>
+          <p>Takes less than a minute. No account needed.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--leaf" aria-labelledby="faq-title">
+      <div class="container faq-layout">
+        <h2 class="section__title reveal" id="faq-title">Before you paste an address.</h2>
+        <div class="faq reveal">
+          <details class="faq__item">
+            <summary class="faq__q">Do I need to connect my wallet or sign anything?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">No. The public address is enough. We never ask for a private key, a seed phrase, a wallet connection or a signature of any kind. ChainTax never moves funds.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">What do you do with my address?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">It goes to the ChainTax API only to read its history, which is already public on the network. The access log keeps the address abbreviated, and raw responses are deleted after 30 days.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Does ChainTax calculate my taxes?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">No. It records the facts in US dollars, with the proof behind every number. Each country's tax rules are applied on top, by someone qualified to sign them; none ship with the app.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Where do the prices come from?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">From CoinGecko, at the time of each transaction. You see the price range of that hour and the proof level. When there is no reliable price, the transaction is shown as no price, with the reason, and stays out of the totals.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Does this replace my accountant?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">No. ChainTax gives you the numbers and where each one came from, so you or your accountant can check them before filing.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="section final-cta" aria-labelledby="final-title">
+      <div class="container reveal">
+        <h2 class="section__title" id="final-title">Close the month with numbers you can prove.</h2>
+        <p class="section__lead">Paste an address and see every value next to where it came from.</p>
+        <a href="#open-wallet" class="btn btn--primary" data-focus-input>Open my wallet</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div>
+        <p><strong>ChainTax</strong> · A proof-carrying ledger for Solana wallets.</p>
+        <p>Reads public addresses only. Never asks for a private key, a seed phrase or a signature.</p>
+      </div>
+      <div class="site-footer__sources">
+        <p>Price data provided by <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>.</p>
+        <p><a href="https://github.com/MariaPereiraTI/ChainTax" rel="noopener">Source on GitHub</a> · © 2026 ChainTax</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sticky-cta" id="sticky-cta">
+    <a href="#open-wallet" class="btn btn--primary" data-focus-input>Open my wallet</a>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

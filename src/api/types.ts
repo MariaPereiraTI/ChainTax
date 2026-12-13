@@ -31,6 +31,9 @@ export type ApiErrorCode =
   | 'invalid_answer'
   | 'invalid_request'
   | 'invalid_ledger'
+  | 'invalid_hash'
+  | 'not_found'
+  | 'raw_body_corrupt'
   | 'rate_limited'
   | 'upstream_unavailable'
   | 'internal';
@@ -223,10 +226,46 @@ export interface Question {
   voi: DecimalString | null;
 }
 
+/** A closed range of USD amounts, both ends exact decimal strings. */
+export interface UsdInterval {
+  lo: DecimalString;
+  hi: DecimalString;
+}
+
+export interface CostedSale {
+  id: string;
+  at: IsoUtcTime;
+  quantity: DecimalString;
+  /** Null while the sale, or a lot it used, has no price. `reason` then says why. */
+  gain: UsdInterval | null;
+  reason?: string;
+}
+
+export interface CostTotal {
+  /** Null when no sale has a known gain. */
+  gain: UsdInterval | null;
+  sales: number;
+  known: number;
+  /** Ids of the sales left out of `gain`. */
+  unknown: string[];
+  /** True when every sale is in `gain`. */
+  complete: boolean;
+}
+
+export interface CostedAsset {
+  /** The mint, or "SOL". */
+  asset: string;
+  symbol: string | null;
+  ledger: { method: CostingMethod; sales: CostedSale[]; total: CostTotal };
+}
+
 export interface CostingResponse {
   method: CostingMethod;
+  /** How many events went into the cost: those in the totals. */
   events: number;
+  assets: CostedAsset[];
+  total: CostTotal;
   questions: Question[];
-  /** Event ids the engine could not place in order. */
+  /** Events left out because they cannot be placed in time. */
   skipped: unknown[];
 }

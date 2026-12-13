@@ -53,7 +53,14 @@ beforeEach(() => {
   jest.resetAllMocks();
   events.mockResolvedValue(PAGE);
   read.mockResolvedValue([]);
-  costing.mockResolvedValue({ method: 'fifo', events: 1, questions: [QUESTION], skipped: [] });
+  costing.mockResolvedValue({
+    method: 'fifo',
+    events: 1,
+    assets: [],
+    total: { gain: null, sales: 0, known: 0, unknown: [], complete: true },
+    questions: [QUESTION],
+    skipped: [],
+  });
 });
 
 it('reads the history and lists the receipt the API asks about', async () => {

@@ -94,8 +94,8 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Cada resposta vai para `POST /v1/answers`; o app guarda a cadeia no aparelho (`expo-file-system`) e manda o último `record_hash` como o próximo `prev_hash`. Uma resposta nova ao mesmo recebimento substitui a anterior sem apagá-la. Um arquivo que não é uma cadeia válida é avisado e nunca sobrescrito
 - [x] Testado em 12/12 no celular com a API local em devnet: a tela lista os 2 recebimentos de 5 SOL da carteira da demo, a resposta é selada e continua marcada depois de sair e voltar. O teste achou que `/v1/costing` passou a exigir `network` (#44); o app agora o envia
 - [x] Frase na folha "Why this number?" para preço da devnet: "mainnet price of the same asset, not a trade price" (PR #43, #047)
-- [ ] Testar com um token **sem preço**: o token `7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis` já está na carteira da demo; falta ver no celular
-- [ ] O resultado em faixa e a fila ordenada pelo valor da pergunta continuam na #036 (depois da entrega); a ordem da fila vem da API
+- [x] Testado em 13/12 no celular com o token **sem preço** `7anyY…`: a tela de perguntas diz "No market price when it arrived" e deixa responder
+- [x] O resultado em faixa saiu na #036 (ver abaixo); a ordem da fila vem da API
 - **Critério de aceite:** responder uma pergunta da carteira da demo e ver a resposta guardada no aparelho
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
@@ -126,7 +126,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Sem preço: explica o motivo e que o movimento não entra em nenhum total
 - [x] Campo malformado aparece como "unavailable" sem esconder o resto; testado no celular com os dados de exemplo
 - [ ] Resposta bruta inteira: a API v1 só devolve o hash dela, sem rota para buscar o conteúdo (fica para a #037, com Santozz-x)
-- [ ] Conferir a folha com a API real e a carteira da demo (a #044 está fechada; ver o adendo no fim)
+- [x] Folha conferida em 13/12 com a API local (devnet) e a carteira da demo; falta repetir na API publicada (#018)
 - Polimento de design da lista e da folha feito junto (alvo de toque de 44 pt, hierarquia dos valores, ritmo 4/8)
 
 **Se atrasar, cortar nesta ordem:** #042, o agrupamento por mês e a paginação da #032, e o modo escuro. **Não cortar:** o selo de prova, a faixa do candle, o Sem preço honesto e a atribuição à CoinGecko.
@@ -135,11 +135,12 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ## Depois da entrega (backlog)
 
-### [ ] #036 — [FRONT] Resultado em faixa e fila de perguntas
+### [ ] #036 — [FRONT] Resultado em faixa e fila de perguntas 🟡
 `priority: high` · dep: #016 (Santozz-x), #017 (Wallace) · **2,5 dias**
-- [ ] "Resultado: entre $X e $Y" e quanto da faixa vem de cada operação
-- [ ] Perguntas ordenadas pelo quanto cada resposta estreita a faixa; responder (inclusive "não sei") recalcula
-- [ ] Comparação FIFO × custo médio como fato, nunca como recomendação
+- [x] "Resultado: entre $X e $Y" e quanto da faixa vem de cada operação (tela `result/[address]`, feita em 12/12; testada no celular com a carteira da demo nova `3iFKAQ…yfVKe`: -$0,36 a $58,13 sem respostas; com 2 recebimentos respondidos "de graça", FIFO $57,77 a $58,13 e custo médio $28,70 a $58,13)
+- [x] Responder (inclusive "não sei") recalcula: o resultado refaz a conta ao voltar à tela
+- [ ] Dizer na tela de perguntas por que a fila está nessa ordem (a API já ordena)
+- [x] Comparação FIFO × custo médio como fato, nunca como recomendação
 
 ### [ ] #037 — [FRONT] "Por que este número?"
 `priority: high` · dep: #014 (Wallace), #036 · **2 dias**
@@ -197,7 +198,15 @@ A #044 está fechada do lado da API e dos dados: a carteira da demo tem históri
 - **Perguntas (#017):** os recebimentos que entram nos totais viram perguntas. Responda uma e veja a resposta ficar no aparelho.
 - **Folha (#032):** confira a folha com os mesmos dados.
 
-**Resultado do e2e: PENDENTE.** Preencha aqui quando fizer.
+**Resultado do e2e (13/12, Samsung A15, Expo Go, API local em devnet): PASSOU contra a API local; FALTA repetir contra a URL pública da VM.**
+- Linha do tempo: as 5 transações aparecem, o selo "Solana devnet" está em cada tela, "Covering Dec 12, 2026 … This is the full history" e "No older transactions".
+- Swap: −1 SOL (≈ $57.92, faixa $57.77–$58.13) e +10 USDC (≈ $10.00), mais a taxa de rede; o USDC aparece como USDC.
+- Token fora da lista: `+1,000 7any…Eiis`, selo "No price", motivo "Asset not supported yet".
+- Recebimentos de SOL: dois de +5 SOL (≈ $289.58) e +0,01 SOL (≈ $0.58, vindo do Circuit Breaker), todos com selo Reference.
+- Perguntas (#017): 4 recebimentos viram perguntas; o token mostra "No market price when it arrived"; a resposta fica no aparelho.
+- Resultado (#036): −$0,36 a $58,13 sem respostas; com 2 respostas "free", FIFO $57,77 a $58,13 e custo médio $28,70 a $58,13.
+- "Por que este número?" (#037): a venda de 1 SOL abre os 4 passos e as duas respostas guardadas (6285 e 178 bytes) conferem o hash no aparelho.
+- Sem capturas de tela neste arquivo (nenhuma tela do teste mostra chave ou URL de RPC; as imagens ficam fora do repositório).
 
 **O que registrar neste arquivo** (marque os itens acima que fecham a #032 e a #018): o que passou, o que não passou, e uma captura de tela de cada tela. **Nenhuma captura pode mostrar chave, URL de RPC com chave ou o `.env`.** Se algo falhar, anote a tela e o passo, e não conserte no escuro.
 

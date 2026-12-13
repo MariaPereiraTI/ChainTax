@@ -1,6 +1,6 @@
 import { sampleWalletEvents } from '@/api/sample-data';
 import type { LedgerRecord, WalletTransaction } from '@/api/types';
-import { currentAnswers, receiptsByEventId } from '@/lib/questions';
+import { countEventsInTotals, currentAnswers, receiptsByEventId } from '@/lib/questions';
 
 const { transactions } = sampleWalletEvents('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
 
@@ -51,5 +51,15 @@ describe('currentAnswers', () => {
     const map = currentAnswers([answer('1', 'a:0', 'no_cost', 'note'), answer('2', 'b:0', 'maybe')]);
 
     expect(map.size).toBe(0);
+  });
+});
+
+describe('countEventsInTotals', () => {
+  it('counts only the events that enter the totals', () => {
+    const inTotals = receipt('a', true);
+    const outside = receipt('b', false);
+
+    expect(countEventsInTotals([inTotals, outside])).toBe(1);
+    expect(countEventsInTotals([])).toBe(0);
   });
 });
