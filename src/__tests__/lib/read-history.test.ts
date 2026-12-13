@@ -1,7 +1,8 @@
 import { fetchWalletEvents } from '@/api/client';
+import { ApiRequestError } from '@/api/errors';
 import type { WalletEventsResponse, WalletTransaction } from '@/api/types';
 import { clearHistoryCache, readCachedHistory, storeFirstPage } from '@/lib/history-cache';
-import { readWholeHistory } from '@/lib/read-history';
+import { MAX_RATE_LIMIT_RETRIES, MAX_RATE_LIMIT_WAIT_SECONDS, readWholeHistory } from '@/lib/read-history';
 
 jest.mock('@/api/client', () => ({ fetchWalletEvents: jest.fn() }));
 
@@ -100,5 +101,81 @@ describe('readWholeHistory', () => {
 
     expect(onPage).toHaveBeenCalledTimes(1);
     expect(onPage).toHaveBeenCalledWith(1);
+  });
+});
+
+describe('readWholeHistory and the API request limit', () => {
+  const tooMany = (seconds?: number) =>
+    new ApiRequestError('http', 'HTTP 429', { status: 429, code: 'rate_limited', retryAfterSeconds: seconds });
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('waits for the pause the API asked for and goes on, without losing the pages already read', async () => {
+    fetchMock
+      .mockResolvedValueOnce(page(['a'], 'c2'))
+      .mockRejectedValueOnce(tooMany(5))
+      .mockResolvedValueOnce(page(['b'], null));
+    const onWait = jest.fn();
+
+    const reading = readWholeHistory(ADDRESS, signal(), undefined, onWait);
+    await jest.advanceTimersByTimeAsync(5_300);
+    const history = await reading;
+
+    expect(history.transactions.map((item) => item.signature)).toEqual(['a', 'b']);
+    expect(history.complete).toBe(true);
+    expect(onWait.mock.calls).toEqual([[5], [null]]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenLastCalledWith(ADDRESS, { cursor: 'c2', limit: 20 }, expect.anything());
+  });
+
+  it('gives up after a few pauses and keeps what it read for the next try', async () => {
+    fetchMock.mockResolvedValueOnce(page(['a'], 'c2'));
+    for (let i = 0; i <= MAX_RATE_LIMIT_RETRIES; i += 1) {
+      fetchMock.mockRejectedValueOnce(tooMany(1));
+    }
+
+    const reading = readWholeHistory(ADDRESS, signal());
+    const outcome = reading.catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(10_000);
+
+    expect(await outcome).toMatchObject({ code: 'rate_limited' });
+    expect(readCachedHistory(ADDRESS)).toMatchObject({ nextCursor: 'c2', historyComplete: false });
+    expect(readCachedHistory(ADDRESS)?.transactions.map((item) => item.signature)).toEqual(['a']);
+  });
+
+  it('does not sit out a pause longer than it is willing to, and says so at once', async () => {
+    fetchMock.mockRejectedValueOnce(tooMany(MAX_RATE_LIMIT_WAIT_SECONDS + 1));
+
+    await expect(readWholeHistory(ADDRESS, signal())).rejects.toMatchObject({ code: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait when the API gave no number of seconds', async () => {
+    fetchMock.mockRejectedValueOnce(tooMany());
+
+    await expect(readWholeHistory(ADDRESS, signal())).rejects.toMatchObject({ code: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait for any other error', async () => {
+    fetchMock.mockRejectedValueOnce(new ApiRequestError('network', 'offline'));
+
+    await expect(readWholeHistory(ADDRESS, signal())).rejects.toMatchObject({ kind: 'network' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting when the screen is closed', async () => {
+    const controller = new AbortController();
+    fetchMock.mockRejectedValueOnce(tooMany(30));
+
+    const outcome = readWholeHistory(ADDRESS, controller.signal).catch((error: unknown) => error);
+    await jest.advanceTimersByTimeAsync(1_000);
+    controller.abort();
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(await outcome).toMatchObject({ code: 'rate_limited' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(readCachedHistory(ADDRESS)).toBeNull();
   });
 });
