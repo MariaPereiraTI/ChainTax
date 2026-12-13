@@ -65,7 +65,7 @@ const submitLabel = $('submit-label');
 const statusEl = $('status');
 const jaca = $('jaca');
 const mascot = $('mascot');
-const results = $('resultado');
+const results = $('sample-report');
 const rowsEl = $('ledger-rows');
 
 // ===========================================================================
@@ -379,7 +379,7 @@ function trackSteps() {
 // Mobile: a fixed call to action once the form leaves the screen.
 const sticky = $('sticky-cta');
 new IntersectionObserver(([e]) => sticky.classList.toggle('is-visible', !e.isIntersecting), { threshold: 0 })
-  .observe($('auditar'));
+  .observe($('open-wallet'));
 
 followPointer();
 duckOnScroll();
