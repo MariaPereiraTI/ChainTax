@@ -30,11 +30,13 @@ deles aparece numa consulta válida.
 | `CHAINTAX_SOLANA_NETWORK` | não | `devnet` | A rede que a API lê: `devnet` ou `mainnet-beta`. A demo roda só na devnet. A mainnet exige também `CHAINTAX_ALLOW_MAINNET=true` e o RPC da mainnet (veja [`api-v1.md`](api-v1.md#networks-devnet-by-default-mainnet-on-purpose)). |
 | `CHAINTAX_SOLANA_DEVNET_RPC_URL` | sim, na devnet | — | URL HTTPS do RPC da devnet (`http://` só é aceito para `localhost`, `127.0.0.0/8` e `[::1]`, porque a URL leva a chave do provedor). Segredo: nunca vai para log, resposta ou commit. O nome curto `SOLANA_DEVNET_RPC_URL` (usado no `.env.example`) também é aceito quando este estiver vazio. A API confere o hash do genesis na partida e recusa um RPC de outra rede. |
 | `PORT` | não | `8080` | Porta HTTP do contêiner. Quando definida, **vence** `CHAINTAX_API_ADDR`, inclusive o endereço de loopback. |
-| `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. |
+| `CHAINTAX_RATE_LIMIT_PER_MINUTE` | não | `30` | Limite por IP. `0` desliga. **Use `120`:** veja a nota abaixo. |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | não | vazio | Header encaminhado que o host documenta (`X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP` no túnel da Cloudflare). Vazio usa o IP da conexão. |
 | `CHAINTAX_RAW_STORE_DIR` | não | `/var/lib/chaintax/raw` | Onde ficam os bytes brutos por SHA-256. Precisa ser gravável. |
 | `CHAINTAX_POOL_PRICES` | não | desligado | `1` ou `true` liga o preço por pools para tokens que a CoinGecko não lista (exige 2 ou mais pools líquidos que concordem). Fica desligado porque o contrato v1 prometia nunca usar o preço de um pool; ligue só por decisão do time. Valor que não é booleano mantém desligado e registra um aviso. |
 | `COINGECKO_API_KEY` | para ter preço | — | Chave Pro da CoinGecko. Sem ela todo ativo suportado sai `source_unavailable`. Segredo: nunca logada nem versionada. |
+
+O limite de `30` que o código traz **não cabe o aplicativo**. A tela de resultado lê a carteira inteira uma página por vez, 20 transações por página, então uma carteira de 2000 transações são 100 requisições seguidas, mais as duas do custeio. Com `30` a leitura é cortada no meio e a tela mostra um erro em vez do resultado. Use `120`, que cobre 2400 transações por minuto. Medido na VM: 45 requisições seguidas sem um `429`.
 
 O host deve **sobrescrever** o header encaminhado ou **anexar** o IP real ao fim. A API usa o último valor, então um primeiro valor forjado pelo cliente não abre uma nova cota. Não configure `CHAINTAX_TRUSTED_PROXY_HEADER` se o host apenas repassa o header do cliente sem escrevê-lo.
 
@@ -150,6 +152,7 @@ desenvolvimento:
 | `CHAINTAX_API_ADDR` | `127.0.0.1:8080` | só loopback; quem expõe é o túnel |
 | `CHAINTAX_TRUSTED_PROXY_HEADER` | `CF-Connecting-IP` | sem isso o limite por IP vê todo mundo como `127.0.0.1` |
 | `CHAINTAX_RAW_STORE_DIR` | caminho absoluto | o serviço não roda da raiz do repositório |
+| `CHAINTAX_RATE_LIMIT_PER_MINUTE` | `120` | o default de `30` corta a leitura da carteira no meio |
 
 A chave da CoinGecko e a URL do RPC ficam **só** no `.env` da VM, em modo `600`.
 O RPC de devnet precisa de chave: o endpoint público devolve `429` e a API passa
