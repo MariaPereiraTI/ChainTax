@@ -44,3 +44,8 @@ export const ANSWER_LABEL: Record<AnswerValue, string> = {
   no_cost: 'It was free: an airdrop or a gift',
   dont_know: "I don't know",
 };
+
+/** Events that enter the totals in the transactions loaded so far. */
+export function countEventsInTotals(transactions: WalletTransaction[]): number {
+  return transactions.reduce((count, transaction) => count + transaction.events.filter((event) => event.in_totals).length, 0);
+}
