@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -52,7 +52,7 @@ interface RevealProps {
 /** Fades its content in and lifts it into place once, when it first appears. */
 export function Reveal({ children, delay = 0, distance = 14, duration = 520, style }: RevealProps) {
   const reduce = useReduceMotion();
-  const progress = useRef(new Animated.Value(0)).current;
+  const [progress] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     const animation = Animated.timing(progress, {
@@ -98,7 +98,7 @@ export function PressableScale({
   style,
   ...props
 }: PressableScaleProps) {
-  const scale = useRef(new Animated.Value(1)).current;
+  const [scale] = useState(() => new Animated.Value(1));
   const reduce = useReduceMotion();
 
   const to = (value: number, duration: number) => {

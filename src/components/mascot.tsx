@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Image, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
 
 import { EASE_OUT, useReduceMotion } from './motion';
@@ -34,8 +34,8 @@ interface MascotProps {
 export function Mascot({ pose, width, style, reaction = null, waiting = false }: MascotProps) {
   const { source, ratio } = POSES[pose];
   const reduce = useReduceMotion();
-  const lift = useRef(new Animated.Value(0)).current;
-  const turn = useRef(new Animated.Value(0)).current;
+  const [lift] = useState(() => new Animated.Value(0));
+  const [turn] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     if (!reaction || reduce) {

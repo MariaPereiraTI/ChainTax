@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, View } from 'react-native';
 
 import { EASE_IN_OUT, useReduceMotion } from './motion';
@@ -10,7 +10,7 @@ const ENTRY_COUNT = 4;
 /** One shared pulse, so the bars breathe together instead of flickering apart. */
 function useShimmer() {
   const reduce = useReduceMotion();
-  const pulse = useRef(new Animated.Value(0.55)).current;
+  const [pulse] = useState(() => new Animated.Value(0.55));
   useEffect(() => {
     if (reduce) {
       return;
