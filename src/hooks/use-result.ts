@@ -14,6 +14,8 @@ export type ResultState =
       network: Network;
       /** False when the history was not read in full: the result may miss sales. */
       historyComplete: boolean;
+      /** The pages read, kept so a sale can be traced back to its transaction and price. */
+      transactions: WalletTransaction[];
       /** The same history costed under each method, so the two can be shown as facts. */
       byMethod: Record<CostingMethod, CostingResponse>;
     };
@@ -66,7 +68,7 @@ export function useResult(address: string) {
       fetchCosting({ method: 'fifo', network, transactions, records }, { signal }),
       fetchCosting({ method: 'average_cost', network, transactions, records }, { signal }),
     ]);
-    return { status: 'ready', network, historyComplete: complete, byMethod: { fifo, average_cost: averageCost } };
+    return { status: 'ready', network, historyComplete: complete, transactions, byMethod: { fifo, average_cost: averageCost } };
   }
 
   /**

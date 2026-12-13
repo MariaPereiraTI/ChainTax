@@ -31,6 +31,9 @@ export type ApiErrorCode =
   | 'invalid_answer'
   | 'invalid_request'
   | 'invalid_ledger'
+  | 'invalid_hash'
+  | 'not_found'
+  | 'raw_body_corrupt'
   | 'rate_limited'
   | 'upstream_unavailable'
   | 'internal';

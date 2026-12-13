@@ -1,4 +1,4 @@
-import { fetchCosting, fetchWalletEvents, sealAnswer } from '@/api/client';
+import { fetchCosting, fetchRawBody, fetchWalletEvents, sealAnswer } from '@/api/client';
 import type { ApiConfig } from '@/api/config';
 import { ApiRequestError } from '@/api/errors';
 import { sampleWalletEvents } from '@/api/sample-data';
@@ -197,5 +197,26 @@ describe('fetchCosting and sealAnswer', () => {
 
     expect(error.kind).toBe('config');
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchRawBody', () => {
+  const HASH = 'a'.repeat(64);
+
+  it('returns the stored bytes untouched', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(new Response('{"raw":true}', { status: 200 }));
+
+    const bytes = await fetchRawBody(HASH, { config: LIVE_CONFIG, fetchImpl });
+
+    expect(new TextDecoder().decode(bytes)).toBe('{"raw":true}');
+    expect(fetchImpl.mock.calls[0][0]).toBe(`https://api.test/v1/raw/${HASH}`);
+  });
+
+  it('reports a response the API no longer keeps as not_found', async () => {
+    const fetchImpl = jest.fn().mockResolvedValue(jsonResponse(404, { error: { code: 'not_found', message: 'x' } }));
+
+    const error = await captureError(fetchRawBody(HASH, { config: LIVE_CONFIG, fetchImpl }));
+
+    expect(error.code).toBe('not_found');
   });
 });

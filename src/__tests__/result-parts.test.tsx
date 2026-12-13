@@ -81,21 +81,30 @@ describe('AssetSales', () => {
   };
 
   it('lists each sale with its range and its share of the total', async () => {
-    await render(<AssetSales asset={asset} totalGain={{ lo: '20.000000', hi: '32.000000' }} />);
+    await render(<AssetSales asset={asset} totalGain={{ lo: '20.000000', hi: '32.000000' }} onSelectSale={jest.fn()} />);
 
     expect(screen.getByText('$20.00 to $26.00')).toBeOnTheScreen();
     expect(screen.getByText('50% of the width of the total range')).toBeOnTheScreen();
   });
 
   it('gives the reason for a sale whose result is unknown', async () => {
-    await render(<AssetSales asset={asset} totalGain={{ lo: '20.000000', hi: '32.000000' }} />);
+    await render(<AssetSales asset={asset} totalGain={{ lo: '20.000000', hi: '32.000000' }} onSelectSale={jest.fn()} />);
 
     expect(screen.getByText(/Result unknown\. The history read does not hold everything/)).toBeOnTheScreen();
   });
 
   it('shows nothing for an asset that was never sold', async () => {
-    await render(<AssetSales asset={{ ...asset, ledger: { ...asset.ledger, sales: [] } }} totalGain={null} />);
+    await render(<AssetSales asset={{ ...asset, ledger: { ...asset.ledger, sales: [] } }} totalGain={null} onSelectSale={jest.fn()} />);
 
     expect(screen.toJSON()).toBeNull();
+  });
+
+  it('opens the explanation of the sale that was tapped', async () => {
+    const onSelectSale = jest.fn();
+    await render(<AssetSales asset={asset} totalGain={{ lo: '20.000000', hi: '32.000000' }} onSelectSale={onSelectSale} />);
+
+    await fireEvent.press(screen.getAllByText('Why this number?')[0]);
+
+    expect(onSelectSale).toHaveBeenCalledWith(asset.ledger.sales[0], 'SOL');
   });
 });
