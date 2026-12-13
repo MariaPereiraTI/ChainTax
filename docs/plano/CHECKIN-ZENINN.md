@@ -95,7 +95,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Testado em 12/12 no celular com a API local em devnet: a tela lista os 2 recebimentos de 5 SOL da carteira da demo, a resposta é selada e continua marcada depois de sair e voltar. O teste achou que `/v1/costing` passou a exigir `network` (#44); o app agora o envia
 - [x] Frase na folha "Why this number?" para preço da devnet: "mainnet price of the same asset, not a trade price" (PR #43, #047)
 - [ ] Testar com um token **sem preço**: o token `7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis` já está na carteira da demo; falta ver no celular
-- [ ] O resultado em faixa e a fila ordenada pelo valor da pergunta continuam na #036 (depois da entrega); a ordem da fila vem da API
+- [x] O resultado em faixa saiu na #036 (ver abaixo); a ordem da fila vem da API
 - **Critério de aceite:** responder uma pergunta da carteira da demo e ver a resposta guardada no aparelho
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
@@ -135,11 +135,12 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 
 ## Depois da entrega (backlog)
 
-### [ ] #036 — [FRONT] Resultado em faixa e fila de perguntas
+### [ ] #036 — [FRONT] Resultado em faixa e fila de perguntas 🟡
 `priority: high` · dep: #016 (Santozz-x), #017 (Wallace) · **2,5 dias**
-- [ ] "Resultado: entre $X e $Y" e quanto da faixa vem de cada operação
-- [ ] Perguntas ordenadas pelo quanto cada resposta estreita a faixa; responder (inclusive "não sei") recalcula
-- [ ] Comparação FIFO × custo médio como fato, nunca como recomendação
+- [x] "Resultado: entre $X e $Y" e quanto da faixa vem de cada operação (tela `result/[address]`, feita em 12/12; testada no celular com a carteira da demo nova `3iFKAQ…yfVKe`: -$0,36 a $58,13 sem respostas; com 2 recebimentos respondidos "de graça", FIFO $57,77 a $58,13 e custo médio $28,70 a $58,13)
+- [x] Responder (inclusive "não sei") recalcula: o resultado refaz a conta ao voltar à tela
+- [ ] Dizer na tela de perguntas por que a fila está nessa ordem (a API já ordena)
+- [x] Comparação FIFO × custo médio como fato, nunca como recomendação
 
 ### [ ] #037 — [FRONT] "Por que este número?"
 `priority: high` · dep: #014 (Wallace), #036 · **2 dias**
