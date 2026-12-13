@@ -113,7 +113,7 @@ export function PressableScale({
       <Pressable
         {...props}
         disabled={disabled}
-        style={[{ flexGrow: 1 }, style as StyleProp<ViewStyle>]}
+        style={style as StyleProp<ViewStyle>}
         onPressIn={(event) => {
           to(scaleTo, 110);
           onPressIn?.(event);
