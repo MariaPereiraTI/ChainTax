@@ -31,7 +31,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 |---|---|---|
 | 09–10/12 | ✅ #003 contrato da API · #000b CI · #030 + #031 estrutura do app e tela de endereço (PR #4, validado no celular) | — |
 | 11/12 (sex) | Chave para o time · decisão de plataforma · #032 linha do tempo (início, com dados de exemplo) | — |
-| 12/12 (sáb) | #032 (fim, com a API real) · #017 tela de perguntas (feita) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Wallace) |
+| 12/12 (sáb) | #032 (fim, com a API real) · #017 tela de perguntas (feita) · #041 (cancelada, a entrega é o app Android) · #040 APK · #042 se o fluxo principal rodar ao meio-dia | #013 (Wallace), #035 (Santozz-x), #018 (Santozz-x) |
 | 13/12 (dom) | #045 integração e teste como juiz *(com Wallace e Santozz-x)*. **Congelamento no fim do dia** | #035, #018 |
 | 14/12 (seg) | #039 README, screenshots, vídeo e envio *(com apoio do time)* | tudo acima |
 
@@ -80,8 +80,8 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Tratar um valor fora do formato decimal sem fechar o app (mostrar só aquele valor como indisponível)
 - [x] Validado no celular com os dados de exemplo (duas páginas) em 11/12
 - [x] Testado em 11/12 no celular com a API local (`npm run api`) e uma carteira pública: preços reais com selo Referência, "Sem preço" para token fora da lista, paginação pelo `next_cursor`
-- [ ] Repetir com a carteira da demo e com a API publicada: depende da #044 e da #018 (Wallace)
-- [x] Endereço da carteira da demo criado em 11/12 e registrado em `docs/demo-wallet.json` (`3jpeiA5Lws9cmnUeTh9DnuHomBk8KGdAtqL1sdQ6oBb3`); a chave secreta fica fora do repositório. **A #044 continua aberta:** a carteira só tem SOL de teste na devnet. Faltam as trocas de SOL e USDC e um token fora da lista, na devnet. A demo roda só na devnet; o app precisa mostrar a rede em cada tela
+- [ ] Repetir com a carteira da demo (a #044 está fechada: ver o adendo no fim deste arquivo) e com a API publicada na VM (a #018 é obrigatória desde 12/12)
+- [x] Endereço da carteira da demo criado em 11/12 e registrado em `docs/demo-wallet.json` (`3jpeiA5Lws9cmnUeTh9DnuHomBk8KGdAtqL1sdQ6oBb3`); a chave secreta fica fora do repositório. **Atualização de 12/12:** a demo passou a ser `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe` (a chave do endereço anterior circulou) e a #044 está fechada, com swap, USDC e token fora da lista reais na devnet. A demo roda só na devnet; o app precisa mostrar a rede em cada tela
 - [x] Aviso quando `page.unavailable_count` ou `page.failed_decode_count` for maior que 0: soma as páginas carregadas e diz que essas transações não aparecem nem entram em total. Validado no celular com os dados de exemplo em 11/12 (PR da branch `feature/032b-unreadable-transactions-notice`)
 - ⚠️ Achados do teste real (para Wallace e Santozz-x): uma página de 20 transações levou de 20 a 25 s, e parte dos preços voltou `source_unavailable` (a primeira chamada deu timeout na CoinGecko). Precisa ficar bem mais rápida antes da demo
 - [x] Primeira página mais rápida (#046): o app pede 8 transações por página em vez de 20 e mostra um esqueleto no formato da lista enquanto carrega. Testado em 11/12 no celular com a API local: primeira página em menos de 1 s com o cache da API quente; uma segunda página fria ainda levou cerca de 20 s na API (PR da branch `feature/046-fast-first-page`)
@@ -94,12 +94,12 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Cada resposta vai para `POST /v1/answers`; o app guarda a cadeia no aparelho (`expo-file-system`) e manda o último `record_hash` como o próximo `prev_hash`. Uma resposta nova ao mesmo recebimento substitui a anterior sem apagá-la. Um arquivo que não é uma cadeia válida é avisado e nunca sobrescrito
 - [x] Testado em 12/12 no celular com a API local em devnet: a tela lista os 2 recebimentos de 5 SOL da carteira da demo, a resposta é selada e continua marcada depois de sair e voltar. O teste achou que `/v1/costing` passou a exigir `network` (#44); o app agora o envia
 - [x] Frase na folha "Why this number?" para preço da devnet: "mainnet price of the same asset, not a trade price" (PR #43, #047)
-- [ ] Testar com um token **sem preço**: depende da #044 (Santozz-x minta um token na carteira da demo)
+- [ ] Testar com um token **sem preço**: o token `7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis` já está na carteira da demo; falta ver no celular
 - [ ] O resultado em faixa e a fila ordenada pelo valor da pergunta continuam na #036 (depois da entrega); a ordem da fila vem da API
 - **Critério de aceite:** responder uma pergunta da carteira da demo e ver a resposta guardada no aparelho
 
 ### [ ] #045 — [QA] Integração e teste como juiz *(com Wallace e Santozz-x)*
-`priority: critical` · `dia: 13/12` · dep: #035 (Santozz-x), #018 (Wallace) · **1 dia**
+`priority: critical` · `dia: 13/12` · dep: #035 (Santozz-x), #018 (Santozz-x) · **1 dia**
 - [ ] Carteira da demo de ponta a ponta, na API publicada, num aparelho ou navegador limpo
 - **Critério de aceite:** funciona só com o que o README manda fazer
 
@@ -107,13 +107,13 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 `priority: critical` · `dia: 14/12` · dep: tudo acima · **0,5 a 1 dia**
 - [x] Trocar os `TODO` do README pelo estado real e marcar como planejado tudo o que ficou para depois: feito em 11/12 (branch `docs/039-readme`): status do app, seções da CoinGecko e da Solana, instalação no Android, testes, link do Circuit Breaker. A cadeia até a resposta bruta, o resultado em faixa e a fila de perguntas estão como planejados
 - [ ] Restam 3 `TODO` no README, só para o envio: screenshots, link do APK e link do vídeo
-- [ ] Reler o README contra o código antes do envio (o texto novo foi escrito a partir das rotas e dos endpoints, não linha a linha)
+- [x] Reler o README contra o código, feito em 12/12 (branch `docs/039-readme-reread`): resumo do estado de hoje com a tela de perguntas, tabela de variáveis no lugar da cópia do `.env.example` (que tinha se desviado), tabela da API com `costing`, `answers` e `ledger/verify`, controles de segurança que já existem, e dois trechos que diziam mais do que o código faz (tabelas de lookup e swap em vários saltos). Falta reler de novo depois da escolha entre os caminhos A e B da #040, que muda a seção "Install on Android"
 - [ ] 2 a 4 screenshots, link do APK (depende de gerar o build, #040) e vídeo de 3 minutos acessível sem login
 - [ ] Envio no formulário do hackathon
 - **Critério de aceite:** um avaliador entende e roda o projeto só com o README
 
 ### ~~#041 — [FRONT] Versão web publicada~~ *(cancelada em 11/12: a decisão foi entregar o app React Native)*
-`priority: critical` · `dia: 12/12` · dep: #030, #018 (Wallace) · **0,5 dia**
+`priority: critical` · `dia: 12/12` · dep: #030, #018 (Santozz-x) · **0,5 dia**
 - [ ] Gerar e publicar a versão web do app (o `expo export` para web já funciona; revisar `web.output` no `app.json`)
 - [ ] CORS na API liberando só a origem da versão web (combinar com Wallace)
 - **Critério de aceite:** o link abre num navegador limpo e mostra a linha do tempo da carteira da demo
@@ -126,7 +126,7 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [x] Sem preço: explica o motivo e que o movimento não entra em nenhum total
 - [x] Campo malformado aparece como "unavailable" sem esconder o resto; testado no celular com os dados de exemplo
 - [ ] Resposta bruta inteira: a API v1 só devolve o hash dela, sem rota para buscar o conteúdo (fica para a #037, com Santozz-x)
-- [ ] Conferir a folha com a API real e a carteira da demo (#044, #018)
+- [ ] Conferir a folha com a API real e a carteira da demo (a #044 está fechada; ver o adendo no fim)
 - Polimento de design da lista e da folha feito junto (alvo de toque de 44 pt, hierarquia dos valores, ritmo 4/8)
 
 **Se atrasar, cortar nesta ordem:** #042, o agrupamento por mês e a paginação da #032, e o modo escuro. **Não cortar:** o selo de prova, a faixa do candle, o Sem preço honesto e a atribuição à CoinGecko.
@@ -144,11 +144,13 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 ### [ ] #037 — [FRONT] "Por que este número?"
 `priority: high` · dep: #014 (Wallace), #036 · **2 dias**
 - [ ] De qualquer valor: resultado → lote → operação → preço → resposta bruta → hash
+- [ ] **A API já tem a rota da resposta bruta (#037b):** `GET /v1/raw/{hash}` devolve o corpo guardado de um `raw_hash` (de `transactions[].raw_hash`, `price.raw_hash` ou `pools[].raw_hash`) depois de conferir o SHA-256. Contrato em [`docs/api-v1.md`](../api-v1.md). `404` quer dizer que a resposta não está mais guardada: o app mostra o hash e diz isso, sem inventar o corpo
 - [ ] Link para o explorador Solana só por clique explícito
 
 ### [ ] #038 — [FEATURE] Pacote do contador
 `priority: medium` · dep: #014 (Wallace), #015 (Santozz-x), #036 · **2 dias**
 - [ ] CSV + metodologia + respostas brutas com hash + respostas do usuário, exportado pelo app
+- [ ] **A API já monta o pacote (#038b):** `POST /v1/export` com `method`, `network`, `pages` (as páginas **exatamente como a API serviu**, de uma só carteira) e `records` (a cadeia do livro). Responde um ZIP (`application/zip`); o app o salva ou compartilha. Diferente do `/v1/costing`, que recebe só as transações. Contrato em [`docs/api-v1.md`](../api-v1.md)
 
 ### [ ] #040 — [DEVOPS] Build distribuível do app
 `priority: medium` · dep: #030 · **1,5 dia**
@@ -156,7 +158,8 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 - [ ] **Gerar o APK ainda não foi feito.** Falta o login na Expo (`eas login`) e rodar `eas build -p android --profile preview`
 - [ ] Definir `EXPO_PUBLIC_CHAINTAX_API_URL` no ambiente `preview` do EAS quando a API estiver publicada (#018); sem isso o app instalado diz que a API não está configurada
 - [ ] Confirmar o nome do pacote `com.chaintax.app` antes do primeiro build (trocar depois cria outro app no aparelho)
-- [ ] **Decidir como o avaliador roda o projeto.** A #018 (publicar a API) ficou opcional e a demo roda em localhost, mas um APK instalado não alcança a API do seu computador. Caminho A: Wallace publica a API e o APK usa essa URL. Caminho B: tudo local (`npm run api` e o app no Expo Go) e o README deixa de prometer o APK. Sem uma das duas, o APK abre dizendo que a API não está configurada
+- [x] **Decidido em 12/12: caminho A.** A API roda numa VM do time e a Cloudflare expõe com HTTPS (túnel nomeado, URL fixa; a #018 voltou a ser obrigatória, ver `CHECKIN-SANTOZZ.md`). O APK usa essa URL. O caminho B (tudo local, Expo Go) fica como plano B e o README continua dizendo como rodar assim
+- [ ] **Depende da #018:** o `eas build` só sai depois de existir a URL fixa da API, porque ela fica gravada no APK. Se a URL mudar, o APK precisa ser gerado de novo
 
 **Passaram para Santozz-x em 11/12:** #033 (serviço de preço CoinGecko), #035 (preço nos eventos), #033b (tokens fora de SOL, USDC e USDT) e #034 (tokens de cauda longa).
 
@@ -171,6 +174,31 @@ Os mesmos de Wallace (detalhes em [CHECKIN-WALLACE.md](CHECKIN-WALLACE.md#padrõ
 | Só se sobrar tempo | #042 (feita, falta o PR e a conferência com a API real) | 0,5 |
 | Depois da entrega | #036, #037, #038 (a #040 passou para a entrega: o APK é o app que o avaliador instala) | 2,5 + 2 + 2 = 6,5 |
 
-**Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). Falta a #044 (carteira da demo) para fechar a #032 e a #018 (API publicada, Wallace) para a integração de 13/12.
+**Dependências que travam Zeninn:** #013 e #035 já estão na `develop` (PRs #5 e #9). A #044 (carteira da demo) está fechada: falta o seu teste no celular (adendo no fim) para fechar a #032. A #018 (API publicada) é opcional.
 
 **Quem depende de Zeninn:** ninguém está travado por Zeninn hoje (a chave da CoinGecko foi entregue em 11/12).
+
+## Adendo (12/12/2026): teste de ponta a ponta da #044 no app
+
+> **O que falta da #044 é exatamente o e2e no app, e ele não foi feito.** Nenhum teste foi aberto no celular com a carteira da demo: o que existe são testes de máquina (API, fixtures, `verify-bundle`). A #044 só vale como entregue para a demo depois que este teste for feito e registrado aqui.
+
+A #044 está fechada do lado da API e dos dados: a carteira da demo tem histórico real na devnet e as fixtures estão gravadas. **Falta o teste no celular com essa carteira, e esse é seu.** Nada aqui exige chave: o app só lê.
+
+**Carteira da demo:** `3iFKAQv2iiFH9u16qxqs9gaQmJz1pHBeMSc94GbyfVKe` (devnet). O endereço anterior (`3jpe…`) deixou de ser a demo: a chave dele circulou em um chat.
+
+**Como rodar**
+1. `CHAINTAX_SOLANA_NETWORK=devnet npm run api` (RPC de devnet no `.env`) e `EXPO_PUBLIC_CHAINTAX_API_URL` apontando para a API local, **sem** `EXPO_PUBLIC_CHAINTAX_SAMPLE_DATA`. Faça uma vez assim e, quando a VM estiver no ar, **repita contra a URL pública** (é o que o APK usa).
+2. Abra o app e cole o endereço acima. O app deve mostrar a rede **devnet** em cada tela e recusar se a API disser outra rede.
+
+**O que deve aparecer (5 transações reais)**
+- **Swap:** saem 1 SOL e entram 10 USDC. O USDC aparece como USDC.
+- **Token fora da lista** (mint `7anyYQPSKGXxXRdoVCpyhomuceTz5ubTEUBimudKEiis`, 1.000 unidades): recebimento **sem preço** (`Sem preço`).
+- **Recebimentos de SOL:** dois de 5 SOL do faucet e um de 0,01 SOL vindo do Circuit Breaker (`5RANzouW…`). Os preços de referência dizem que o valor é o preço da mainnet do mesmo ativo, não de negociação. O recebimento mais novo pode estar sem preço até a vela da hora fechar.
+- **Perguntas (#017):** os recebimentos que entram nos totais viram perguntas. Responda uma e veja a resposta ficar no aparelho.
+- **Folha (#032):** confira a folha com os mesmos dados.
+
+**Resultado do e2e: PENDENTE.** Preencha aqui quando fizer.
+
+**O que registrar neste arquivo** (marque os itens acima que fecham a #032 e a #018): o que passou, o que não passou, e uma captura de tela de cada tela. **Nenhuma captura pode mostrar chave, URL de RPC com chave ou o `.env`.** Se algo falhar, anote a tela e o passo, e não conserte no escuro.
+
+Os testes de máquina que já passam (não substituem o seu): `TestRecordedDevnetFixtures` e `cmd/verify-bundle/recorded_test.go`. Passo a passo da carteira: [`docs/demo-wallet-runbook.md`](../demo-wallet-runbook.md).

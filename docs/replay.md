@@ -77,3 +77,19 @@ Dizemos o que fica de fora, em vez de afirmar mais do que se verifica:
   corpo, uma chave nem um endereço de carteira por inteiro.
 - Recusa um arquivo acima de 16 MiB e uma página com campo desconhecido (de
   outra versão, não dá para comparar byte a byte).
+
+## Pacote do contador (#038b)
+
+`POST /v1/export` monta um ZIP com as páginas como a API serviu (`pages/`), as
+respostas brutas que elas citam (`raw/`, nomeadas pelo hash) e as respostas do
+usuário (`ledger.jsonl`). Aberto numa pasta, ele se confere com os mesmos
+comandos, sem rede e sem chave:
+
+```bash
+go run ./cmd/replay -raw <pasta>/raw <pasta>/pages/*.json
+go run ./cmd/verify-ledger <pasta>/ledger.jsonl
+```
+
+Se uma resposta já não estava guardada, o `manifest.json` diz em `raw_missing`
+e o `replay` sai com `2` para o que não consegue refazer: falta de verificação,
+nunca um `0` de enfeite. O contrato está em [`api-v1.md`](api-v1.md).

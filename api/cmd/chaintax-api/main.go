@@ -102,6 +102,7 @@ func run(logger *slog.Logger) error {
 		Reader:             reader,
 		Engine:             engine,
 		Prices:             priceService,
+		Raw:                store,
 		Network:            solanaConfig.Network,
 		Logger:             logger,
 		RateLimitPerMinute: rateLimitFromEnv(logger),
