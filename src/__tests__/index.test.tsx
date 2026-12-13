@@ -43,3 +43,11 @@ test('never sends an invalid address to the API', async () => {
   expect(screen.getByText(/characters base58 does not use/)).toBeOnTheScreen();
   expect(mockPush).not.toHaveBeenCalled();
 });
+
+test('opens the About screen', async () => {
+  await render(<AddressEntryScreen />);
+
+  await fireEvent.press(screen.getByText('About ChainTax'));
+
+  expect(mockPush).toHaveBeenCalledWith('/about');
+});

@@ -87,6 +87,12 @@ export default function AddressEntryScreen() {
         ChainTax only reads public blockchain data. It never asks for your private key or seed
         phrase, never signs anything and cannot move your funds.
       </Text>
+      <Pressable
+        accessibilityRole="link"
+        className="min-h-11 justify-center active:opacity-60"
+        onPress={() => router.push('/about')}>
+        <Text className="font-plex-medium text-sm text-brass">About ChainTax</Text>
+      </Pressable>
     </KeyboardAvoidingView>
   );
 }
