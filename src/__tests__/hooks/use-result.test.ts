@@ -6,6 +6,7 @@ import { sampleWalletEvents } from '@/api/sample-data';
 import type { CostingMethod, CostingResponse } from '@/api/types';
 import { useResult } from '@/hooks/use-result';
 import { readLedger } from '@/lib/ledger-store';
+import { clearHistoryCache } from '@/lib/history-cache';
 
 jest.mock('@/api/client');
 jest.mock('@/lib/ledger-store', () => ({ ...jest.requireActual('@/lib/ledger-store'), readLedger: jest.fn() }));
@@ -29,6 +30,7 @@ const base = sampleWalletEvents(ADDRESS);
 const PAGE = { ...base, next_cursor: null, page: { ...base.page, history_complete: true } };
 
 beforeEach(() => {
+  clearHistoryCache();
   jest.resetAllMocks();
   events.mockResolvedValue(PAGE);
   jest.mocked(readLedger).mockResolvedValue([]);

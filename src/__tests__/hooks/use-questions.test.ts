@@ -6,6 +6,7 @@ import { sampleWalletEvents } from '@/api/sample-data';
 import { GENESIS_HASH, type LedgerRecord } from '@/api/types';
 import { useQuestions } from '@/hooks/use-questions';
 import { appendRecord, readLedger } from '@/lib/ledger-store';
+import { clearHistoryCache } from '@/lib/history-cache';
 
 jest.mock('@/api/client');
 jest.mock('@/lib/ledger-store', () => ({
@@ -50,6 +51,7 @@ function sealed(value: string): LedgerRecord {
 }
 
 beforeEach(() => {
+  clearHistoryCache();
   jest.resetAllMocks();
   events.mockResolvedValue(PAGE);
   read.mockResolvedValue([]);
