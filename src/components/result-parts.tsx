@@ -117,7 +117,7 @@ function SaleRow({ sale, totalGain, onSelect }: SaleRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Shows where this number comes from"
-      className="min-h-11 border-t border-rule py-3 active:opacity-60"
+      className="min-h-11 border-t border-rule px-4 py-3 active:bg-ink"
       onPress={() => onSelect(sale)}>
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-paper">Sold {displayTokenAmount(sale.quantity)}</Text>
@@ -135,7 +135,10 @@ function SaleRow({ sale, totalGain, onSelect }: SaleRowProps) {
       ) : (
         <Text className="mt-1 text-xs leading-5 text-debit">Result unknown. {saleReasonText(sale.reason)}</Text>
       )}
-      <Text className="mt-1 text-xs text-brass">Why this number?</Text>
+      <View className="mt-2 flex-row items-center gap-1.5">
+        <Diamond size={6} />
+        <Text className="text-xs text-brass">Why this number?</Text>
+      </View>
     </Pressable>
   );
 }
@@ -157,15 +160,19 @@ export function AssetSales({
   const name = asset.symbol ?? shortenAddress(asset.asset);
   return (
     <View className="px-4 pt-5">
-      <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
-        {name}
-      </Text>
-      <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
-        {intervalText(asset.ledger.total.gain) ?? 'No result yet'}
-      </Text>
-      {sales.map((sale) => (
-        <SaleRow key={sale.id} sale={sale} totalGain={totalGain} onSelect={(picked) => onSelectSale(picked, name)} />
-      ))}
+      <View className="overflow-hidden rounded-lg border border-rule bg-leaf">
+        <View className="px-4 py-3">
+          <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
+            {name}
+          </Text>
+          <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+            {intervalText(asset.ledger.total.gain) ?? 'No result yet'}
+          </Text>
+        </View>
+        {sales.map((sale) => (
+          <SaleRow key={sale.id} sale={sale} totalGain={totalGain} onSelect={(picked) => onSelectSale(picked, name)} />
+        ))}
+      </View>
     </View>
   );
 }
