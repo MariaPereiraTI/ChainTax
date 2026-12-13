@@ -18,7 +18,7 @@ export interface QuestionItem {
 }
 
 export type QuestionsState =
-  | { status: 'loading'; pagesRead: number }
+  | { status: 'loading'; pagesRead: number; waitSeconds: number | null }
   | { status: 'error'; message: string }
   | {
       status: 'ready';
@@ -56,18 +56,24 @@ function toItems(questions: Question[], transactions: WalletTransaction[], recor
  */
 export function useQuestions(address: string) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<QuestionsState>({ status: 'loading', pagesRead: 0 });
+  const [state, setState] = useState<QuestionsState>({ status: 'loading', pagesRead: 0, waitSeconds: null });
   // What was read: kept so an answer only costs one more call to the API, not a re-read.
   const loaded = useRef<{ network: Network; transactions: WalletTransaction[]; records: LedgerRecord[] } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    setState({ status: 'loading', pagesRead: 0 });
+    setState({ status: 'loading', pagesRead: 0, waitSeconds: null });
     loaded.current = null;
 
     async function load() {
-      const history = await readWholeHistory(address, signal, (pagesRead) => setState({ status: 'loading', pagesRead }));
+      const history = await readWholeHistory(
+        address,
+        signal,
+        (pagesRead) => setState({ status: 'loading', pagesRead, waitSeconds: null }),
+        (waitSeconds) =>
+          setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous)),
+      );
       const { network, transactions } = history;
       const records = await readLedger();
       const costing = await fetchCosting({ method: QUEUE_METHOD, network, transactions, records }, { signal });
