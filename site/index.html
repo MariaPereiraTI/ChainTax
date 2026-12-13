@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>ChainTax — cada número da sua carteira Solana, com a prova de onde saiu</title>
+  <meta name="description" content="Cole o endereço público da sua carteira Solana. O ChainTax dá a cada operação um valor em dólar na hora em que ela aconteceu e mostra a fonte, a faixa de preço e a resposta bruta por trás de cada número. Somente leitura." />
+  <meta name="theme-color" content="#0f1f1a" />
+  <meta property="og:title" content="ChainTax — cada número da sua carteira Solana, com prova" />
+  <meta property="og:description" content="Somente leitura. Cada valor em dólar ligado à fonte e à resposta bruta de onde saiu." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;0,600;1,500&display=swap" />
+  <link rel="preload" as="image" href="assets/jacarezin.png" imagesrcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x" />
+  <link rel="stylesheet" href="styles.css" />
+
+  <script>document.documentElement.classList.add('js');</script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+
+  <a href="#auditar" class="skip-link">Ir para o formulário</a>
+
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a href="#" class="brand" aria-label="ChainTax, início">
+        <img class="brand__mark" src="assets/favicon.svg" width="28" height="28" alt="" />
+        <span class="brand__name">ChainTax</span>
+      </a>
+      <a href="#auditar" class="btn btn--ghost" data-focus-input>Abrir minha carteira</a>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <h1 id="hero-title" class="hero__title">
+            <span class="line"><span class="line__in">Cada número da</span></span>
+            <span class="line"><span class="line__in">sua carteira, com</span></span>
+            <span class="line"><span class="line__in">a <span class="mark">prova<svg class="mark__stroke" viewBox="0 0 200 16" preserveAspectRatio="none" aria-hidden="true"><path d="M3 11 C 48 4, 120 3, 197 8" /></svg></span> de onde saiu.</span></span>
+          </h1>
+          <p class="hero__lead">
+            Cole o endereço público de uma carteira Solana. O ChainTax dá a cada operação um valor em dólar na hora em que ela aconteceu e mostra a fonte, a faixa de preço e a resposta bruta por trás de cada número.
+          </p>
+          <ul class="hero__facts">
+            <li>Somente leitura</li>
+            <li>Nunca pedimos chave privada</li>
+            <li>Preços da CoinGecko</li>
+          </ul>
+        </div>
+
+        <!-- O balcão: o jacarezin atende por trás do cartão -->
+        <div class="counter">
+          <div class="mascot" id="mascot" aria-hidden="true">
+            <div class="mascot__rise">
+              <img class="mascot__img" src="assets/jacarezin.png" srcset="assets/jacarezin.png 1x, assets/jacarezin@2x.png 2x"
+                   width="331" height="447" alt="" fetchpriority="high" decoding="async" />
+            </div>
+          </div>
+
+          <div class="audit-card" id="auditar">
+            <div class="audit-card__head">
+              <div class="jaca" id="jaca" data-state="idle" aria-hidden="true">
+                <span class="jaca__ripple"></span>
+                <span class="jaca__ripple jaca__ripple--late"></span>
+                <img class="jaca__img" src="assets/jacarezin-agua.png" width="441" height="213" alt="" decoding="async" />
+              </div>
+              <p class="audit-card__status" id="status" role="status" aria-live="polite">
+                Cole um endereço Solana para abrir no app, ou veja um relatório de exemplo.
+              </p>
+            </div>
+
+            <form id="audit-form" novalidate>
+              <label class="field__label" for="wallet">Endereço público da carteira</label>
+              <div class="field__control">
+                <input
+                  id="wallet" name="wallet" type="text" class="field__input"
+                  inputmode="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
+                  placeholder="7xKXtg2CW87d97TXJSDpbD5jBkhe…"
+                  aria-describedby="wallet-hint"
+                />
+                <button type="button" class="field__paste" id="paste">Colar</button>
+              </div>
+              <p class="field__hint" id="wallet-hint">Entre 32 e 44 caracteres, sem 0, O, I ou l.</p>
+
+              <button type="submit" class="btn btn--primary audit-card__submit" id="submit">
+                <span class="spinner" aria-hidden="true"></span>
+                <span id="submit-label">Abrir no app ChainTax</span>
+              </button>
+            </form>
+
+            <p class="audit-card__install">
+              Ainda não tem o app? <a href="https://github.com/MariaPereiraTI/ChainTax#install-on-android" rel="noopener">Instale no Android</a>.
+            </p>
+
+            <div class="audit-card__samples">
+              <span>Quer ver antes?</span>
+              <button type="button" class="btn--link" id="sample">Ver um relatório de exemplo</button>
+            </div>
+
+            <p class="audit-card__privacy">
+              O endereço só é usado para ler o histórico, que já é público na blockchain. Nenhuma assinatura é pedida.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RELATÓRIO DE EXEMPLO -->
+    <section class="results" id="resultado" aria-labelledby="results-title" hidden>
+      <div class="container">
+        <div class="results__head">
+          <h2 class="results__title" id="results-title">Relatório de exemplo · <span id="res-period">novembro de 2026</span></h2>
+          <p class="results__meta">Carteira <code id="res-wallet"></code> · até o slot <span id="res-block"></span></p>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <p class="metric__label">Recebido no mês</p>
+            <p class="metric__value is-credit" id="res-in">US$ 0,00</p>
+            <p class="metric__note">Valor em dólar na hora de cada entrada</p>
+          </div>
+          <div class="metric">
+            <p class="metric__label">Enviado no mês</p>
+            <p class="metric__value is-over" id="res-out">US$ 0,00</p>
+            <p class="metric__note">Valor em dólar na hora de cada saída</p>
+          </div>
+          <div class="metric metric--tax">
+            <p class="metric__label">Sem preço</p>
+            <p class="metric__value" id="res-unpriced">0</p>
+            <p class="metric__note" id="res-unpriced-note">Ficam fora dos totais, com o motivo</p>
+          </div>
+        </div>
+
+        <div class="ledger">
+          <p class="ledger__caption" id="ledger-caption">Lançamentos do mês. Selecione um para ver de onde saiu cada número.</p>
+          <div id="ledger-rows" role="group" aria-labelledby="ledger-caption"></div>
+        </div>
+
+        <div class="proof" aria-live="polite">
+          <div class="proof__top">
+            <h3 class="proof__title">Por que este número?</h3>
+            <span class="stamp" id="stamp" aria-hidden="true"></span>
+          </div>
+          <dl class="proof__list">
+            <div class="proof__item"><dt>Assinatura da transação</dt><dd><code id="pf-hash"></code></dd></div>
+            <div class="proof__item"><dt>Slot e horário (UTC)</dt><dd id="pf-slot"></dd></div>
+            <div class="proof__item"><dt>Fonte do preço</dt><dd id="pf-source"></dd></div>
+            <div class="proof__item"><dt>Faixa de preço da hora</dt><dd id="pf-range"></dd></div>
+            <div class="proof__item"><dt>Preço usado</dt><dd id="pf-price"></dd></div>
+            <div class="proof__item"><dt>Conta</dt><dd id="pf-formula"></dd></div>
+            <div class="proof__item"><dt>Resposta bruta (SHA-256)</dt><dd><code id="pf-raw"></code></dd></div>
+            <div class="proof__item proof__item--total"><dt>Valor em dólar</dt><dd id="pf-usd"></dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- POR QUE -->
+    <section class="section" aria-labelledby="benefits-title">
+      <div class="container">
+        <h2 class="section__title reveal" id="benefits-title">Nada de caixa-preta entre a carteira e o seu contador.</h2>
+        <div class="benefits">
+          <article class="benefit reveal">
+            <p class="benefit__num">01</p>
+            <h3 class="benefit__title">Somente leitura</h3>
+            <p class="benefit__text">Você informa o endereço público e mais nada. Sem chave privada, sem frase-semente, sem assinar transação.</p>
+          </article>
+          <article class="benefit reveal" style="--delay:120ms">
+            <p class="benefit__num">02</p>
+            <h3 class="benefit__title">Preço na hora certa</h3>
+            <p class="benefit__text">Cada operação recebe o preço em dólar da CoinGecko no momento em que aconteceu, com a faixa daquela hora.</p>
+          </article>
+          <article class="benefit reveal" style="--delay:240ms">
+            <p class="benefit__num">03</p>
+            <h3 class="benefit__title">Prova em cada valor</h3>
+            <p class="benefit__text">Toque em um número e veja a fonte, a vela de preço e o hash da resposta bruta. O que não tem preço aparece, nunca some.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEMONSTRATIVO -->
+    <section class="section section--leaf" aria-labelledby="statement-title">
+      <div class="container proof-split">
+        <div class="reveal">
+          <h2 class="section__title" id="statement-title">Um fechamento que o contador entende de primeira.</h2>
+          <p class="section__lead">Cada operação vira uma linha: data, ativo, quantidade, valor em dólar, nível de prova e a resposta bruta com hash. As regras de imposto ficam com quem assina a declaração; o ChainTax registra os fatos.</p>
+          <ol class="entries">
+            <li>Valor em dólar na hora de cada operação</li>
+            <li>Nível de prova em cada linha: referência ou sem preço</li>
+            <li>Suas respostas guardadas como registro selado no aparelho</li>
+          </ol>
+          <p class="sources"><strong>Fontes dos números:</strong> rede Solana (transações e slots) e CoinGecko (preço histórico em dólar).</p>
+        </div>
+
+        <div class="statement reveal" id="statement" role="img" aria-label="Exemplo de resumo mensal: recebido US$ 3.112,80, enviado US$ 1.013,10 e saldo do mês de US$ 2.099,70, com uma operação sem preço.">
+          <div class="statement__head">
+            <div>
+              <p class="statement__kicker">Resumo mensal · exemplo</p>
+              <p class="statement__title">Novembro de 2026</p>
+            </div>
+            <p class="statement__kicker">Valores em US$</p>
+          </div>
+          <div class="statement__row" style="--i:0"><span>Recebido no mês</span><span class="is-gain">3.112,80</span></div>
+          <div class="statement__row" style="--i:1"><span>Enviado no mês</span><span>1.013,10</span></div>
+          <div class="statement__row" style="--i:2"><span>Operações com preço de referência</span><span>3</span></div>
+          <div class="statement__row" style="--i:3"><span>Sem preço (fora do total, com o motivo)</span><span>1</span></div>
+          <div class="statement__total" style="--i:4"><span>Saldo do mês</span><span data-count="209970">US$ 2.099,70</span></div>
+          <div class="statement__foot" style="--i:5">
+            <span>4 operações, cada uma com sua prova</span>
+            <button type="button" class="btn--link btn--on-paper" id="export">Baixar exemplo em CSV</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMO FUNCIONA -->
+    <section class="section" aria-labelledby="process-title" id="process">
+      <div class="container">
+        <h2 class="section__title reveal" id="process-title">Do endereço à prova em três passos.</h2>
+        <div class="steps-wrap">
+          <span class="steps__track" aria-hidden="true"><span class="steps__progress" id="steps-progress"></span></span>
+          <ol class="steps">
+            <li class="step reveal">
+              <h3 class="step__title">Lemos o histórico público</h3>
+              <p class="step__text">Consultamos a rede Solana e listamos as operações da carteira e das suas contas de token, sem tocar nos fundos.</p>
+            </li>
+            <li class="step reveal" style="--delay:120ms">
+              <h3 class="step__title">Damos preço a cada operação</h3>
+              <p class="step__text">Cada operação recebe o preço em dólar da CoinGecko naquele momento. Sem preço confiável, ela aparece como sem preço, com o motivo.</p>
+            </li>
+            <li class="step reveal" style="--delay:240ms">
+              <h3 class="step__title">Perguntamos o que só você sabe</h3>
+              <p class="step__text">Um recebimento foi pago ou de graça? Sua resposta vira um registro selado, guardado no seu aparelho.</p>
+            </li>
+          </ol>
+        </div>
+        <div class="steps__cta reveal">
+          <a href="#auditar" class="btn btn--primary" data-focus-input>Abrir minha carteira</a>
+          <p>Leva menos de um minuto. Não precisa criar conta.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--leaf" aria-labelledby="faq-title">
+      <div class="container faq-layout">
+        <h2 class="section__title reveal" id="faq-title">Antes de colar o endereço.</h2>
+        <div class="faq reveal">
+          <details class="faq__item">
+            <summary class="faq__q">Preciso conectar a carteira ou assinar algo?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">Não. Basta o endereço público. Não pedimos chave privada, frase-semente, conexão de carteira nem assinatura de qualquer tipo. O ChainTax nunca move fundos.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">O que vocês fazem com o meu endereço?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">Ele vai para a API do ChainTax só para ler o histórico, que já é público na rede. O registro de acesso guarda o endereço abreviado, e as respostas brutas são apagadas depois de 30 dias.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">O ChainTax calcula o meu imposto?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">Não. Ele registra os fatos em dólar, com a prova de cada número. As regras de imposto de cada país são aplicadas por cima, por quem é qualificado para assiná-las; nenhuma vem embutida no app.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">De onde vêm os preços?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">Da CoinGecko, no horário de cada operação. Você vê a faixa de preço daquela hora e o nível de prova. Quando não há preço confiável, a operação aparece como sem preço, com o motivo, e fica fora dos totais.</p>
+          </details>
+          <details class="faq__item">
+            <summary class="faq__q">Isso substitui o meu contador?<span class="faq__icon" aria-hidden="true"></span></summary>
+            <p class="faq__a">Não. O ChainTax entrega os números e a origem de cada um, para você ou o seu contador conferirem antes de declarar.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA FINAL -->
+    <section class="section final-cta" aria-labelledby="final-title">
+      <div class="container reveal">
+        <h2 class="section__title" id="final-title">Feche o mês com os números provados.</h2>
+        <p class="section__lead">Cole o endereço e veja cada valor ao lado da sua origem.</p>
+        <a href="#auditar" class="btn btn--primary" data-focus-input>Abrir minha carteira</a>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div>
+        <p><strong>ChainTax</strong> · Livro-razão com prova para carteiras Solana.</p>
+        <p>Somente leitura de endereços públicos. Nunca pedimos chave privada, frase-semente ou assinatura.</p>
+      </div>
+      <div class="site-footer__sources">
+        <p>Dados de preço fornecidos por <a href="https://www.coingecko.com" rel="noopener">CoinGecko</a>.</p>
+        <p><a href="https://github.com/MariaPereiraTI/ChainTax" rel="noopener">Código no GitHub</a> · © 2026 ChainTax</p>
+      </div>
+    </div>
+  </footer>
+
+  <div class="sticky-cta" id="sticky-cta">
+    <a href="#auditar" class="btn btn--primary" data-focus-input>Abrir minha carteira</a>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
