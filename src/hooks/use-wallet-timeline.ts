@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { fetchWalletEvents } from '@/api/client';
 import { ApiRequestError, toApiRequestError } from '@/api/errors';
 import type { IsoUtcTime, WalletEventsResponse, WalletTransaction } from '@/api/types';
+import { storeFirstPage, storeNextPage } from '@/lib/history-cache';
 import { appendPage } from '@/lib/timeline';
 
 /**
@@ -67,6 +68,8 @@ export function useWalletTimeline(address: string) {
       .then((page) => {
         // An answer that arrives after the cancel belongs to a screen that is gone.
         if (!controller.signal.aborted) {
+          // The questions and the result start from what this screen has already read.
+          storeFirstPage(address, page);
           setKeyed({ key, state: firstPageState(page) });
         }
       })
@@ -113,6 +116,9 @@ export function useWalletTimeline(address: string) {
     fetchWalletEvents(address, { cursor: state.nextCursor, limit: PAGE_SIZE }, { signal: controller.signal })
       .then((page) => {
         if (!controller.signal.aborted) {
+          if (state.nextCursor !== null) {
+            storeNextPage(address, state.nextCursor, page);
+          }
           updateReady((ready) => withNextPage(ready, page));
         }
       })
