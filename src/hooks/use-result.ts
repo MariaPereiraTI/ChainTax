@@ -7,7 +7,7 @@ import { LedgerStoreError, readLedger } from '@/lib/ledger-store';
 import { readWholeHistory } from '@/lib/read-history';
 
 export type ResultState =
-  | { status: 'loading'; pagesRead: number }
+  | { status: 'loading'; pagesRead: number; waitSeconds: number | null }
   | { status: 'error'; message: string }
   | {
       status: 'ready';
@@ -30,7 +30,7 @@ function messageFor(error: unknown): string {
  */
 export function useResult(address: string) {
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<ResultState>({ status: 'loading', pagesRead: 0 });
+  const [state, setState] = useState<ResultState>({ status: 'loading', pagesRead: 0, waitSeconds: null });
   // The history that was read: costing again after an answer needs no new read.
   const history = useRef<{ network: Network; transactions: WalletTransaction[]; complete: boolean } | null>(null);
 
@@ -39,8 +39,12 @@ export function useResult(address: string) {
     const { signal } = controller;
 
     async function load() {
-      history.current = await readWholeHistory(address, signal, (pagesRead) =>
-        setState({ status: 'loading', pagesRead }),
+      history.current = await readWholeHistory(
+        address,
+        signal,
+        (pagesRead) => setState({ status: 'loading', pagesRead, waitSeconds: null }),
+        (waitSeconds) =>
+          setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous)),
       );
       const next = await costHistory(signal);
       if (!signal.aborted && next) {
@@ -86,7 +90,7 @@ export function useResult(address: string) {
 
   // Starting over shows the loading state at once; the effect then reads again.
   const reload = () => {
-    setState({ status: 'loading', pagesRead: 0 });
+    setState({ status: 'loading', pagesRead: 0, waitSeconds: null });
     setAttempt((value) => value + 1);
   };
 
