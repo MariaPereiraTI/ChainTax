@@ -311,16 +311,85 @@ code { font-family: var(--f-mono); }
 .section__title { font-size: var(--fs-h2); max-width: 20ch; }
 .section__lead { margin-top: 1.25rem; max-width: 52ch; font-size: var(--fs-lead); color: var(--muted); }
 
-.benefits { display: grid; gap: 3rem; margin-top: 4rem; }
-@media (min-width: 840px) { .benefits { grid-template-columns: repeat(3, 1fr); gap: 2.5rem; } }
-.benefit { position: relative; padding-top: 1.5rem; }
-.benefit::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--paper); transform-origin: 0 50%; }
-.benefit__num { font-family: var(--f-mono); font-size: var(--fs-small); color: var(--brass); }
-.benefit__title { margin-top: .75rem; font-size: var(--fs-h3); }
-.benefit__text { margin-top: .75rem; max-width: 34ch; color: var(--muted); }
+/* Three claims, each with its own proof beside it. */
+.beat-list { margin: clamp(3rem, 6vw, 5rem) 0 0; padding: 0; list-style: none; }
+.beat { position: relative; display: grid; gap: 2rem; align-items: center; padding-block: clamp(2.5rem, 6vw, 5rem); }
+.beat::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: var(--rule); transform-origin: 0 50%; }
+@media (min-width: 980px) {
+  .beat { grid-template-columns: 5fr 6fr; gap: 5rem; min-height: 26rem; }
+  .beat:nth-child(even) { grid-template-columns: 6fr 5fr; }
+  .beat:nth-child(even) .beat__copy { order: 2; }
+}
+.beat__num { font-family: var(--f-mono); font-size: var(--fs-small); color: var(--brass); }
+.beat__title { margin-top: .75rem; font-size: clamp(1.7rem, 2.8vw, 2.4rem); }
+.beat__text { margin-top: 1rem; max-width: 36ch; color: var(--muted); }
+
+.stage {
+  padding: clamp(1.25rem, 3vw, 2rem); background: var(--leaf); border: 1px solid var(--rule); border-radius: 12px;
+  box-shadow: 0 1px 0 rgba(232, 239, 233, .04) inset, 0 24px 40px -30px rgba(0, 0, 0, .7);
+}
+.stage__kicker { margin-bottom: 1.25rem; font-family: var(--f-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+
+/* 01: what is asked, and what never is. */
+.ask { margin: 0; padding: 0; list-style: none; }
+.ask li { display: flex; align-items: baseline; gap: 1rem; padding-block: .9rem; border-bottom: 1px dashed var(--rule); font-size: var(--fs-small); }
+.ask li:last-child { border-bottom: 0; }
+.ask__what { position: relative; display: inline-block; font-weight: 500; }
+.ask__what code { margin-left: .5rem; color: var(--muted); font-weight: 400; }
+.ask__tag { margin-left: auto; font-family: var(--f-mono); font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; }
+.ask__tag--yes { color: var(--credit); }
+.ask__tag--no { color: var(--debit); }
+.ask .is-no .ask__what { color: var(--faint); }
+.ask .is-no .ask__what::after { content: ""; position: absolute; left: -2px; right: -2px; top: 56%; height: 1.5px; background: var(--debit); transform-origin: 0 50%; }
+
+/* 02: the price is a range, and one point of it was used. */
+.range { position: relative; height: 10px; margin: 3.25rem 0 .75rem; border: 1px solid var(--rule); border-radius: 5px; background: var(--ink); }
+.range__band { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(90deg, rgba(212, 179, 90, .12), rgba(212, 179, 90, .5) 50%, rgba(212, 179, 90, .12)); transform-origin: 0 50%; }
+.range__pin { position: absolute; left: var(--at); top: -7px; width: 2px; height: 22px; margin-left: -1px; background: var(--brass); }
+.range__pin::before {
+  content: attr(data-label); position: absolute; bottom: calc(100% + .4rem); left: 50%; transform: translateX(-50%);
+  white-space: nowrap; font-family: var(--f-mono); font-size: .8125rem; color: var(--brass);
+}
+.range__ends { display: flex; justify-content: space-between; font-family: var(--f-mono); font-size: .8125rem; color: var(--muted); }
+.range__ends small { display: block; margin-top: .125rem; font-size: .6875rem; color: var(--faint); }
+.range__ends span:last-child { text-align: right; }
+.stage__formula { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px dashed var(--rule); font-family: var(--f-mono); color: var(--muted); }
+.stage__formula strong { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 500; letter-spacing: -.02em; color: var(--credit); }
+.stage__source { margin-top: .75rem; font-size: var(--fs-xs); color: var(--faint); }
+
+/* 03: a lens that turns the number into its proof. Both faces share one grid cell, so
+   whatever the lens uncovers sits exactly where the number was. */
+@property --r { syntax: "<length>"; inherits: true; initial-value: 1px; }
+.lens { --mx: 70%; --my: 40%; --r: 1px; position: relative; display: grid; cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: --r .35s var(--ease-out); }
+.lens[data-active] { --r: 104px; }
+.lens[data-open] { --r: 1400px; transition-duration: .8s; cursor: default; }
+.lens__face { grid-area: 1 / 1; padding-block: .75rem; font-family: var(--f-mono); }
+.lens__big { font-size: clamp(2.1rem, 4.4vw, 3.2rem); font-weight: 500; letter-spacing: -.02em; line-height: 1.1; }
+.lens__face--value .lens__big { color: var(--credit); }
+.lens__face--proof .lens__big { color: var(--brass); }
+.lens__sub { margin-top: .6rem; font-size: .8125rem; color: var(--muted); }
+.lens__face--value {
+  -webkit-mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), transparent 96%, #000 100%);
+  mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), transparent 96%, #000 100%);
+}
+.lens__face--proof {
+  -webkit-mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 96%, transparent 100%);
+  mask-image: radial-gradient(circle var(--r) at var(--mx) var(--my), #000 96%, transparent 100%);
+}
+.lens__ring {
+  position: absolute; left: 0; top: 0; width: calc(var(--r) * 2); height: calc(var(--r) * 2);
+  margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); transform: translate(var(--mx), var(--my));
+  border: 1.5px solid var(--brass); border-radius: 50%; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 1px rgba(15, 31, 26, .7), 0 10px 24px -10px rgba(0, 0, 0, .7);
+  transition: opacity .2s;
+}
+.lens[data-active]:not([data-open]) .lens__ring { opacity: 1; }
+.lens__hint-touch { display: none; }
+@media (pointer: coarse) { .lens__hint-fine { display: none; } .lens__hint-touch { display: inline; } }
+.stage--lens .btn--link { margin-top: 1rem; font-size: var(--fs-small); }
 
 .proof-split { display: grid; gap: 3.5rem; align-items: center; }
-@media (min-width: 980px) { .proof-split { grid-template-columns: 5fr 6fr; gap: 5rem; } }
+@media (min-width: 980px) { .proof-split { grid-template-columns: 4fr 6fr; gap: 5rem; } }
 
 .entries { margin: 2rem 0 0; padding: 0; list-style: none; counter-reset: entry; }
 .entries li {
@@ -334,7 +403,7 @@ code { font-family: var(--f-mono); }
 /* The statement is printed on paper, the one light surface of the page. */
 .statement {
   position: relative; color: var(--ink); background: var(--paper);
-  padding: clamp(1.5rem, 3vw, 2.5rem); border-radius: 3px;
+  padding: clamp(1.5rem, 4vw, 3.25rem); border-radius: 3px;
   box-shadow: 0 2px 0 rgba(0, 0, 0, .25), 0 22px 40px -28px rgba(0, 0, 0, .7);
   rotate: -.8deg; /* independent of the reveal transform */
   transition: rotate .5s var(--ease-out);
@@ -347,13 +416,19 @@ code { font-family: var(--f-mono); }
 .statement__head { display: flex; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; margin-bottom: .75rem; border-bottom: 2px solid var(--ink); }
 .statement__kicker { font-family: var(--f-mono); font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; color: #4a5f54; }
 .statement__title { margin-top: .25rem; font-family: var(--f-display); font-size: 1.25rem; font-weight: 600; }
-.statement__row { display: flex; justify-content: space-between; gap: 1rem; padding-block: .75rem; border-bottom: 1px dotted rgba(15, 31, 26, .35); font-size: var(--fs-small); }
+.statement__row { display: flex; justify-content: space-between; gap: 1rem; padding-block: .9rem; border-bottom: 1px dotted rgba(15, 31, 26, .35); font-size: .9375rem; }
 .statement__row span:first-child { color: #4a5f54; }
 .statement__row span:last-child { font-family: var(--f-mono); font-weight: 500; text-align: right; }
 .statement .is-gain { color: var(--credit-on-paper); }
 .statement__total { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding-top: 1rem; }
 .statement__total span:first-child { font-weight: 600; }
-.statement__total span:last-child { white-space: nowrap; font-family: var(--f-mono); font-size: clamp(1.35rem, 4vw, 1.75rem); font-weight: 500; letter-spacing: -.02em; }
+.statement__total span:last-child { white-space: nowrap; font-family: var(--f-mono); font-size: clamp(1.6rem, 4.4vw, 2.4rem); font-weight: 500; letter-spacing: -.02em; }
+.statement__stamp {
+  position: absolute; right: clamp(1.25rem, 4vw, 3rem); top: clamp(4.3rem, 6.6vw, 4.7rem); padding: .3rem .65rem;
+  border: 2px solid var(--credit-on-paper); border-radius: 4px; outline: 1px solid var(--credit-on-paper); outline-offset: 2px;
+  font-family: var(--f-mono); font-size: .75rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--credit-on-paper); opacity: .9; transform: rotate(-8deg); mix-blend-mode: multiply; pointer-events: none;
+}
 .statement__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-top: 1.25rem; font-size: var(--fs-xs); color: #4a5f54; }
 
 /* Steps: a ledger line that fills as you read down the page. */
@@ -446,12 +521,32 @@ code { font-family: var(--f-mono); }
   /* Scroll reveals. */
   .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .8s var(--ease-out), transform .8s var(--ease-out); transition-delay: var(--delay, 0ms); }
   .js .reveal.is-visible { opacity: 1; transform: none; }
-  .js .benefit::before { transform: scaleX(0); transition: transform 1.1s var(--ease-out); transition-delay: var(--delay, 0ms); }
-  .js .benefit.is-visible::before { transform: scaleX(1); }
 
   /* The statement prints line by line, like a receipt. */
   .js .statement.reveal > :not(.statement__head) { clip-path: inset(0 0 100% 0); transition: clip-path .5s var(--ease-out); transition-delay: calc(250ms + var(--i, 0) * 110ms); }
   .js .statement.reveal.is-visible > * { clip-path: inset(0 0 -10% 0); }
+
+
+  /* Beats: copy first, the proof a beat later; the details inside the proof land in reading order. */
+  .js .beat::before { transform: scaleX(0); transition: transform 1s var(--ease-out); }
+  .js .beat__copy { opacity: 0; transform: translateY(14px); transition: opacity .6s var(--ease-out), transform .6s var(--ease-out); }
+  .js .stage { opacity: 0; transform: translateY(26px) scale(.985); transition: opacity .75s var(--ease-out), transform .75s var(--ease-out); transition-delay: .16s; }
+  .js .beat.is-visible::before { transform: scaleX(1); }
+  .js .beat.is-visible .beat__copy { opacity: 1; transform: none; }
+  .js .beat.is-visible .stage { opacity: 1; transform: none; }
+
+  .js .ask .is-no .ask__what::after { transform: scaleX(0); transition: transform .45s var(--ease-out); transition-delay: var(--d, 0ms); }
+  .js .ask__tag--no { opacity: 0; transition: opacity .3s var(--ease-out); transition-delay: calc(var(--d, 0ms) + 200ms); }
+  .js .beat.is-visible .ask .is-no .ask__what::after { transform: scaleX(1); }
+  .js .beat.is-visible .ask__tag--no { opacity: 1; }
+
+  .js .range__band { transform: scaleX(0); transition: transform .9s .45s var(--ease-out); }
+  .js .range__pin { opacity: 0; transform: translateY(-10px); transition: opacity .35s 1.1s var(--ease-out), transform .45s 1.1s var(--ease-out); }
+  .js .beat.is-visible .range__band { transform: scaleX(1); }
+  .js .beat.is-visible .range__pin { opacity: 1; transform: none; }
+
+  .js .statement.reveal.is-visible .statement__stamp { animation: stamp-green .5s 1.45s var(--ease-out) both; }
+  .js .statement.reveal:not(.is-visible) .statement__stamp { opacity: 0; }
 
   /* Results: rows come in one by one; the stamp lands on every new proof. */
   .results.is-entering { animation: fade-up .6s var(--ease-out) both; }
@@ -465,9 +560,10 @@ code { font-family: var(--f-mono); }
 @keyframes rise-behind { to { transform: none; } }
 @keyframes hop { 0% { transform: none; } 35% { transform: translateY(-9%); } 100% { transform: none; } }
 @keyframes no-no { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(-4deg); } 40% { transform: rotate(3deg); } 60% { transform: rotate(-2deg); } 80% { transform: rotate(1deg); } }
+@keyframes stamp-green { 0% { opacity: 0; transform: rotate(-16deg) scale(1.8); } 60% { opacity: .9; transform: rotate(-7deg) scale(.95); } 100% { opacity: .9; transform: rotate(-8deg) scale(1); } }
 @keyframes stamp { 0% { opacity: 0; transform: rotate(-14deg) scale(1.8); } 60% { opacity: 1; transform: rotate(-5deg) scale(.94); } 100% { transform: rotate(-6deg) scale(1); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .mascot { transition: none; }
+  .mascot, .lens { transition: none; }
 @media (hover: hover) {   .statement, .statement:hover { rotate: none; } }
 }

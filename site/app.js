@@ -348,7 +348,7 @@ const revealer = new IntersectionObserver((entries) => {
     });
   });
 }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-document.querySelectorAll('.reveal').forEach((el) => revealer.observe(el));
+document.querySelectorAll('.reveal, .beat').forEach((el) => revealer.observe(el));
 
 // The brass line under the steps fills as the section crosses the screen.
 function trackSteps() {
@@ -374,3 +374,62 @@ new IntersectionObserver(([e]) => sticky.classList.toggle('is-visible', !e.isInt
 
 followPointer();
 trackSteps();
+
+// ===========================================================================
+// The lens: the number turns into its proof under the pointer. Both faces share one grid cell
+// (see styles.css), so only the mask moves. Keyboard and screen reader users get the button.
+// ===========================================================================
+function setupLens() {
+  const lens = $('lens');
+  const toggle = $('lens-toggle');
+  const face = lens.querySelector('.lens__face');
+  let frame = 0;
+  let sweeping = 0;
+
+  const place = (x, y) => {
+    lens.style.setProperty('--mx', `${x.toFixed(1)}px`);
+    lens.style.setProperty('--my', `${y.toFixed(1)}px`);
+  };
+  const follow = (e) => {
+    cancelAnimationFrame(sweeping);
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      const r = face.getBoundingClientRect();
+      place(e.clientX - r.left, e.clientY - r.top);
+    });
+  };
+  const rest = () => lens.removeAttribute('data-active');
+
+  lens.addEventListener('pointerenter', (e) => { lens.dataset.active = ''; follow(e); });
+  lens.addEventListener('pointerdown', (e) => { lens.dataset.active = ''; follow(e); });
+  lens.addEventListener('pointermove', follow);
+  lens.addEventListener('pointerleave', rest);
+  lens.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') rest(); });
+  lens.addEventListener('pointercancel', rest);
+
+  toggle.addEventListener('click', () => {
+    const open = lens.toggleAttribute('data-open');
+    toggle.setAttribute('aria-pressed', String(open));
+    toggle.textContent = open ? 'Hide the proof' : 'Show the whole proof';
+  });
+
+  // Once, the first time it is on screen, the lens sweeps across so the trick is seen before it is read.
+  if (reduceMotion.matches) return;
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    const start = performance.now() + 700;
+    const duration = 1500;
+    const tick = (now) => {
+      if (lens.matches('[data-active]')) return;
+      const t = Math.min(1, Math.max(0, (now - start) / duration));
+      const r = face.getBoundingClientRect();
+      const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      lens.dataset.active = '';
+      place(r.width * (0.1 + 0.62 * eased), r.height * 0.32);
+      if (t < 1) { sweeping = requestAnimationFrame(tick); } else { lens.removeAttribute('data-active'); }
+    };
+    sweeping = requestAnimationFrame(tick);
+  }, { threshold: 0.6 }).observe(lens);
+}
+setupLens();
