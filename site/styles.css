@@ -429,6 +429,7 @@ code { font-family: var(--f-mono); }
   font-family: var(--f-mono); font-size: .75rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
   color: var(--credit-on-paper); opacity: .9; transform: rotate(-8deg); mix-blend-mode: multiply; pointer-events: none;
 }
+@media (max-width: 560px) { .statement__stamp { display: none; } } /* no room for it on a narrow paper */
 .statement__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-top: 1.25rem; font-size: var(--fs-xs); color: #4a5f54; }
 
 /* Steps: a ledger line that fills as you read down the page. */
