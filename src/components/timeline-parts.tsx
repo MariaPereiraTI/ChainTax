@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 import { userMessageFor } from '@/api/errors';
 import type { Coverage, LoadMoreState } from '@/hooks/use-wallet-timeline';
@@ -6,6 +6,8 @@ import { displayLocalDate } from '@/lib/format';
 import type { TimelineSection } from '@/lib/timeline';
 import { colors } from '@/theme/colors';
 
+import { Diamond } from './diamond';
+import { PressableScale } from './motion';
 import { Text } from './text';
 
 const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
@@ -17,11 +19,15 @@ const SECTION_NOTE: Record<TimelineSection['kind'], string | null> = {
 export function TimelineSectionHeader({ section }: { section: TimelineSection }) {
   const note = SECTION_NOTE[section.kind];
   return (
-    <View className="border-b border-rule bg-ink px-4 pb-2 pt-5">
-      <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
-        {section.title}
-      </Text>
-      {note ? <Text className="mt-0.5 text-xs leading-5 text-muted">{note}</Text> : null}
+    <View className="bg-ink px-4 pb-3 pt-5">
+      <View className="flex-row items-center gap-3">
+        <Diamond size={7} />
+        <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
+          {section.title}
+        </Text>
+        <View className="h-px flex-1 bg-rule" />
+      </View>
+      {note ? <Text className="mt-1 text-xs leading-5 text-muted">{note}</Text> : null}
     </View>
   );
 }
@@ -94,13 +100,13 @@ interface FooterButtonProps {
 
 function FooterButton({ label, disabled = false, onPress }: FooterButtonProps) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
-      className={`rounded-md border px-4 py-2 ${disabled ? 'border-rule opacity-50' : 'border-brass active:bg-leaf'}`}
+      className={`min-h-11 justify-center rounded-lg border px-5 ${disabled ? 'border-rule opacity-50' : 'border-brass active:bg-leaf'}`}
       onPress={onPress}>
       <Text className="font-plex-medium text-sm text-brass">{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }

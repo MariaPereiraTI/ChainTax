@@ -4,6 +4,8 @@ import type { CostedAsset, CostedSale, CostingMethod, CostingResponse } from '@/
 import { displayLocalDate, displayTokenAmount, shortenAddress } from '@/lib/format';
 import { intervalText, saleReasonText, shareOfRange } from '@/lib/result';
 
+import { Diamond } from './diamond';
+import { PressableScale, Reveal } from './motion';
 import { Text } from './text';
 
 export const METHOD_LABEL: Record<CostingMethod, string> = {
@@ -22,10 +24,14 @@ export function ResultHeadline({ result, historyComplete }: ResultHeadlineProps)
   const range = intervalText(total.gain);
   const left = total.sales - total.known;
   return (
-    <View className="px-4 pt-4">
-      <Text className="text-xs text-faint">Realized result, in US dollars</Text>
+    <Reveal style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+     <View className="rounded-lg border border-rule bg-leaf p-4">
+      <View className="flex-row items-center gap-2">
+        <Diamond size={7} />
+        <Text className="text-xs text-faint">Realized result, in US dollars</Text>
+      </View>
       {range ? (
-        <Text accessibilityRole="header" className="mt-1 font-plex-medium text-3xl text-paper" style={{ fontVariant: ['tabular-nums'] }}>
+        <Text accessibilityRole="header" className="mt-1 font-plex-medium text-4xl leading-[44px] text-paper" style={{ fontVariant: ['tabular-nums'] }}>
           {range}
         </Text>
       ) : (
@@ -49,7 +55,8 @@ export function ResultHeadline({ result, historyComplete }: ResultHeadlineProps)
           The history was not read in full, so older transactions may be missing from this result.
         </Text>
       ) : null}
-    </View>
+     </View>
+    </Reveal>
   );
 }
 
@@ -71,21 +78,25 @@ export function MethodPicker({ selected, byMethod, onSelect }: MethodPickerProps
         {methods.map((method) => {
           const active = method === selected;
           return (
-            <Pressable
+            <PressableScale
               key={method}
+              wrapperStyle={{ flex: 1 }}
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
-              className={`min-h-11 flex-1 justify-center rounded-md border px-3 py-2 active:opacity-60 ${
+              className={`min-h-11 justify-center rounded-lg border px-3 py-2.5 ${
                 active ? 'border-brass bg-leaf' : 'border-rule'
               }`}
               onPress={() => onSelect(method)}>
-              <Text className={active ? 'font-plex-semibold text-sm text-brass' : 'text-sm text-paper'}>
-                {METHOD_LABEL[method]}
-              </Text>
+              <View className="flex-row items-center gap-1.5">
+                {active ? <Diamond size={6} /> : null}
+                <Text className={active ? 'font-plex-semibold text-sm text-brass' : 'text-sm text-paper'}>
+                  {METHOD_LABEL[method]}
+                </Text>
+              </View>
               <Text className="mt-0.5 text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
                 {intervalText(byMethod[method].total.gain) ?? 'No result yet'}
               </Text>
-            </Pressable>
+            </PressableScale>
           );
         })}
       </View>
@@ -106,7 +117,7 @@ function SaleRow({ sale, totalGain, onSelect }: SaleRowProps) {
     <Pressable
       accessibilityRole="button"
       accessibilityHint="Shows where this number comes from"
-      className="min-h-11 border-t border-rule py-3 active:opacity-60"
+      className="min-h-11 border-t border-rule px-4 py-3 active:bg-ink"
       onPress={() => onSelect(sale)}>
       <View className="flex-row items-baseline justify-between gap-3">
         <Text className="text-sm text-paper">Sold {displayTokenAmount(sale.quantity)}</Text>
@@ -124,7 +135,10 @@ function SaleRow({ sale, totalGain, onSelect }: SaleRowProps) {
       ) : (
         <Text className="mt-1 text-xs leading-5 text-debit">Result unknown. {saleReasonText(sale.reason)}</Text>
       )}
-      <Text className="mt-1 text-xs text-brass">Why this number?</Text>
+      <View className="mt-2 flex-row items-center gap-1.5">
+        <Diamond size={6} />
+        <Text className="text-xs text-brass">Why this number?</Text>
+      </View>
     </Pressable>
   );
 }
@@ -146,15 +160,19 @@ export function AssetSales({
   const name = asset.symbol ?? shortenAddress(asset.asset);
   return (
     <View className="px-4 pt-5">
-      <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
-        {name}
-      </Text>
-      <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
-        {intervalText(asset.ledger.total.gain) ?? 'No result yet'}
-      </Text>
-      {sales.map((sale) => (
-        <SaleRow key={sale.id} sale={sale} totalGain={totalGain} onSelect={(picked) => onSelectSale(picked, name)} />
-      ))}
+      <View className="overflow-hidden rounded-lg border border-rule bg-leaf">
+        <View className="px-4 py-3">
+          <Text accessibilityRole="header" className="font-plex-semibold text-base text-paper">
+            {name}
+          </Text>
+          <Text className="text-xs text-muted" style={{ fontVariant: ['tabular-nums'] }}>
+            {intervalText(asset.ledger.total.gain) ?? 'No result yet'}
+          </Text>
+        </View>
+        {sales.map((sale) => (
+          <SaleRow key={sale.id} sale={sale} totalGain={totalGain} onSelect={(picked) => onSelectSale(picked, name)} />
+        ))}
+      </View>
     </View>
   );
 }

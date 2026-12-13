@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import { checkRawResponse, type RawCheck } from '@/lib/raw-check';
 
+import { PressableScale } from './motion';
 import { Text } from './text';
 
 interface RawCheckRowProps {
@@ -53,21 +54,22 @@ export function RawCheckRow({ label, hash }: RawCheckRowProps) {
   }
 
   return (
-    <View className="border-b border-rule py-3">
+    <View className="mt-3 rounded-lg border border-rule bg-ink p-3">
       <Text className="text-xs text-faint">{label}</Text>
       <Text selectable className="mt-1 text-xs leading-5 text-paper">
         {hash}
       </Text>
-      <Pressable
+      <PressableScale
         accessibilityRole="button"
         accessibilityState={{ busy: checking, disabled: checking }}
         disabled={checking}
-        className="min-h-11 justify-center active:opacity-60"
+        wrapperStyle={{ marginVertical: 8, alignSelf: 'flex-start' }}
+        className="min-h-11 justify-center rounded-md border border-brass/50 px-4 active:bg-leaf"
         onPress={run}>
         <Text className="font-plex-medium text-sm text-brass">
           {checking ? 'Checking…' : check ? 'Check again' : 'Fetch it and check the hash'}
         </Text>
-      </Pressable>
+      </PressableScale>
       {check ? <ResultText check={check} /> : null}
     </View>
   );
