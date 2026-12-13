@@ -6,6 +6,7 @@ import { sampleWalletEvents } from '@/api/sample-data';
 import type { CostingMethod, CostingResponse } from '@/api/types';
 import { useResult } from '@/hooks/use-result';
 import { readLedger } from '@/lib/ledger-store';
+import { ApiRequestError } from '@/api/errors';
 import { clearHistoryCache } from '@/lib/history-cache';
 
 jest.mock('@/api/client');
@@ -85,4 +86,15 @@ it('keeps the result on screen when costing again fails', async () => {
   });
 
   expect(hook.current.state.status).toBe('ready');
+});
+
+it('waits out the API request limit on a costing call and then shows the result', async () => {
+  const tooMany = new ApiRequestError('http', 'HTTP 429', { status: 429, code: 'rate_limited', retryAfterSeconds: 1 });
+  costing.mockRejectedValueOnce(tooMany);
+
+  const { result: hook } = await renderHook(() => useResult(ADDRESS));
+
+  await waitFor(() => expect(hook.current.state.status).toBe('ready'), { timeout: 4000 });
+  expect(events).toHaveBeenCalledTimes(1);
+  expect(costing).toHaveBeenCalledTimes(3);
 });

@@ -5,6 +5,7 @@ import { toApiRequestError, userMessageFor } from '@/api/errors';
 import type { AnswerValue, LedgerRecord, Network, Question, WalletTransaction } from '@/api/types';
 import { appendRecord, headHash, LedgerStoreError, readLedger } from '@/lib/ledger-store';
 import { currentAnswers, receiptsByEventId, type ReceiptSubject } from '@/lib/questions';
+import { withRateLimitPatience } from '@/lib/rate-limit-patience';
 import { readWholeHistory } from '@/lib/read-history';
 
 /** The method used to order the queue. The questions are the same under both; only the order moves. */
@@ -67,16 +68,21 @@ export function useQuestions(address: string) {
     loaded.current = null;
 
     async function load() {
+      const onWait = (waitSeconds: number | null) =>
+        setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous));
       const history = await readWholeHistory(
         address,
         signal,
         (pagesRead) => setState({ status: 'loading', pagesRead, waitSeconds: null }),
-        (waitSeconds) =>
-          setState((previous) => (previous.status === 'loading' ? { ...previous, waitSeconds } : previous)),
+        onWait,
       );
       const { network, transactions } = history;
       const records = await readLedger();
-      const costing = await fetchCosting({ method: QUEUE_METHOD, network, transactions, records }, { signal });
+      const costing = await withRateLimitPatience(
+        () => fetchCosting({ method: QUEUE_METHOD, network, transactions, records }, { signal }),
+        signal,
+        onWait,
+      );
       if (signal.aborted) {
         return;
       }

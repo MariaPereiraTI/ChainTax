@@ -6,6 +6,7 @@ import { sampleWalletEvents } from '@/api/sample-data';
 import { GENESIS_HASH, type LedgerRecord } from '@/api/types';
 import { useQuestions } from '@/hooks/use-questions';
 import { appendRecord, readLedger } from '@/lib/ledger-store';
+import { ApiRequestError } from '@/api/errors';
 import { clearHistoryCache } from '@/lib/history-cache';
 
 jest.mock('@/api/client');
@@ -133,4 +134,14 @@ it('shows an error when the history cannot be read', async () => {
   const { result } = await renderHook(() => useQuestions(ADDRESS));
 
   await waitFor(() => expect(result.current.state.status).toBe('error'));
+});
+
+it('waits out the API request limit on the costing call and then shows the questions', async () => {
+  const tooMany = new ApiRequestError('http', 'HTTP 429', { status: 429, code: 'rate_limited', retryAfterSeconds: 1 });
+  costing.mockRejectedValueOnce(tooMany);
+
+  const { result: hook } = await renderHook(() => useQuestions(ADDRESS));
+
+  await waitFor(() => expect(hook.current.state.status).toBe('ready'), { timeout: 4000 });
+  expect(costing).toHaveBeenCalledTimes(2);
 });

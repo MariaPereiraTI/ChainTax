@@ -1,17 +1,10 @@
 import { fetchWalletEvents } from '@/api/client';
-import { ApiRequestError } from '@/api/errors';
 import type { Network, WalletEventsResponse, WalletTransaction } from '@/api/types';
 import { MAX_PAGE_SIZE } from '@/api/types';
 import { readCachedHistory, storeHistory } from '@/lib/history-cache';
+import { withRateLimitPatience } from '@/lib/rate-limit-patience';
 
-/** Longest the app waits for the API's request limit to clear before it gives up and says so. */
-export const MAX_RATE_LIMIT_WAIT_SECONDS = 60;
-
-/** How many times one page is asked again after the API said "too many requests". */
-export const MAX_RATE_LIMIT_RETRIES = 3;
-
-/** A little more than the API asked for, so the retry does not land a moment too early. */
-const RATE_LIMIT_MARGIN_MS = 250;
+export { MAX_RATE_LIMIT_RETRIES, MAX_RATE_LIMIT_WAIT_SECONDS } from '@/lib/rate-limit-patience';
 
 /** The API takes at most 2000 transactions in one costing call. */
 export const MAX_TRANSACTIONS = 2000;
@@ -23,54 +16,17 @@ export interface WholeHistory {
   complete: boolean;
 }
 
-/** Seconds to wait when the error is a "too many requests" with a wait the app is willing to sit out. */
-function rateLimitWait(error: unknown): number | null {
-  if (!(error instanceof ApiRequestError) || error.kind !== 'http' || error.code !== 'rate_limited') {
-    return null;
-  }
-  const seconds = error.retryAfterSeconds;
-  return seconds !== undefined && seconds > 0 && seconds <= MAX_RATE_LIMIT_WAIT_SECONDS ? seconds : null;
-}
-
-function sleep(milliseconds: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
-    const timer = setTimeout(done, milliseconds);
-    function done() {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', done);
-      resolve();
-    }
-    signal.addEventListener('abort', done);
-  });
-}
-
-/**
- * One page, asked again after the API's own "try again in N seconds" instead of failing a whole
- * read of a large wallet for want of a few seconds. Any other error, or a wait that is too long,
- * goes to the caller.
- */
-async function fetchPage(
+function fetchPage(
   address: string,
   cursor: string | undefined,
   signal: AbortSignal,
   onWait?: (seconds: number | null) => void,
 ): Promise<WalletEventsResponse> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      return await fetchWalletEvents(address, { cursor, limit: MAX_PAGE_SIZE }, { signal });
-    } catch (error) {
-      const wait = rateLimitWait(error);
-      if (wait === null || attempt >= MAX_RATE_LIMIT_RETRIES || signal.aborted) {
-        throw error;
-      }
-      onWait?.(wait);
-      await sleep(wait * 1000 + RATE_LIMIT_MARGIN_MS, signal);
-      onWait?.(null);
-      if (signal.aborted) {
-        throw error;
-      }
-    }
-  }
+  return withRateLimitPatience(
+    () => fetchWalletEvents(address, { cursor, limit: MAX_PAGE_SIZE }, { signal }),
+    signal,
+    onWait,
+  );
 }
 
 /**
