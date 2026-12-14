@@ -33,7 +33,7 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 
 ## Demo
 
-- Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
+- Android app: an installable APK built by the release workflow (Gradle on the GitHub runner), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
 - 3-minute video: `TODO: link, added at submission`
 
 The demo runs on **Solana devnet**: the wallet history is read from devnet (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#networks-devnet-by-default-mainnet-on-purpose)) and every page says `devnet`. Nothing is traded on devnet, so a price is the market price of the same asset, and each price says so (`valuation_network`).
@@ -100,16 +100,14 @@ chaintax report                     # report with ranges, coverage and open ques
 
 ### Install on Android
 
-The app is delivered as an Android APK built from this repository with [EAS Build](https://docs.expo.dev/build/introduction/). The configuration is in `app.json` and `eas.json`; the APK itself is built with an Expo account:
+The app is delivered as an Android APK. A tag `vX.Y.Z` makes GitHub Actions build it (Expo prebuild and Gradle, no Expo account), check its signature and publish it as a GitHub release; the landing page in `site/` then offers that APK. The steps are in [`docs/RELEASE.md`](docs/RELEASE.md) (Portuguese). To build one by hand on a machine with the Android SDK:
 
 ```bash
-npx eas-cli@latest login
-npx eas-cli@latest build -p android --profile preview
+npx expo prebuild --platform android
+cd android && ./gradlew assembleRelease   # app/build/outputs/apk/release/app-release.apk
 ```
 
 `EXPO_PUBLIC_CHAINTAX_API_URL` is embedded in the APK at build time and is public, so it must point to the published API and never carry a secret. Until the API is published, run the app with Expo Go as described above.
-
-Tagged releases are built, signed and published by CI, and the landing page in `site/` (hosted on Vercel) offers the newest APK; see [`docs/RELEASE.md`](docs/RELEASE.md) (Portuguese).
 
 ### 4. Check the numbers yourself
 

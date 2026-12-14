@@ -1,11 +1,16 @@
-# A tag v<major>.<minor>.<patch> publishes a release: it builds the Android app on EAS, checks that the
-# APK is signed and is the version the tag names, attaches it to a GitHub release, and tells Vercel to
-# rebuild the landing page, which then offers that APK. How to set it up and use it: docs/RELEASE.md.
+# A tag v<major>.<minor>.<patch> publishes a release: this workflow builds the Android app itself (Expo
+# prebuild + Gradle on the runner, no Expo account), checks that the APK is signed and is the version the
+# tag names, attaches it to a GitHub release, and tells Vercel to rebuild the landing page, which then
+# offers that APK. How to use it: docs/RELEASE.md.
+#
+# "Run workflow" on a branch is a dry run: the same build and checks, but no release and no landing
+# update; the APK is kept as a workflow artifact for a week.
 name: Release
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,13 +21,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  IS_TAG: ${{ github.ref_type == 'tag' }}
   TAG: ${{ github.ref_name }}
-  # Pinned: this runs with the Expo token. Raise it on purpose, not by accident.
-  EAS_CLI: eas-cli@28.3.1
 
 jobs:
   verify:
-    name: Verify the tag
+    name: Verify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +34,7 @@ jobs:
           # The secret scan reads the whole history, and "is the tag on main" needs it too.
           fetch-depth: 0
       - name: The tagged commit is on main
+        if: env.IS_TAG == 'true'
         run: |
           git fetch --quiet origin main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
@@ -46,6 +51,7 @@ jobs:
           cache: false
       - run: npm ci
       - name: The tag matches the version in the code
+        if: env.IS_TAG == 'true'
         run: node scripts/release-version.mjs check "$TAG"
       - run: npm run scan:secrets
       - run: npm run check
@@ -54,7 +60,7 @@ jobs:
     name: Build, sign and publish
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 60
     permissions:
       contents: write # create the release and attach the files
     steps:
@@ -63,16 +69,33 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      # EAS reads the project config through the installed `expo` package.
+      # Gradle 9 needs Java 17 or newer.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
       - run: npm ci
 
-      - name: Read the version from the tag
+      - name: Read the version
         id: version
-        run: node scripts/release-version.mjs check "$TAG"
+        run: |
+          version="$(jq -r '.expo.version' app.json)"
+          if [ "$IS_TAG" = "true" ]; then
+            # Fails unless the tag and the files agree. (GITHUB_OUTPUT is cleared: the values are set below.)
+            GITHUB_OUTPUT= node scripts/release-version.mjs check "$TAG"
+            apk="ChainTax-$TAG.apk"
+            if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
+          else
+            apk="ChainTax-v$version-dry-run.apk"
+            prerelease=true
+          fi
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
 
       - name: Point the build at the published API
         env:
-          # The same name the app reads from .env, so the value is copied as it is.
           API_URL: ${{ vars.EXPO_PUBLIC_CHAINTAX_API_URL }}
         run: |
           if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
@@ -82,24 +105,26 @@ jobs:
           if [[ "$API_URL" =~ \.trycloudflare\.com(/|:|$) ]]; then
             echo "::warning::EXPO_PUBLIC_CHAINTAX_API_URL is a quick tunnel (trycloudflare.com). Its address changes when the tunnel restarts, and an installed APK keeps the old one. Use a named tunnel for a release people keep."
           fi
-          jq --arg url "${API_URL%/}" '.build.release.env.EXPO_PUBLIC_CHAINTAX_API_URL = $url' eas.json > eas.json.new
-          mv eas.json.new eas.json
-          # EAS refuses a dirty tree. This commit stays on the runner and is never pushed.
-          git -c user.name='release' -c user.email='release@users.noreply.github.com' commit --quiet -am "release: build against the published API"
+          # Metro inlines EXPO_PUBLIC_* into the app while Gradle bundles it. The release is always devnet.
+          echo "EXPO_PUBLIC_CHAINTAX_API_URL=${API_URL%/}" >> "$GITHUB_ENV"
+          echo "EXPO_PUBLIC_CHAINTAX_NETWORK=devnet" >> "$GITHUB_ENV"
 
-      - name: Build the APK on EAS
-        env:
-          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      - name: Generate the Android project
         run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::Set the secret EXPO_TOKEN (an access token of the Expo account that owns the project)."
-            exit 1
-          fi
-          npx --yes "$EAS_CLI" build --platform android --profile release --non-interactive --wait --json > build.json
-          jq -e '.[0].status == "FINISHED" and (.[0].artifacts.buildUrl | startswith("https://"))' build.json > /dev/null \
-            || { echo "::error::EAS did not finish the build. See the build on expo.dev."; jq '.[0] | {id, status, buildDetailsPageUrl}' build.json; exit 1; }
-          echo "EAS build: $(jq -r '.[0].buildDetailsPageUrl' build.json)"
-          curl --fail --silent --show-error --location --retry 3 --output "ChainTax-$TAG.apk" "$(jq -r '.[0].artifacts.buildUrl' build.json)"
+          # Android accepts an update only with a higher versionCode; the run number only ever grows.
+          jq --argjson code "$GITHUB_RUN_NUMBER" '.expo.android.versionCode = $code' app.json > app.json.new
+          mv app.json.new app.json
+          npx expo prebuild --platform android --no-install --clean
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          # Phones (arm64, arm32) and the x86_64 emulator; x86 32-bit would only make the file bigger.
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64 \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+            --no-daemon --stacktrace
+          cp app/build/outputs/apk/release/app-release.apk "../$APK"
 
       - name: Check the APK is signed and is this version
         id: apk
@@ -108,14 +133,17 @@ jobs:
           PINNED_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
         run: |
           set -o pipefail
-          apk="ChainTax-$TAG.apk"
+          apk="$APK"
           tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
 
           # apksigner exits non-zero when the signature does not verify; an unsigned APK stops here.
           "$tools/apksigner" verify --print-certs "$apk" | tee signer.txt
-          signers="$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' signer.txt || true)"
-          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signer.txt)"
-          subject="$(sed -n 's/^Signer #1 certificate DN: //p' signer.txt)"
+          # The output reads "Signer #1 certificate ..." or "V2 Signer: certificate ..." depending on the apksigner
+          # version, and a signature scheme can repeat the same certificate, so count distinct certificates.
+          certs="$(sed -n 's/^.*certificate SHA-256 digest: //p' signer.txt | sort -u)"
+          signers="$(printf '%s\n' "$certs" | grep -c . || true)"
+          cert="$(printf '%s\n' "$certs" | head -1)"
+          subject="$(sed -n 's/^.*certificate DN: //p' signer.txt | head -1)"
           if [ "$signers" != "1" ] || [ -z "$cert" ]; then
             echo "::error::Expected one signer, found $signers."; exit 1
           fi
@@ -124,11 +152,12 @@ jobs:
           if [ -n "$pinned" ] && [ "$pinned" != "$cert" ]; then
             echo "::error::The signing key changed. Expected $pinned, got $cert. Installed apps would refuse this update."; exit 1
           fi
-          # The debug key is public (every Android toolchain has it, password "android"), so anyone can sign an
-          # update that phones accept. It is refused unless ANDROID_CERT_SHA256 names it, which is a decision.
+          # The Expo template signs a release with its debug key. That key is public (every Android toolchain has it,
+          # password "android"), so anyone can sign an update that phones accept. It is refused unless
+          # ANDROID_CERT_SHA256 names it, which is a decision.
           if [[ "$subject" == *"Android Debug"* ]]; then
             if [ -z "$pinned" ]; then
-              echo "::error::The APK is signed with the public Android debug key. Configure a keystore on EAS (docs/RELEASE.md), or accept the debug key on purpose by setting ANDROID_CERT_SHA256 to $cert."; exit 1
+              echo "::error::The APK is signed with the public Android debug key. Accept it on purpose by setting ANDROID_CERT_SHA256 to $cert, or sign with your own keystore (docs/RELEASE.md)."; exit 1
             fi
             echo "::warning::This APK is signed with the public Android debug key, accepted because ANDROID_CERT_SHA256 names it. Fine for a devnet demo; do not use it for an app people are meant to trust."
           fi
@@ -144,8 +173,18 @@ jobs:
           sha256sum "$apk" | tee "$apk.sha256"
           echo "cert=$cert" >> "$GITHUB_OUTPUT"
           echo "sha256=$(cut -d' ' -f1 "$apk.sha256")" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c %s "$apk")" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the APK from a dry run
+        if: env.IS_TAG != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.APK }}
+          path: ${{ env.APK }}
+          retention-days: 7
 
       - name: Publish the GitHub release
+        if: env.IS_TAG == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -158,7 +197,7 @@ jobs:
             exit 1
           fi
           cat > notes.md <<NOTES
-          Android app, version $VERSION. Built on EAS from this tag and checked before publishing.
+          Android app, version $VERSION. Built by this repository's release workflow from this tag and checked before publishing.
 
           | | |
           |---|---|
@@ -185,7 +224,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update the landing page
-        if: steps.version.outputs.prerelease == 'false'
+        if: env.IS_TAG == 'true' && steps.version.outputs.prerelease == 'false'
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
