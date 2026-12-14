@@ -115,13 +115,18 @@ jobs:
           if [ "$signers" != "1" ] || [ -z "$cert" ]; then
             echo "::error::Expected one signer, found $signers."; exit 1
           fi
-          if [[ "$subject" == *"Android Debug"* ]]; then
-            echo "::error::The APK is signed with the debug key. Configure the Android keystore on EAS (docs/RELEASE.md)."; exit 1
-          fi
           # Phones refuse to update an app signed with another key, so a changed key must be noticed.
           pinned="$(printf '%s' "$PINNED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')"
           if [ -n "$pinned" ] && [ "$pinned" != "$cert" ]; then
             echo "::error::The signing key changed. Expected $pinned, got $cert. Installed apps would refuse this update."; exit 1
+          fi
+          # The debug key is public (every Android toolchain has it, password "android"), so anyone can sign an
+          # update that phones accept. It is refused unless ANDROID_CERT_SHA256 names it, which is a decision.
+          if [[ "$subject" == *"Android Debug"* ]]; then
+            if [ -z "$pinned" ]; then
+              echo "::error::The APK is signed with the public Android debug key. Configure a keystore on EAS (docs/RELEASE.md), or accept the debug key on purpose by setting ANDROID_CERT_SHA256 to $cert."; exit 1
+            fi
+            echo "::warning::This APK is signed with the public Android debug key, accepted because ANDROID_CERT_SHA256 names it. Fine for a devnet demo; do not use it for an app people are meant to trust."
           fi
           [ -n "$pinned" ] || echo "::warning::ANDROID_CERT_SHA256 is not set, so a change of signing key would not be caught. Set it to $cert."
 
