@@ -1,0 +1,201 @@
+# A tag v<major>.<minor>.<patch> publishes a release: it builds the Android app on EAS, checks that the
+# APK is signed and is the version the tag names, attaches it to a GitHub release, and tells Vercel to
+# rebuild the landing page, which then offers that APK. How to set it up and use it: docs/RELEASE.md.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+
+permissions:
+  contents: read
+
+# One release at a time, and never cancel one halfway: a half-published release is worse than a queued one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.ref_name }}
+  # Pinned: this runs with the Expo token. Raise it on purpose, not by accident.
+  EAS_CLI: eas-cli@28.3.1
+
+jobs:
+  verify:
+    name: Verify the tag
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The secret scan reads the whole history, and "is the tag on main" needs it too.
+          fetch-depth: 0
+      - name: The tagged commit is on main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$TAG points at a commit that is not on main. Merge it into main first, then tag main."
+            exit 1
+          fi
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: api/go.mod
+          cache: false
+      - run: npm ci
+      - name: The tag matches the version in the code
+        run: node scripts/release-version.mjs check "$TAG"
+      - run: npm run scan:secrets
+      - run: npm run check
+
+  release:
+    name: Build, sign and publish
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write # create the release and attach the files
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # EAS reads the project config through the installed `expo` package.
+      - run: npm ci
+
+      - name: Read the version from the tag
+        id: version
+        run: node scripts/release-version.mjs check "$TAG"
+
+      - name: Point the build at the published API
+        env:
+          CHAINTAX_API_URL: ${{ vars.CHAINTAX_API_URL }}
+        run: |
+          if [[ ! "$CHAINTAX_API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
+            echo "::error::Set the repository variable CHAINTAX_API_URL to the public https URL of the API (Settings > Secrets and variables > Actions > Variables)."
+            exit 1
+          fi
+          jq --arg url "${CHAINTAX_API_URL%/}" '.build.release.env.EXPO_PUBLIC_CHAINTAX_API_URL = $url' eas.json > eas.json.new
+          mv eas.json.new eas.json
+          # EAS refuses a dirty tree. This commit stays on the runner and is never pushed.
+          git -c user.name='release' -c user.email='release@users.noreply.github.com' commit --quiet -am "release: build against the published API"
+
+      - name: Build the APK on EAS
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Set the secret EXPO_TOKEN (an access token of the Expo account that owns the project)."
+            exit 1
+          fi
+          npx --yes "$EAS_CLI" build --platform android --profile release --non-interactive --wait --json > build.json
+          jq -e '.[0].status == "FINISHED" and (.[0].artifacts.buildUrl | startswith("https://"))' build.json > /dev/null \
+            || { echo "::error::EAS did not finish the build. See the build on expo.dev."; jq '.[0] | {id, status, buildDetailsPageUrl}' build.json; exit 1; }
+          echo "EAS build: $(jq -r '.[0].buildDetailsPageUrl' build.json)"
+          curl --fail --silent --show-error --location --retry 3 --output "ChainTax-$TAG.apk" "$(jq -r '.[0].artifacts.buildUrl' build.json)"
+
+      - name: Check the APK is signed and is this version
+        id: apk
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          PINNED_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -o pipefail
+          apk="ChainTax-$TAG.apk"
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+
+          # apksigner exits non-zero when the signature does not verify; an unsigned APK stops here.
+          "$tools/apksigner" verify --print-certs "$apk" | tee signer.txt
+          signers="$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' signer.txt || true)"
+          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signer.txt)"
+          subject="$(sed -n 's/^Signer #1 certificate DN: //p' signer.txt)"
+          if [ "$signers" != "1" ] || [ -z "$cert" ]; then
+            echo "::error::Expected one signer, found $signers."; exit 1
+          fi
+          if [[ "$subject" == *"Android Debug"* ]]; then
+            echo "::error::The APK is signed with the debug key. Configure the Android keystore on EAS (docs/RELEASE.md)."; exit 1
+          fi
+          # Phones refuse to update an app signed with another key, so a changed key must be noticed.
+          pinned="$(printf '%s' "$PINNED_CERT_SHA256" | tr -d ': ' | tr 'A-F' 'a-f')"
+          if [ -n "$pinned" ] && [ "$pinned" != "$cert" ]; then
+            echo "::error::The signing key changed. Expected $pinned, got $cert. Installed apps would refuse this update."; exit 1
+          fi
+          [ -n "$pinned" ] || echo "::warning::ANDROID_CERT_SHA256 is not set, so a change of signing key would not be caught. Set it to $cert."
+
+          badging="$("$tools/aapt2" dump badging "$apk" | head -1)"
+          echo "$badging"
+          expected_package="$(jq -r '.expo.android.package' app.json)"
+          if [[ "$badging" != "package: name='$expected_package' "* ]] || [[ "$badging" != *"versionName='$VERSION'"* ]]; then
+            echo "::error::The APK is not $expected_package $VERSION."; exit 1
+          fi
+
+          sha256sum "$apk" | tee "$apk.sha256"
+          echo "cert=$cert" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(cut -d' ' -f1 "$apk.sha256")" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+          CERT: ${{ steps.apk.outputs.cert }}
+          SHA256: ${{ steps.apk.outputs.sha256 }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::A release for $TAG already exists. Delete it (and the tag) before releasing again; an APK people downloaded is never replaced silently."
+            exit 1
+          fi
+          cat > notes.md <<NOTES
+          Android app, version $VERSION. Built on EAS from this tag and checked before publishing.
+
+          | | |
+          |---|---|
+          | File | \`ChainTax-$TAG.apk\` |
+          | SHA-256 | \`$SHA256\` |
+          | Signing certificate (SHA-256) | \`$CERT\` |
+
+          Check the download: \`sha256sum -c ChainTax-$TAG.apk.sha256\`. Android updates the app only when the
+          signing certificate is the same, so it must match the one above.
+
+          ---
+          NOTES
+
+          kind=(--latest)
+          if [ "$PRERELEASE" = "true" ]; then kind=(--prerelease); fi
+          gh release create "$TAG" "ChainTax-$TAG.apk" "ChainTax-$TAG.apk.sha256" \
+            --verify-tag --title "ChainTax $TAG" --notes-file notes.md --generate-notes "${kind[@]}"
+
+          {
+            echo "### ChainTax $TAG"
+            echo "- APK SHA-256: \`$SHA256\`"
+            echo "- Signing certificate SHA-256: \`$CERT\`"
+            echo "- Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update the landing page
+        if: steps.version.outputs.prerelease == 'false'
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::VERCEL_DEPLOY_HOOK_URL is not set. The landing page offers this release after its next deploy."
+            exit 0
+          fi
+          if [[ "$HOOK" != https://api.vercel.com/* ]]; then
+            echo "::error::VERCEL_DEPLOY_HOOK_URL is not a Vercel deploy hook (https://api.vercel.com/...)."; exit 1
+          fi
+          # The site build reads /releases/latest. Wait until GitHub serves this tag there, or it would rebuild with the old one.
+          for attempt in $(seq 1 18); do
+            latest="$(curl --fail --silent --header 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" | jq -r '.tag_name' || true)"
+            [ "$latest" = "$TAG" ] && break
+            echo "GitHub still serves ${latest:-nothing} as the latest release; waiting ($attempt/18)"
+            sleep 10
+          done
+          if [ "$latest" != "$TAG" ]; then
+            echo "::error::GitHub never served $TAG as the latest release. Redeploy the landing page from Vercel when it does."; exit 1
+          fi
+          curl --fail --silent --show-error --request POST "$HOOK" > /dev/null
+          echo "Vercel is rebuilding the landing page."

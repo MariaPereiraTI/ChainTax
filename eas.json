@@ -11,6 +11,16 @@
       "android": {
         "buildType": "apk"
       }
+    },
+    "release": {
+      "distribution": "internal",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_CHAINTAX_NETWORK": "devnet"
+      },
+      "android": {
+        "buildType": "apk"
+      }
     }
   }
 }

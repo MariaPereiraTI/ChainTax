@@ -217,6 +217,9 @@ code { font-family: var(--f-mono); }
 .audit-card__install { margin-top: .75rem; font-size: var(--fs-small); color: var(--muted); }
 .audit-card__install a { color: var(--paper); text-underline-offset: 4px; text-decoration-color: var(--faint); }
 @media (hover: hover) { .audit-card__install a:hover { color: var(--brass); text-decoration-color: var(--brass); } }
+.showcase__meta { margin-top: .75rem; font-size: var(--fs-small); color: var(--muted); }
+.showcase__meta a { color: var(--paper); text-underline-offset: 4px; text-decoration-color: var(--faint); }
+@media (hover: hover) { .showcase__meta a:hover { color: var(--brass); text-decoration-color: var(--brass); } }
 .audit-card__privacy { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--rule); font-size: var(--fs-xs); color: var(--faint); }
 
 .spinner { display: none; width: 16px; height: 16px; border: 2px solid rgba(15, 31, 26, .3); border-top-color: var(--ink); border-radius: 50%; animation: spin .8s linear infinite; }

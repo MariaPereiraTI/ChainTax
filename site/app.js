@@ -433,3 +433,52 @@ function setupLens() {
   }, { threshold: 0.6 }).observe(lens);
 }
 setupLens();
+
+// ===========================================================================
+// The Android download. The HTML links to the install instructions, which is right until an APK is
+// published. The deploy writes release.json from the latest GitHub release (site/build.mjs); when it
+// names an APK the links point straight at it. Anything unexpected leaves the instructions in place.
+// ===========================================================================
+function formatSize(bytes) {
+  return `${Math.round(bytes / 1_000_000)} MB`;
+}
+
+/** Returns the release when release.json describes a download this page may link to, otherwise null. */
+function readRelease(data) {
+  if (!data || typeof data.version !== 'string' || !data.apk) return null;
+  if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(data.version)) return null;
+  if (typeof data.apk.url !== 'string' || !data.apk.url.startsWith('https://github.com/')) return null;
+  if (typeof data.releaseUrl !== 'string' || !data.releaseUrl.startsWith('https://github.com/')) return null;
+  return data;
+}
+
+async function setupRelease() {
+  const links = document.querySelectorAll('[data-apk]');
+  const meta = $('apk-meta');
+  if (!links.length) return;
+  let release = null;
+  try {
+    const response = await fetch('release.json', { cache: 'no-cache' });
+    if (response.ok) release = readRelease(await response.json());
+  } catch {
+    // Offline or blocked: the install instructions stay.
+  }
+  if (!release) return;
+
+  for (const link of links) {
+    link.href = release.apk.url;
+    link.setAttribute('download', '');
+    link.textContent = link.classList.contains('btn') ? `Download for Android · v${release.version}` : `Download it for Android (v${release.version})`;
+  }
+  if (meta) {
+    const size = Number.isFinite(release.apk.sizeBytes) ? ` · ${formatSize(release.apk.sizeBytes)}` : '';
+    meta.textContent = `Android APK${size} · `;
+    const notes = document.createElement('a');
+    notes.href = release.releaseUrl;
+    notes.rel = 'noopener';
+    notes.textContent = 'release notes and checksum';
+    meta.append(notes);
+    meta.hidden = false;
+  }
+}
+setupRelease();
