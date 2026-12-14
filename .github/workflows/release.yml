@@ -4,13 +4,21 @@
 # offers that APK. How to use it: docs/RELEASE.md.
 #
 # "Run workflow" on a branch is a dry run: the same build and checks, but no release and no landing
-# update; the APK is kept as a workflow artifact for a week.
+# update; the APK is kept as a workflow artifact for a week. On main, with "publish" ticked, it rebuilds
+# the current version and REPLACES its release: that is how a new API address reaches the app, and it is
+# what the script on the VM does (scripts/vm/, docs/DEPLOY.md). The old APK pointed at an address that no
+# longer answers, so nothing worth keeping is lost.
 name: Release
 
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Rebuild the current version and replace its release (main only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +30,8 @@ concurrency:
 
 env:
   IS_TAG: ${{ github.ref_type == 'tag' }}
+  REBUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main' }}
+  PUBLISH: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main') }}
   TAG: ${{ github.ref_name }}
 
 jobs:
@@ -33,6 +43,11 @@ jobs:
         with:
           # The secret scan reads the whole history, and "is the tag on main" needs it too.
           fetch-depth: 0
+      - name: Publishing is only from main
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Publish is only allowed from main (this run is on $GITHUB_REF_NAME). Run it again on main, or untick publish for a dry run."
+          exit 1
       - name: The tagged commit is on main
         if: env.IS_TAG == 'true'
         run: |
@@ -81,15 +96,23 @@ jobs:
         id: version
         run: |
           version="$(jq -r '.expo.version' app.json)"
+          release_tag=""
           if [ "$IS_TAG" = "true" ]; then
             # Fails unless the tag and the files agree. (GITHUB_OUTPUT is cleared: the values are set below.)
             GITHUB_OUTPUT= node scripts/release-version.mjs check "$TAG"
-            apk="ChainTax-$TAG.apk"
+            release_tag="$TAG"
+          elif [ "$REBUILD" = "true" ]; then
+            release_tag="v$version"
+            GITHUB_OUTPUT= node scripts/release-version.mjs check "$release_tag"
+          fi
+          if [ -n "$release_tag" ]; then
+            apk="ChainTax-$release_tag.apk"
             if [[ "$version" == *-* ]]; then prerelease=true; else prerelease=false; fi
           else
             apk="ChainTax-v$version-dry-run.apk"
             prerelease=true
           fi
+          echo "RELEASE_TAG=$release_tag" >> "$GITHUB_ENV"
           echo "APK=$apk" >> "$GITHUB_ENV"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
@@ -176,7 +199,7 @@ jobs:
           echo "size=$(stat -c %s "$apk")" >> "$GITHUB_OUTPUT"
 
       - name: Keep the APK from a dry run
-        if: env.IS_TAG != 'true'
+        if: env.PUBLISH != 'true'
         uses: actions/upload-artifact@v7
         with:
           name: ${{ env.APK }}
@@ -184,7 +207,7 @@ jobs:
           retention-days: 7
 
       - name: Publish the GitHub release
-        if: env.IS_TAG == 'true'
+        if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -192,20 +215,31 @@ jobs:
           CERT: ${{ steps.apk.outputs.cert }}
           SHA256: ${{ steps.apk.outputs.sha256 }}
         run: |
-          if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "::error::A release for $TAG already exists. Delete it (and the tag) before releasing again; an APK people downloaded is never replaced silently."
-            exit 1
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            if [ "$REBUILD" != "true" ]; then
+              echo "::error::A release for $RELEASE_TAG already exists. Delete it (and the tag) before releasing again; an APK people downloaded is never replaced silently."
+              exit 1
+            fi
+            # A rebuild exists to replace the release: its APK points at an address that no longer answers.
+            gh release delete "$RELEASE_TAG" --cleanup-tag --yes
+          fi
+          if [ "$REBUILD" = "true" ]; then
+            where=(--target "$GITHUB_SHA")
+            origin="Rebuilt from main ($GITHUB_SHA) because the API address changed."
+          else
+            where=(--verify-tag)
+            origin="Built from this tag."
           fi
           cat > notes.md <<NOTES
-          Android app, version $VERSION. Built by this repository's release workflow from this tag and checked before publishing.
+          Android app, version $VERSION. $origin Built by this repository's release workflow and checked before publishing.
 
           | | |
           |---|---|
-          | File | \`ChainTax-$TAG.apk\` |
+          | File | \`ChainTax-$RELEASE_TAG.apk\` |
           | SHA-256 | \`$SHA256\` |
           | Signing certificate (SHA-256) | \`$CERT\` |
 
-          Check the download: \`sha256sum -c ChainTax-$TAG.apk.sha256\`. Android updates the app only when the
+          Check the download: \`sha256sum -c ChainTax-$RELEASE_TAG.apk.sha256\`. Android updates the app only when the
           signing certificate is the same, so it must match the one above.
 
           ---
@@ -213,18 +247,18 @@ jobs:
 
           kind=(--latest)
           if [ "$PRERELEASE" = "true" ]; then kind=(--prerelease); fi
-          gh release create "$TAG" "ChainTax-$TAG.apk" "ChainTax-$TAG.apk.sha256" \
-            --verify-tag --title "ChainTax $TAG" --notes-file notes.md --generate-notes "${kind[@]}"
+          gh release create "$RELEASE_TAG" "ChainTax-$RELEASE_TAG.apk" "ChainTax-$RELEASE_TAG.apk.sha256" \
+            "${where[@]}" --title "ChainTax $RELEASE_TAG" --notes-file notes.md --generate-notes "${kind[@]}"
 
           {
-            echo "### ChainTax $TAG"
+            echo "### ChainTax $RELEASE_TAG"
             echo "- APK SHA-256: \`$SHA256\`"
             echo "- Signing certificate SHA-256: \`$CERT\`"
-            echo "- Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG"
+            echo "- Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Update the landing page
-        if: env.IS_TAG == 'true' && steps.version.outputs.prerelease == 'false'
+        if: env.PUBLISH == 'true' && steps.version.outputs.prerelease == 'false'
         env:
           HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
         run: |
@@ -238,12 +272,12 @@ jobs:
           # The site build reads /releases/latest. Wait until GitHub serves this tag there, or it would rebuild with the old one.
           for attempt in $(seq 1 18); do
             latest="$(curl --fail --silent --header 'Accept: application/vnd.github+json' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest" | jq -r '.tag_name' || true)"
-            [ "$latest" = "$TAG" ] && break
+            [ "$latest" = "$RELEASE_TAG" ] && break
             echo "GitHub still serves ${latest:-nothing} as the latest release; waiting ($attempt/18)"
             sleep 10
           done
-          if [ "$latest" != "$TAG" ]; then
-            echo "::error::GitHub never served $TAG as the latest release. Redeploy the landing page from Vercel when it does."; exit 1
+          if [ "$latest" != "$RELEASE_TAG" ]; then
+            echo "::error::GitHub never served $RELEASE_TAG as the latest release. Redeploy the landing page from Vercel when it does."; exit 1
           fi
           curl --fail --silent --show-error --request POST "$HOOK" > /dev/null
           echo "Vercel is rebuilding the landing page."

@@ -1,0 +1,10 @@
+[Unit]
+Description=Point the ChainTax app at the tunnel address (GitHub variable + rebuild)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/apis/bin/chaintax-url-sync.sh
+# 3 means the address does not answer yet; the timer tries again.
+SuccessExitStatus=3
