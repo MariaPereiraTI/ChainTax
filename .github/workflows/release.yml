@@ -72,13 +72,17 @@ jobs:
 
       - name: Point the build at the published API
         env:
-          CHAINTAX_API_URL: ${{ vars.CHAINTAX_API_URL }}
+          # The same name the app reads from .env, so the value is copied as it is.
+          API_URL: ${{ vars.EXPO_PUBLIC_CHAINTAX_API_URL }}
         run: |
-          if [[ ! "$CHAINTAX_API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
-            echo "::error::Set the repository variable CHAINTAX_API_URL to the public https URL of the API (Settings > Secrets and variables > Actions > Variables)."
+          if [[ ! "$API_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[^[:space:]]*)?$ ]]; then
+            echo "::error::Set the repository variable EXPO_PUBLIC_CHAINTAX_API_URL to the public https URL of the API (Settings > Secrets and variables > Actions > Variables)."
             exit 1
           fi
-          jq --arg url "${CHAINTAX_API_URL%/}" '.build.release.env.EXPO_PUBLIC_CHAINTAX_API_URL = $url' eas.json > eas.json.new
+          if [[ "$API_URL" =~ \.trycloudflare\.com(/|:|$) ]]; then
+            echo "::warning::EXPO_PUBLIC_CHAINTAX_API_URL is a quick tunnel (trycloudflare.com). Its address changes when the tunnel restarts, and an installed APK keeps the old one. Use a named tunnel for a release people keep."
+          fi
+          jq --arg url "${API_URL%/}" '.build.release.env.EXPO_PUBLIC_CHAINTAX_API_URL = $url' eas.json > eas.json.new
           mv eas.json.new eas.json
           # EAS refuses a dirty tree. This commit stays on the runner and is never pushed.
           git -c user.name='release' -c user.email='release@users.noreply.github.com' commit --quiet -am "release: build against the published API"
