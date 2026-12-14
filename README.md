@@ -109,6 +109,8 @@ npx eas-cli@latest build -p android --profile preview
 
 `EXPO_PUBLIC_CHAINTAX_API_URL` is embedded in the APK at build time and is public, so it must point to the published API and never carry a secret. Until the API is published, run the app with Expo Go as described above.
 
+Tagged releases are built, signed and published by CI, and the landing page in `site/` (hosted on Vercel) offers the newest APK; see [`docs/RELEASE.md`](docs/RELEASE.md) (Portuguese).
+
 ### 4. Check the numbers yourself
 
 ```bash
