@@ -50,8 +50,10 @@ em modo não interativo. Faça também o backup da keystore (`credentials` > bai
 Depois, no GitHub:
 
 - Secret **`EXPO_TOKEN`**: expo.dev > Account settings > Access tokens.
-- Variable **`CHAINTAX_API_URL`**: a URL https pública da API (a #018). Ela é gravada no APK, então é
-  pública e nunca leva segredo. O workflow se recusa a buildar sem ela.
+- Variable **`EXPO_PUBLIC_CHAINTAX_API_URL`**: a URL https pública da API (a #018), o mesmo nome e valor do
+  `.env`. Ela é gravada no APK, então é pública e nunca leva segredo. O workflow se recusa a buildar sem
+  ela e **avisa** quando é um túnel rápido (`trycloudflare.com`), cujo endereço muda a cada reinício e
+  deixa o APK instalado apontando para o lugar errado.
 - Variable **`ANDROID_CERT_SHA256`**: a impressão digital SHA-256 do certificado (a primeira execução
   imprime num aviso e nas notas da release; o `eas credentials` também lista as impressões da keystore). Com ela o workflow barra uma release assinada com
   outra chave, que os aparelhos recusariam como atualização.
@@ -80,7 +82,7 @@ O `versionCode` do Android não é este número: o EAS aumenta sozinho a cada bu
 | A tag aponta para um commit da `main` | Não builda. Faça o merge e tague a `main`. |
 | A tag, `app.json`, `package.json` e o lockfile dizem a mesma versão | Não builda. `npm run release:version -- X.Y.Z` e commite. |
 | `scan:secrets` e `npm run check` | Não builda. |
-| `CHAINTAX_API_URL` é uma URL https | Não builda. |
+| `EXPO_PUBLIC_CHAINTAX_API_URL` é uma URL https | Não builda. Se for túnel rápido, só avisa. |
 | O EAS terminou o build | Mostra o link do build no expo.dev. |
 | `apksigner verify`: assinatura válida, um só signatário, não é a chave de debug | Não publica. |
 | O certificado é o de `ANDROID_CERT_SHA256` (quando definida) | Não publica: a chave mudou. |
