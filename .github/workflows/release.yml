@@ -10,7 +10,6 @@ name: Release
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
-    branches: ['feature/release-local-apk-build'] # TEMPORARY: dry run while this is built; removed before merge
   workflow_dispatch:
 
 permissions:

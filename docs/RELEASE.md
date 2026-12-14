@@ -12,7 +12,7 @@ git tag v1.1.0  ──►  .github/workflows/release.yml
                                 site/build.mjs lê /releases/latest e escreve release.json ◄────────────┘
 ```
 
-**Ensaio sem tag:** Actions > Release > *Run workflow* (ou um push na branch de teste) faz o mesmo build
+**Ensaio sem tag:** Actions > Release > *Run workflow*, escolhendo a branch, faz o mesmo build
 e as mesmas conferências, mas não cria release nem mexe na landing; o APK fica como *artifact* do run
 por 7 dias, para baixar e instalar.
 
