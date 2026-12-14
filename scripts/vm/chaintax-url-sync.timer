@@ -1,0 +1,12 @@
+[Unit]
+Description=Check the ChainTax tunnel address now and then
+
+[Timer]
+# A safety net for a missed file event or an address that was not answering yet. It does nothing when
+# the variable already holds the address and its build was asked for.
+OnBootSec=2min
+OnUnitActiveSec=10min
+Unit=chaintax-url-sync.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch the ChainTax tunnel address
+
+[Path]
+# tunnel.sh writes the address here each time cloudflared starts (docs/DEPLOY.md, "O túnel e a URL que muda").
+PathChanged=%h/apis/run/chaintax.url
+Unit=chaintax-url-sync.service
+
+[Install]
+WantedBy=default.target

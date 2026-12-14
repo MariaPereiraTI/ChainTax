@@ -221,6 +221,54 @@ done
 Registre como outro serviço de usuário, com `After=chaintax-api.service`. Quem
 precisa da URL lê `~/apis/run/<nome>.url`.
 
+#### Avisar o app quando a URL do túnel muda
+
+O APK guarda a URL da API na hora do build. Com túnel rápido, cada reinício do `cloudflared` muda o
+endereço, e o app instalado fica apontando para um lugar que não responde. O script
+[`scripts/vm/chaintax-url-sync.sh`](../scripts/vm/chaintax-url-sync.sh) fecha esse ciclo na própria VM:
+
+1. confere que o endereço novo responde em `/v1/health` (o túnel imprime o endereço alguns segundos antes
+   de carregar tráfego, então ele tenta por cerca de um minuto);
+2. grava o endereço na variável `EXPO_PUBLIC_CHAINTAX_API_URL` do repositório, se for diferente;
+3. dispara o workflow *Release* com `publish`, que rebuilda o APK com esse endereço e **substitui** a
+   release da versão atual (`docs/RELEASE.md`). A landing passa a oferecer o APK novo.
+
+Se a variável já tem o endereço e o build dele já foi pedido, ele não faz nada, então pode rodar num timer
+sem custo. Com túnel nomeado o endereço nunca muda e o script vira um no-op.
+
+**O token.** Um *fine-grained personal access token* da conta de quem opera a VM, limitado ao repositório
+`MariaPereiraTI/ChainTax`, com **Actions: Read and write** e **Variables: Read and write** e nada mais.
+Dê uma validade que passe de 22/12. Ele fica só na VM, num arquivo `600`, e o script se recusa a ler se
+outros usuários puderem ler; ele só é enviado ao `api.github.com` e nunca aparece na linha de comando nem
+no log.
+
+```bash
+# No repositório (ou copiando os arquivos para a VM):
+install -m 755 scripts/vm/chaintax-url-sync.sh ~/apis/bin/chaintax-url-sync.sh
+mkdir -p ~/.config/chaintax ~/.config/systemd/user
+install -m 600 scripts/vm/url-sync.env.example ~/.config/chaintax/url-sync.env
+$EDITOR ~/.config/chaintax/url-sync.env        # GITHUB_TOKEN=...
+cp scripts/vm/chaintax-url-sync.{service,path,timer} ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now chaintax-url-sync.path chaintax-url-sync.timer
+```
+
+Ver o que ele faria sem mudar nada, e o histórico:
+
+```bash
+DRY_RUN=1 ~/apis/bin/chaintax-url-sync.sh
+journalctl --user -u chaintax-url-sync -n 30
+```
+
+A unit `.path` vigia `~/apis/run/chaintax.url` (o arquivo que o `tunnel.sh` acima escreve, então o
+`<nome>` do túnel precisa ser `chaintax`); o `.timer` repete a cada 10 minutos como rede de segurança.
+Códigos de saída: `0` feito ou nada a fazer, `2` endereço ou configuração inválidos, `3` o endereço ainda
+não responde (o timer tenta de novo), `4` o GitHub recusou (token sem permissão, por exemplo).
+
+**O custo.** Cada endereço novo é um build de uns 16 minutos e uma release substituída: a mesma versão
+(`v1.0.0`), outro APK, outro `versionCode`. Quem já instalou o APK antigo precisa instalar o novo, porque
+o app não se atualiza sozinho. Um túnel nomeado, com domínio na Cloudflare, evita tudo isso.
+
 ### 5. Retenção (obrigatória)
 
 A API não apaga nada: quem apaga é o host. As respostas brutas do RPC contêm o

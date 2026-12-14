@@ -16,6 +16,13 @@ git tag v1.1.0  ──►  .github/workflows/release.yml
 e as mesmas conferências, mas não cria release nem mexe na landing; o APK fica como *artifact* do run
 por 7 dias, para baixar e instalar.
 
+**Rebuild com `publish`:** na `main`, *Run workflow* com *publish* marcado rebuilda a versão que está no
+`app.json` e **substitui** a release dela (apaga a release e a tag e recria no commit atual da `main`). É
+o que o script da VM faz quando o endereço do túnel muda (`docs/DEPLOY.md`, "Avisar o app quando a URL
+do túnel muda"): o APK antigo aponta para um endereço que não responde mais, então não se perde nada. Fora
+da `main`, marcar *publish* falha de propósito. Uma tag nova continua se recusando a substituir uma
+release que já existe.
+
 ## Configurar uma vez
 
 ### 1. Vercel (landing page)
