@@ -3,23 +3,25 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@expo/ui": "~58.1.1",
     "expo": "~58.1.2",
+    "expo-clipboard": "~58.0.4",
     "expo-constants": "~58.0.16",
-    "expo-device": "~58.0.5",
+    "expo-crypto": "~58.0.9",
+    "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
-    "expo-image": "~58.0.19",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.35",
+    "expo-sharing": "~58.0.24",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
-    "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
@@ -48,15 +50,26 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "check": "npm run lint && npm run typecheck && npm test && npm run api:test",
+    "check": "npm run lint && npm run typecheck && npm test && npm run scripts:test && npm run api:test && npm run tools:test",
     "api": "cd api && go run ./cmd/chaintax-api",
-    "api:test": "cd api && go vet ./... && go test ./..."
+    "api:test": "node scripts/check-gofmt.mjs && cd api && go vet ./... && go test ./...",
+    "tools:test": "cd tools/demo-wallet && go vet ./... && go test ./...",
+    "scan:secrets": "cd api && go run ./cmd/scan-secrets",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "scripts:test": "node --test \"scripts/*.test.mjs\"",
+    "release:version": "node scripts/release-version.mjs set",
+    "site:build": "cd site && node build.mjs"
   },
   "private": true,
   "engines": {
     "node": "^22.13.0 || ^24.3.0 || >=26.0.0"
   },
   "jest": {
-    "preset": "jest-expo"
-  }
+    "preset": "jest-expo",
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/scripts/"
+    ]
+  },
+  "license": "MIT"
 }

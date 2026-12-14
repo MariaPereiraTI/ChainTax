@@ -1,0 +1,23 @@
+{
+  "slot": 1004,
+  "blockTime": 1765300300,
+  "transaction": {
+    "signatures": ["2bC5dE8fG1hJ4kL7mN0pQ3rS6tU9vW2xY5zA8bC1dE4fG7hJ0kL3mN6pQ9rS2tU5vW8xY1zA4bC7dE0fG3hJ6kL9mN2pQ5rS8tU1vW4xY7zA0bC3dE6fG9hJ2kL5mN8pQ1rS4tU7vW0xY3zA6bC9dE2fG5hJ8kL1mN4pQ7rS0tU3vW6xY9zA2bC5dE8fG1hJ4kL7mN0pQ3rS6tU9vW2xY5zA8"],
+    "message": {
+      "accountKeys": [
+        {"pubkey": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "signer": true, "writable": true},
+        {"pubkey": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH", "signer": false, "writable": false}
+      ],
+      "instructions": []
+    }
+  },
+  "meta": {
+    "err": null,
+    "fee": 5000,
+    "preBalances": [1000000000, 2039280],
+    "postBalances": [999995000, 2039280],
+    "preTokenBalances": [],
+    "postTokenBalances": []
+  },
+  "version": "legacy"
+}

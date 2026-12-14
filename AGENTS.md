@@ -21,7 +21,18 @@ npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `npm run check` (lint, typecheck and tests for the app and the Go API) before declaring any task done.
+
+## Go API
+
+The engine is a Go API in `api/` (standard library only, no third-party modules). It is not part of Expo.
+
+```bash
+npm run api       # run the API (loads .env)
+npm run api:test  # go vet, gofmt check and go test
+```
+
+Write tests together with each feature, starting with money and interval rules (happy path, edge cases and errors).
 
 ## Navigation & Routing
 

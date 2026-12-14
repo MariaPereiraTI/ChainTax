@@ -1,0 +1,39 @@
+{
+  "slot": 1009,
+  "blockTime": 1765300800,
+  "transaction": {
+    "signatures": ["5dE6fG7hJ8kL9mN0pQ1rS2tU3vW4xY5zA6bC7dE8fG9hJ0kL1mN2pQ3rS4tU5vW6xY7zA8bC9dE0fG1hJ2kL3mN4pQ5rS6tU7vW8xY9zA0bC1dE2fG3hJ4kL5mN6pQ7rS8tU9vW0xY1zA2bC3dE4fG5hJ6kL7mN8pQ9rS0tU1vW2xY3zA4bC5dE6fG7hJ8kL9mN0pQ1rS2tU3vW4xY5zA6bC7dE8fG9hJ0kL1mN2pQ3rS4tU5vW6xY7zA8"],
+    "message": {
+      "accountKeys": [
+        {"pubkey": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH", "signer": true, "writable": true},
+        {"pubkey": "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", "signer": false, "writable": true}
+      ],
+      "instructions": []
+    }
+  },
+  "meta": {
+    "err": null,
+    "fee": 5000,
+    "preBalances": [5000000000, 2039280],
+    "postBalances": [4999995000, 2039280],
+    "preTokenBalances": [
+      {
+        "accountIndex": 1,
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "owner": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH",
+        "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "uiTokenAmount": {"amount": "50000000", "decimals": 6, "uiAmountString": "50"}
+      }
+    ],
+    "postTokenBalances": [
+      {
+        "accountIndex": 1,
+        "mint": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+        "owner": "HN7cABqLq46Es1jh92dQQisAq662SmxELLLsHHe4YWrH",
+        "programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA",
+        "uiTokenAmount": {"amount": "60000000", "decimals": 6, "uiAmountString": "60"}
+      }
+    ]
+  },
+  "version": "legacy"
+}

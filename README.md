@@ -5,6 +5,7 @@ Every number in your report shows where it came from, and the app tells you exac
 
 > **Status: in development for the [Long Tail Hackathon](https://superteam.fun/earn/hackathon/long-tail) (CoinGecko API × Superteam), Consumer Apps track.**
 > This README follows the technical design in [`docs/06-chaintax-documento-tecnico.md`](docs/06-chaintax-documento-tecnico.md). Anything marked **(planned)** or `TODO` does not exist yet. This README never describes a feature as working before it works.
+> Where the design document and this README disagree, the decisions in [`docs/README.md`](docs/README.md) win.
 
 Data provided by [CoinGecko](https://www.coingecko.com).
 
@@ -12,13 +13,15 @@ Data provided by [CoinGecko](https://www.coingecko.com).
 
 ## What it does
 
+> **Today** (Dec 12) the Android app (React Native, Expo) takes a public Solana address and shows the wallet's transactions as a monthly timeline, each value in USD with a proof badge (**Reference** or **No price**), the hourly price range, and a "Why this number?" sheet with the source, candle and request behind it. For a receipt that could have cost nothing, the **questions screen** asks whether it was paid for, free, or unknown, and keeps each answer as a sealed record on the device. The Go API reads the wallet over RPC, derives events from balance changes, prices them with CoinGecko and seals the answers. The result range, the question queue ordered by value, and ownership proofs are the target, not what works yet: each is marked **(planned)** below. The result screen can export the accountant package (`POST /v1/export`).
+
 Paste a public Solana address. ChainTax:
 
 1. **Reads what happened** in the wallet and shows it as a monthly timeline, not a raw table.
 2. **Prices every event in USD at the time it happened**, using CoinGecko historical, on-chain and pool data, and shows how much you can trust each price.
 3. **Computes your result as a range** when the data is coarse, instead of pretending to be exact.
 4. **Asks you the few questions that matter most** ("Is this address one of your wallets?") and shows how much each answer would narrow the range.
-5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline.
+5. **Exports an accountant package**: CSV, methodology, raw API responses with hashes, and a `replay` command that recomputes every number offline. The result screen has an **Export for your accountant** button that builds the package through `POST /v1/export` and hands the ZIP to the share sheet. The package was checked with `replay` and `verify-ledger` (both exit `0`) on the demo wallet.
 
 ChainTax is read-only. It never asks for a private key, never signs a transaction for you, and never moves funds.
 
@@ -26,19 +29,14 @@ ChainTax does **not** hard-code any country's tax rules. It records facts in USD
 
 ## Screenshots
 
-`TODO: 2–4 screenshots or GIFs`
-
-| | |
-|---|---|
-| `TODO` Timeline and USD values with proof badges | `TODO` Result range and the question queue |
-| `TODO` "Why this number?" chain down to the raw API response | `TODO` Proven operation linked to its Solana Memo |
+`TODO: 2–4 screenshots of the demo wallet, added at submission (Dec 14)`. They will show only what runs today: the monthly timeline with proof badges, the "Why this number?" sheet and the questions screen. The result range, the question queue ordered by value and the Memo-anchored operation are **(planned)** and will not appear in screenshots.
 
 ## Demo
 
-- Live app: `TODO`
-- 3-minute video: `TODO`
+- Android app: an installable APK built with EAS (`preview` profile), `TODO: link, added at submission`. See [Install on Android](#install-on-android).
+- 3-minute video: `TODO: link, added at submission`
 
-The demo runs **execution on devnet and valuation with mainnet prices**. Every demo screen carries that label.
+The demo runs on **Solana devnet**: the wallet history is read from devnet (`CHAINTAX_SOLANA_NETWORK=devnet`, [`docs/api-v1.md`](docs/api-v1.md#networks-devnet-by-default-mainnet-on-purpose)) and every page says `devnet`. Nothing is traded on devnet, so a price is the market price of the same asset, and each price says so (`valuation_network`).
 
 ---
 
@@ -59,40 +57,36 @@ cp .env.example .env
 # then put your own key in .env
 ```
 
-`.env.example`:
+The variables that matter (the full list, with comments, is in [`.env.example`](.env.example)):
 
-```dotenv
-# CoinGecko API key (Analyst/Pro). Read only by the price proxy, never sent to the browser.
-COINGECKO_API_KEY=
-COINGECKO_BASE_URL=https://pro-api.coingecko.com/api/v3
+| Variable | Used by | What it is |
+|---|---|---|
+| `COINGECKO_API_KEY` | API | Your CoinGecko key. Secret: it never goes to the app. |
+| `CHAINTAX_SOLANA_NETWORK` | API | `devnet` (default) or `mainnet-beta`, see [Networks](#3-build-and-run). |
+| `SOLANA_DEVNET_RPC_URL` | API | Devnet RPC endpoint. May carry a credential: keep it in `.env` only. |
+| `CHAINTAX_API_ADDR` | API | Address the API listens on (`:8080` by default). |
+| `EXPO_PUBLIC_CHAINTAX_API_URL` | App | API the app calls. Public. On a phone use the computer's IP, not `localhost`. |
+| `EXPO_PUBLIC_CHAINTAX_NETWORK` | App | Network the app is set for (`devnet` when empty). Public. |
 
-# Solana RPC used to read wallet history (read-only).
-# May contain a credential: it is never printed or written to the ledger.
-SOLANA_RPC_URL=https://api.mainnet-beta.solana.com
-
-# Demo mode: read wallet history from devnet, price with mainnet data
-CHAINTAX_DEMO_DEVNET=false
-SOLANA_DEVNET_RPC_URL=https://api.devnet.solana.com
-
-# Price proxy used by the engine
-CHAINTAX_PRICE_PROXY_URL=http://localhost:8080
-
-# ed25519 key that signs monthly snapshots for Circuit Breaker (optional, flow B).
-# The file must have mode 0600 or ChainTax refuses to start.
-CHAINTAX_SNAPSHOT_KEY_PATH=
-```
+Never prefix a secret with `EXPO_PUBLIC_`: those variables are bundled into the app.
 
 ### 3. Build and run
 
 ```bash
 npm install
 npm start        # Expo dev server; scan the QR code with Expo Go
-npm run api      # API on :8080 (only GET /v1/health so far)
+npm run api      # API on :8080 (events, costing, answers, ledger verify)
 ```
 
 Phone setup and troubleshooting (in Portuguese): [`docs/rodar-no-celular.md`](docs/rodar-no-celular.md).
 
-**(planned)** Paste a Solana address and wait for the timeline. Today the app only shows a placeholder screen.
+**Networks.** Everything runs on devnet: the API (`CHAINTAX_SOLANA_NETWORK`, devnet when unset), the app (`EXPO_PUBLIC_CHAINTAX_NETWORK`, devnet when unset), the tests and the demo. Mainnet-beta is supported and off: it needs its own endpoint, `CHAINTAX_SOLANA_NETWORK=mainnet-beta` and `CHAINTAX_ALLOW_MAINNET=true`, with no code change. The API checks the node's genesis hash at start-up, and the app refuses a page of another network. Details and the table of variables: [`docs/api-v1.md`](docs/api-v1.md#networks-devnet-by-default-mainnet-on-purpose).
+
+Paste a Solana address and wait for the timeline. The app reads the API at
+`EXPO_PUBLIC_CHAINTAX_API_URL`; on a phone, use the computer's LAN IP or the
+HTTPS tunnel URL, not `localhost`.
+
+The API loads `.env` by itself (variables already set in your shell win).
 
 The same engine is available from the command line **(planned)**:
 
@@ -104,13 +98,28 @@ chaintax answer <id> <value>        # record an answer as sealed evidence
 chaintax report                     # report with ranges, coverage and open questions
 ```
 
+### Install on Android
+
+The app is delivered as an Android APK built from this repository with [EAS Build](https://docs.expo.dev/build/introduction/). The configuration is in `app.json` and `eas.json`; the APK itself is built with an Expo account:
+
+```bash
+npx eas-cli@latest login
+npx eas-cli@latest build -p android --profile preview
+```
+
+`EXPO_PUBLIC_CHAINTAX_API_URL` is embedded in the APK at build time and is public, so it must point to the published API and never carry a secret. Until the API is published, run the app with Expo Go as described above.
+
+Tagged releases are built, signed and published by CI, and the landing page in `site/` (hosted on Vercel) offers the newest APK; see [`docs/RELEASE.md`](docs/RELEASE.md) (Portuguese).
+
 ### 4. Check the numbers yourself
 
 ```bash
-chaintax replay
+cd api
+go run ./cmd/replay -raw data/raw page.json      # a saved page of GET /v1/wallets/{address}/events
+go run ./cmd/verify-ledger ledger.jsonl          # the answers chain
 ```
 
-`replay` recomputes every total from the raw responses stored in the ledger, **with no network calls and no AI**, and compares the output byte for byte. Exit codes: `0` identical, `1` differs, `2` could not verify.
+`replay` rebuilds a saved page from the raw responses it cites, **with no network calls and no AI**, and compares it with the page. Exit codes: `0` identical, `1` differs, `2` could not verify. What it rebuilds and what it leaves out is in [`docs/replay.md`](docs/replay.md) (Portuguese). The accountant package from `POST /v1/export` carries the pages, the raw responses and the ledger so the receiver can run both commands on it. Replaying the costs of a whole ledger is **(planned)**.
 
 ### 5. Run the tests
 
@@ -122,19 +131,22 @@ npm run check    # lint, typecheck and tests (app and API)
 
 ## How the CoinGecko API is used
 
+> **Status.** Built: hourly candles (`/coins/{id}/ohlc/range`), the on-chain token lookup, and pool selection with pool candles (optional, off by default: `CHAINTAX_POOL_PRICES=1`, and always off on devnet). Not built: the second opinion from `/simple/token_price/solana` and any use of wallet endpoints **(planned)**.
+
 Without CoinGecko there are no numbers. Every USD value in the app comes from one of these calls, and the endpoint, parameters, query time and SHA-256 of the raw response body are stored next to the value.
 
 | Need | Endpoint family | How ChainTax uses it |
 |---|---|---|
-| Historical price of listed coins | `/coins/{id}/market_chart/range` with `vs_currency=usd` | Nearest hourly point to the trade, plus the neighbouring points to build the range |
+| Historical price of listed coins | `/coins/{id}/ohlc/range` with `vs_currency=usd` and `interval=hourly` | The open or close nearest to the trade is the point; the low and high of that hourly candle are the range |
 | Long-tail tokens with no coin listing | Onchain token price (network `solana`) | USD price straight from on-chain data, no currency conversion step |
 | Pool selection and candles | Onchain pools, OHLCV, trades | Pick a trustworthy pool by a fixed rule (see [Pool selection](#pool-selection)). Candle high/low becomes the price range. |
 | Second opinion on large trades | `/simple/token_price/solana` | Shown next to the on-chain price when they diverge beyond a configurable threshold |
-| Wallet trades / PnL | Wallet endpoints | `TODO: evaluated as a reconciliation source against RPC data, never as the only source` |
+| Wallet trades / PnL | Wallet endpoints | Not used. Possible reconciliation source against RPC data, never the only source **(planned)** |
 
 What we measured so far:
 
 - Historical coin prices come back as **one point per hour** for windows from 6 hours to 5 days, including a year back. CoinGecko does not give the price at the exact second of a trade, so ChainTax shows a range and the distance to the trade time instead of faking precision.
+- Over 335 hours of SOL (measured on 2026-12-09), the real hourly low or high fell outside the range built from the two neighbouring hourly points 99% of the time. This is why the range comes from the hourly candle.
 - The "top" pool returned for a token can be junk (implausible pairs with billions in reserve). This is why pool selection is a rule, not "take the first one".
 - SOL differed by about 1.0–1.2% between `/simple/token_price` and the on-chain price.
 
@@ -142,11 +154,13 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
 
 **Attribution.** Every screen that shows CoinGecko data displays "Data provided by [CoinGecko](https://www.coingecko.com)" with a link, following the [attribution guide](https://brand.coingecko.com/resources/attribution-guide).
 
-**Key safety.** The key lives only in the price proxy and in your local `.env`. It is never committed and never sent to the browser. Prices are cached by `(asset, hour)`, which saves quota and identifies no one.
+**Key safety.** The key lives only in the API and in your local `.env`. It is never committed and never sent to the app. Prices are cached by `(asset, hour)`, which saves quota and identifies no one.
 
 ## How Solana is used
 
-- **Wallet history.** ChainTax reads transactions for the address over RPC (`getSignaturesForAddress`, `getTransaction`). Address Lookup Tables are resolved so every account in a transaction is known.
+> **Status.** Built: wallet history over RPC and events derived from balance changes. Not built: proof of ownership by signature and the Memo anchors of Circuit Breaker operations **(planned)**.
+
+- **Wallet history.** ChainTax reads transactions for the address over RPC (`getSignaturesForAddress`, `getTransaction`). Versioned transactions are read with the accounts they load from lookup tables, so every account is known.
 - **Events from balance changes.** Events are derived from what changed in the owner's balances (`preBalances`/`postBalances` and `preTokenBalances`/`postTokenBalances`), not from decoding each program. This covers protocols it has never seen:
 
   | Owner's net flow in one transaction | Candidate event |
@@ -158,13 +172,15 @@ Stablecoins are priced like any other asset. USDC and USDT are never assumed to 
   | several assets out, an LP token in | liquidity deposit |
   | unknown token of negligible value in | suspected dust / spam (quarantined) |
 
-  Rent, wrap/unwrap of SOL, fees on failed transactions, multi-hop swaps and transfers between your own wallets are handled explicitly. Anything that does not fit stays "unclassified" and never enters a total.
+  Account rent, wrap/unwrap of SOL and fees on failed transactions are handled explicitly. A multi-hop swap is one swap, because only the owner's net flow counts. Transfers between your own wallets need the proof of ownership **(planned)**. Anything that does not fit stays "unclassified" and never enters a total.
 - **Proof of ownership.** You prove that several addresses are yours by **signing a message in your own wallet**. There is no transaction and no cost. Transfers between proven wallets stop counting as economic events.
 - **On-chain anchors.** Operations executed through the companion Circuit Breaker are verified against their Memo anchor on Solana (see [Circuit Breaker](#using-it-together-with-circuit-breaker)).
 
 ---
 
 ## How to read a report
+
+> **Status.** The **Reference** and **No price** levels and the per-value range are in the app today, and so is the questions screen. The **Proven** level, the result range and the queue ordered by value are **(planned)**.
 
 ### Proof levels
 
@@ -180,11 +196,13 @@ A sale's result is the sale price minus the cost basis, and both can be ranges. 
 
 > Result for the year: between $4,210 and $5,380. 70% of that range comes from 3 operations. Answer these 3 questions and it narrows to $4,700–$4,900.
 
-Each answer is stored as a sealed record and becomes part of the evidence. "I don't know" is recorded too and keeps the event open.
+Each answer is stored as a sealed record and becomes part of the evidence. "I don't know" is recorded too and keeps the event open. Today the app asks one question per receipt (paid for or earned, free, or unknown) and keeps the answers on the device; the API already orders the questions by value, and showing the range and that order is **(planned)**.
 
 ### "Why this number?"
 
 Every value opens its chain: result → lot → operation → price → raw CoinGecko response → hash.
+
+Today, tapping a USD value opens a sheet with the price per unit, the candle it came from, the distance to the transaction, the request that was made and the SHA-256 of the raw response. The API keeps the response and serves it by that hash (`GET /v1/raw/{hash}`), but the app does not show it yet, so the last link of the chain in the app is **(planned)**.
 
 ---
 
@@ -192,26 +210,25 @@ Every value opens its chain: result → lot → operation → price → raw Coin
 
 The full specification, with requirements, traceability and threat model, is in [`docs/06-chaintax-documento-tecnico.md`](docs/06-chaintax-documento-tecnico.md). This section is the short version. **Everything below is the design; parts of it are not built yet.**
 
-> **Changed on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`), not a local WebAssembly library. Wallet addresses are therefore sent to the API. The text below, and the Security and privacy section, still describe the local-first design and need to be revised.
+> **Decided on 2026-12-08:** ChainTax is a React Native mobile app, and the engine is an API written in Go (`api/`). It is not a local WebAssembly library, so the wallet address the user pastes is sent to the API. The ledger is stored **on the device**; the API seals and verifies records without keeping them (decision #002, see [`docs/README.md`](docs/README.md)). The design document still describes the local-first design in places; see [`docs/README.md`](docs/README.md).
 
 ### Architecture
 
-A deterministic core runs on the user's machine. Only three edges touch the network, and every result goes into an append-only ledger.
+A deterministic engine runs in the API. Only three edges touch the network, and every result goes into an append-only ledger.
 
 ```mermaid
 flowchart TB
   U[User and accountant<br/>questions and report] <--> I
-  I["Local interface<br/>CLI and web (WebAssembly)"] <-->|calls| M
+  I["Mobile app<br/>React Native (Expo)"] <-->|HTTPS| M
   X[Exchanges<br/>CSV exports] -->|CSV| M
   C[Circuit Breaker<br/>bundle and snapshot] <-->|"bundle / snapshot"| M
-  M["ChainTax engine<br/>deterministic<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Local ledger<br/>append-only, hashed"]
+  M["ChainTax API (Go)<br/>deterministic engine<br/>events, prices, lots,<br/>intervals, lenses, replay"] <-->|append / read| L["Ledger<br/>append-only, hashed<br/>(on the device)"]
   M -->|reads| R[Solana RPC<br/>history and balances]
-  M -->|price| P["Price proxy<br/>stateless server"]
-  P -->|queries| G[CoinGecko API]
+  M -->|price| G[CoinGecko API]
 ```
 
-- The engine is a single library. The CLI uses it directly; the web interface runs the same library compiled to WebAssembly.
-- The **price proxy** is the only server. It holds the CoinGecko key and answers "price of asset X at hour H". It never receives a wallet address or an exchange file.
+- The engine is a Go library behind the API. The mobile app is only a client: it holds no key and does no calculation. A command line over the same library is optional and later.
+- The **API** is the only server. It holds the CoinGecko key and the RPC URL, and it talks to the Solana RPC and CoinGecko. It receives the public wallet address the user pastes (and, later, exchange files).
 - The core uses no clock, no randomness, no network and **no floating point**: amounts and prices are exact decimal strings.
 - Every edge stores the raw response with its hash before interpreting it. Nothing in the ledger is edited; a correction is a new record pointing to the old one.
 
@@ -231,7 +248,7 @@ flowchart TB
 | C10 | Report | Ranges, "why this number", accountant package |
 | C11 | Wallets | Declared wallets and proof of ownership |
 | C12 | Circuit Breaker bridge | Verify bundles, issue snapshots, answer impact previews |
-| C13 | Price proxy | CoinGecko key, cache, rate limit |
+| C13 | Price service (inside the API) | CoinGecko key, cache, rate limit |
 | C14 | Read-only API (optional) | `position`, `cost_basis`, `impact_preview` |
 
 ### Data flow
@@ -322,7 +339,7 @@ chaintax replay:
 
 ### Interfaces
 
-#### Command line (planned)
+#### Command line (planned, optional)
 
 | Command | What it does |
 |---|---|
@@ -342,14 +359,22 @@ chaintax replay:
 
 Exit codes match Circuit Breaker's `cbctl verify`. Secrets come from environment variables, never from command-line arguments, and no output prints the RPC URL or a private key.
 
-#### Price proxy (planned)
+#### API
+
+The v1 contract between the app and the API is in [`docs/api-v1.md`](docs/api-v1.md).
 
 | Method and path | Input | Response |
 |---|---|---|
-| `GET /v1/price` | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
-| `GET /v1/health` | none | Service status, no internals |
+| `GET /v1/health` | none | Service status and the network it reads |
+| `GET /v1/wallets/{address}/events` | `address` (path), `limit` (1–20), `cursor` | Transactions with events and a price claim each, page bounds and `next_cursor` |
+| `POST /v1/costing` | `method`, `network`, the pages already read, the ledger chain | The result per asset and the queue of questions |
+| `POST /v1/answers` | `prev_hash`, `event_id`, `value` | The answer sealed as the next record of the chain on the device |
+| `POST /v1/ledger/verify` | `records` | Whether the chain verifies and where it breaks |
+| `GET /v1/raw/{hash}` | `hash` (path): the `raw_hash` of a transaction or a price | The stored response, after checking it hashes to `hash` |
+| `POST /v1/export` | `method`, `network`, the pages exactly as served, the ledger chain | A ZIP: CSV of events and results, methodology, answers, pages and the raw responses they cite, checkable with `replay` and `verify-ledger` |
+| `GET /v1/price` (planned) | `asset`, `at` (UTC instant rounded to the hour), `vs=usd` | Price claim with `raw_hash`, range and source |
 
-Fail-closed errors: `404` with `no_price` and the reason when no source is acceptable, `429` with `Retry-After` when the quota runs out.
+A missing price is not an error: it is a `no_price` claim inside a `200`. `429` carries `Retry-After` when a client sends too many requests.
 
 #### Files
 
@@ -364,15 +389,16 @@ Fail-closed errors: `404` with `no_price` and the reason when no source is accep
 
 ## Using it together with Circuit Breaker
 
-[Circuit Breaker](`TODO: link`) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
+[Circuit Breaker](https://github.com/Santozz-x/circuit-breaker) is our separate entry in the AI Agents track. It is a guardrail that agents must pass through before they move funds, and it anchors every decision on Solana. Each project works alone, has its own repository and README, and shares no product code. They connect through files, HTTP and signatures only.
 
 | Capability | Side | State |
 |---|---|---|
 | Memo anchor and `cbctl verify` | Circuit Breaker | Exists, verified end to end on devnet |
 | Executor that signs the transfer and records its signature | Circuit Breaker | Not built yet |
-| Evidence bundle export (`cbctl export`) | Circuit Breaker | Planned |
+| Evidence bundle export (`cbctl export`) | Circuit Breaker | Done: format `cb-evidence/1`, [`docs/EXPORT.md`](https://github.com/Santozz-x/circuit-breaker/blob/develop/docs/EXPORT.md) there |
 | `REVIEW` verdict and `fiscal_context` policy rule | Circuit Breaker | Planned |
-| Bundle verifier and snapshot issuer | ChainTax | Planned |
+| Bundle verifier (`verify-bundle`) | ChainTax | Reads the real export, checked against a real devnet run; `proven` needs the anchor found on chain ([`docs/circuit-breaker.md`](docs/circuit-breaker.md)) |
+| Snapshot issuer | ChainTax | Planned |
 
 ### Flow A: Circuit Breaker proves, ChainTax consumes
 
@@ -435,6 +461,8 @@ One rule runs through both projects: **external data can only add caution, never
 
 ## Security and privacy
 
+> These are the intended controls. Built today: `.env` ignored by git, secrets wrapped in a type that prints `[redacted]`, the secret scan in CI (`npm run scan:secrets`), a price client that refuses redirects and uses a fixed host, a per-IP rate limit, the genesis-hash check of the RPC endpoint, and the ledger chain verifier. The rest of the table is **(planned)**.
+
 | Threat | Control |
 |---|---|
 | Forged or edited Circuit Breaker bundle | ChainTax's own verifier rejects it (hash, raw body, Memo, signer); the operation shows "bundle does not verify" and does not disappear |
@@ -445,8 +473,8 @@ One rule runs through both projects: **external data can only add caution, never
 | Manipulated pool | Minimum liquidity, median, `is_anomalous`; no acceptable pool means No price |
 | Fake token or address poisoning | Quarantine, outside every total |
 | Forged rule pack | Signature checked against a known public key; without a valid one the lens does not run |
-| Edited local ledger | Hash chain and replay catch it |
-| Address leak | Local engine and stateless proxy; no request carries a wallet address. Explorer links open only on click |
+| Edited ledger | Hash chain and replay catch it |
+| Address exposure | The API receives public wallet addresses. It logs only an abbreviated address, keeps raw responses and logs for 30 days at most (the host deletes them with the cleanup job in [`docs/DEPLOY.md`](docs/DEPLOY.md); the API process does not), and keeps no ledger: the ledger lives on the device, and the API seals and verifies records without storing them (decision #002). It is served over TLS with a per-IP rate limit; authentication is not decided. Explorer links open only on click |
 | Secret in logs or errors | Secrets wrapped in a type that prints `[redacted]`; secret scanning in CI; HTTP clients refuse redirects and use fixed hosts |
 | Generated text with an invented number | No language model in the number path; any future generated text passes a mechanical number checker |
 
@@ -455,6 +483,8 @@ One rule runs through both projects: **external data can only add caution, never
 - **Known limit of offline verification.** A record and an anchor forged together by whoever holds the gateway key pass offline verification and fail online, when the verifier fetches the Memo transaction from the network. The report says whether each price was verified offline or online.
 
 ## Testing
+
+> Today `npm run check` runs lint, the type check, the app tests (Jest) and the API tests (`go vet`, `gofmt` and `go test`), and CI runs the same command. The app tests cover the money formatting, the timeline, the price proof sheet, the questions screen, the on-device ledger and the API client; the API tests cover decimals, intervals, prices, events and the ledger. The levels below are the plan; property, two-engine, replay, adversarial and mutation tests are **(planned)**.
 
 | Level | What it covers |
 |---|---|
@@ -484,19 +514,20 @@ All test data is labelled synthetic or real, and synthetic data is never present
 | 9 | External data can only add caution | Proposed |
 | 10 | Exact decimal arithmetic, no floating point | Proposed |
 | 11 | A language model is never a source of numbers | Proposed |
+| 12 | USD is the only currency; no country-specific rules in the code | Decided |
 
 ## Limitations
 
 - Prices are hourly references, not exact-second prices. Results are shown as ranges for this reason.
 - Public RPC nodes may not keep old history. The report states its real coverage.
 - Complex DeFi, NFTs, staking and lending are out of scope. They appear as "unclassified" and are excluded from totals.
-- Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. `TODO: supported exchanges`
-- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, CoinGecko calls per wallet, and reading wallet history on devnet.
+- Cost basis from centralized exchanges needs a CSV import, which is planned per exchange. No exchange is supported yet.
+- Not measured yet: the share of unclassified events on real wallets, the typical width of the range, and CoinGecko calls per wallet.
 - **Not tax, legal or financial advice.** ChainTax reports facts and ranges in USD. Any tax figure must come from a rule pack signed by a qualified professional.
 
 ## Contributing
 
-Gitflow with `main`, `develop`, `feature/*` and `release/*`. Commit messages and pull requests in English. A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
+GitFlow: daily work branches from `develop` as `feature/<issue>-<short-description>` and returns through a pull request; `main` only receives `release/*` and `hotfix/*` branches. Code, comments, commit messages and pull requests are in English; commit messages follow [Conventional Commits](https://www.conventionalcommits.org). `npm run check` must pass (CI runs it). A change to the evidence format shared with Circuit Breaker requires updating both verifiers and the shared test vectors before any release.
 
 ## Built during the hackathon
 
@@ -510,4 +541,4 @@ All code in this repository was written from Dec 1, 2026 onward for the Long Tai
 
 ## License
 
-`TODO`
+MIT, see [`LICENSE`](LICENSE). Third-party notices are in [`NOTICE`](NOTICE).
