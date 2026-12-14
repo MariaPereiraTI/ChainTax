@@ -1,20 +1,20 @@
 # Publicar uma versão do app e da landing page
 
-Uma tag `vX.Y.Z` faz tudo: builda o app, confere a assinatura, publica o APK numa release do
-GitHub e manda a landing page (Vercel) mostrar essa versão. Ninguém baixa nem sobe APK à mão.
+Uma tag `vX.Y.Z` faz tudo: o próprio GitHub Actions builda o app (Expo prebuild e Gradle no runner,
+**sem EAS e sem conta Expo**), confere a assinatura, publica o APK numa release do GitHub e manda a
+landing page (Vercel) mostrar essa versão. Ninguém baixa nem sobe APK à mão.
 
 ```
 git tag v1.1.0  ──►  .github/workflows/release.yml
                        1. verify   a tag está na main, bate com a versão do código, scan de segredos, npm run check
-                       2. release  build no EAS ► confere assinatura e versão do APK ► release no GitHub ► deploy da landing
-                                                                                            │
-                                site/build.mjs lê /releases/latest e escreve release.json ◄─┘
+                       2. release  expo prebuild ► gradle assembleRelease ► confere assinatura e versão ► release no GitHub ► deploy da landing
+                                                                                                       │
+                                site/build.mjs lê /releases/latest e escreve release.json ◄────────────┘
 ```
 
-> **Estado em 14/12/2026:** o workflow e a landing foram escritos e testados em partes (scripts,
-> build da landing contra o GitHub real, página no navegador com os cabeçalhos da Vercel). O
-> workflow inteiro **ainda não rodou**: ele depende de segredos e de uma conta Expo que o código não
-> tem. A primeira tag é o teste de verdade. Use uma pré-release (`v1.0.0-rc.1`) para isso.
+**Ensaio sem tag:** Actions > Release > *Run workflow* (ou um push na branch de teste) faz o mesmo build
+e as mesmas conferências, mas não cria release nem mexe na landing; o APK fica como *artifact* do run
+por 7 dias, para baixar e instalar.
 
 ## Configurar uma vez
 
@@ -32,37 +32,30 @@ git tag v1.1.0  ──►  .github/workflows/release.yml
 Sem o hook a landing ainda atualiza: o build lê a última release a cada deploy, então o próximo push na
 `main` já mostra a versão nova.
 
-### 2. EAS (build e assinatura)
+### 2. GitHub (variáveis do build)
 
-O APK é assinado com a chave que o EAS guarda para o pacote `com.chaintax.app`. Quem tem a conta Expo
-do projeto faz isto uma vez, na máquina dele:
+Settings > Secrets and variables > Actions > **Variables**. Nenhuma é segredo.
 
-```bash
-npx eas-cli@latest login
-npx eas-cli@latest init                 # grava extra.eas.projectId no app.json: commite
-npx eas-cli@latest credentials -p android   # Keystore: gerar uma nova (ou subir a chave do time)
-```
-
-Sem o `init` o build em CI falha (o `app.json` ainda não tem o `projectId`), e sem keystore ele falha
-em modo não interativo. Faça também o backup da keystore (`credentials` > baixar) num cofre do time:
-**quem perde a chave não consegue mais atualizar o app instalado**, só pedir que desinstalem.
-
-Depois, no GitHub:
-
-- Secret **`EXPO_TOKEN`**: expo.dev > Account settings > Access tokens.
-- Variable **`EXPO_PUBLIC_CHAINTAX_API_URL`**: a URL https pública da API (a #018), o mesmo nome e valor do
+- **`EXPO_PUBLIC_CHAINTAX_API_URL`**: a URL https pública da API (a #018), o mesmo nome e valor do
   `.env`. Ela é gravada no APK, então é pública e nunca leva segredo. O workflow se recusa a buildar sem
   ela e **avisa** quando é um túnel rápido (`trycloudflare.com`), cujo endereço muda a cada reinício e
   deixa o APK instalado apontando para o lugar errado.
-- Variable **`ANDROID_CERT_SHA256`**: a impressão digital SHA-256 do certificado de assinatura (a primeira
-  execução a imprime num aviso e nas notas da release; o `eas credentials` também lista as da keystore).
-  Com ela o workflow barra uma release assinada com outra chave, que os aparelhos recusariam como
-  atualização.
+- **`ANDROID_CERT_SHA256`**: a impressão digital SHA-256 do certificado de assinatura. Com ela o workflow
+  barra uma release assinada com outra chave, que os aparelhos recusariam como atualização.
 
-  Para a demo em devnet o time fixou o fingerprint da chave de **debug** (`fac61745…3b9c`), com o
-  `debug.keystore` enviado ao EAS. Essa chave é pública: qualquer pessoa assina uma atualização que o
-  celular aceita, e o pin não distingue o nosso build de qualquer outro build de debug. Serve para a
-  demo, não para um app em que as pessoas devem confiar. Sem esse pin, o workflow recusa a chave de debug.
+O APK é assinado com a chave de **debug** que o `expo prebuild` coloca em `android/app/debug.keystore`
+(o buildType `release` do template usa essa chave). O fingerprint dela é sempre o mesmo:
+`FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C`
+(em minúsculas e sem `:` é o valor de `ANDROID_CERT_SHA256`). Essa chave é **pública**: qualquer pessoa
+assina uma atualização que o celular aceita, e o pin não distingue o nosso build de qualquer outro build
+de debug. Serve para a demo em devnet, não para um app em que as pessoas devem confiar. Sem o pin, o
+workflow recusa a chave de debug.
+
+Para assinar com chave própria mais tarde, o passo é gerar uma keystore, guardar num cofre do time e
+fazer o Gradle ou o `apksigner` usá-la no lugar da de debug (ainda não está no workflow). O `versionCode`
+do APK é o número do run do workflow, que só cresce.
+
+Segredo do GitHub: só `VERCEL_DEPLOY_HOOK_URL`, do passo 1 (opcional).
 
 ## Lançar uma versão
 
@@ -73,8 +66,8 @@ git checkout -b release/1.1.0 && git commit -am "chore: 1.1.0" && git push -u or
 git tag v1.1.0 && git push origin v1.1.0
 ```
 
-O `versionCode` do Android não é este número: o EAS aumenta sozinho a cada build (`autoIncrement` em
-`eas.json`). O número que as pessoas veem é o do `app.json`, por isso a tag precisa bater com ele.
+O `versionCode` do Android não é este número: o workflow usa o número do run, que só cresce. O número
+que as pessoas veem é o do `app.json`, por isso a tag precisa bater com ele.
 
 - **`v1.1.0-rc.1`** (qualquer sufixo): vira *pre-release* no GitHub, nunca é a "latest" e **não mexe na
   landing**. É o jeito de ensaiar o pipeline. O `app.json` precisa dizer `1.1.0-rc.1` também.
@@ -89,7 +82,7 @@ O `versionCode` do Android não é este número: o EAS aumenta sozinho a cada bu
 | A tag, `app.json`, `package.json` e o lockfile dizem a mesma versão | Não builda. `npm run release:version -- X.Y.Z` e commite. |
 | `scan:secrets` e `npm run check` | Não builda. |
 | `EXPO_PUBLIC_CHAINTAX_API_URL` é uma URL https | Não builda. Se for túnel rápido, só avisa. |
-| O EAS terminou o build | Mostra o link do build no expo.dev. |
+| O Gradle terminou o build | Mostra o erro do Gradle no log do passo. |
 | `apksigner verify`: assinatura válida, um só signatário | Não publica. |
 | A chave não é a de debug, a menos que `ANDROID_CERT_SHA256` a nomeie | Não publica. Com o pin, publica com aviso. |
 | O certificado é o de `ANDROID_CERT_SHA256` (quando definida) | Não publica: a chave mudou. |

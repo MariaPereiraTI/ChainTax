@@ -139,9 +139,12 @@ jobs:
 
           # apksigner exits non-zero when the signature does not verify; an unsigned APK stops here.
           "$tools/apksigner" verify --print-certs "$apk" | tee signer.txt
-          signers="$(grep -c '^Signer #[0-9]* certificate SHA-256 digest:' signer.txt || true)"
-          cert="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' signer.txt)"
-          subject="$(sed -n 's/^Signer #1 certificate DN: //p' signer.txt)"
+          # The output reads "Signer #1 certificate ..." or "V2 Signer: certificate ..." depending on the apksigner
+          # version, and a signature scheme can repeat the same certificate, so count distinct certificates.
+          certs="$(sed -n 's/^.*certificate SHA-256 digest: //p' signer.txt | sort -u)"
+          signers="$(printf '%s\n' "$certs" | grep -c . || true)"
+          cert="$(printf '%s\n' "$certs" | head -1)"
+          subject="$(sed -n 's/^.*certificate DN: //p' signer.txt | head -1)"
           if [ "$signers" != "1" ] || [ -z "$cert" ]; then
             echo "::error::Expected one signer, found $signers."; exit 1
           fi
