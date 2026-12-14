@@ -54,9 +54,15 @@ Depois, no GitHub:
   `.env`. Ela é gravada no APK, então é pública e nunca leva segredo. O workflow se recusa a buildar sem
   ela e **avisa** quando é um túnel rápido (`trycloudflare.com`), cujo endereço muda a cada reinício e
   deixa o APK instalado apontando para o lugar errado.
-- Variable **`ANDROID_CERT_SHA256`**: a impressão digital SHA-256 do certificado (a primeira execução
-  imprime num aviso e nas notas da release; o `eas credentials` também lista as impressões da keystore). Com ela o workflow barra uma release assinada com
-  outra chave, que os aparelhos recusariam como atualização.
+- Variable **`ANDROID_CERT_SHA256`**: a impressão digital SHA-256 do certificado de assinatura (a primeira
+  execução a imprime num aviso e nas notas da release; o `eas credentials` também lista as da keystore).
+  Com ela o workflow barra uma release assinada com outra chave, que os aparelhos recusariam como
+  atualização.
+
+  Para a demo em devnet o time fixou o fingerprint da chave de **debug** (`fac61745…3b9c`), com o
+  `debug.keystore` enviado ao EAS. Essa chave é pública: qualquer pessoa assina uma atualização que o
+  celular aceita, e o pin não distingue o nosso build de qualquer outro build de debug. Serve para a
+  demo, não para um app em que as pessoas devem confiar. Sem esse pin, o workflow recusa a chave de debug.
 
 ## Lançar uma versão
 
@@ -84,7 +90,8 @@ O `versionCode` do Android não é este número: o EAS aumenta sozinho a cada bu
 | `scan:secrets` e `npm run check` | Não builda. |
 | `EXPO_PUBLIC_CHAINTAX_API_URL` é uma URL https | Não builda. Se for túnel rápido, só avisa. |
 | O EAS terminou o build | Mostra o link do build no expo.dev. |
-| `apksigner verify`: assinatura válida, um só signatário, não é a chave de debug | Não publica. |
+| `apksigner verify`: assinatura válida, um só signatário | Não publica. |
+| A chave não é a de debug, a menos que `ANDROID_CERT_SHA256` a nomeie | Não publica. Com o pin, publica com aviso. |
 | O certificado é o de `ANDROID_CERT_SHA256` (quando definida) | Não publica: a chave mudou. |
 | `aapt2`: o pacote é `com.chaintax.app` e a versão é a da tag | Não publica. |
 | Não existe release para a tag | Não publica. Um APK já baixado nunca é trocado em silêncio. |
